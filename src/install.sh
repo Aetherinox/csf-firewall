@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            11.29.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -27,15 +27,65 @@
 # #
 
 # #
-#   @script             ConfigServer Security & Firewall Installer
-#   @desc               determines the users distro and (if any) control panel, launches correct installer sub-script
+#   Install › About
 #   
-#   @usage              Normal install          sh install.sh
-#                       Dryrun install          sh install.sh --dryrun
+#   Main installer script, when a user installs CSF, this is the first
+#   script they should run.
+#   
+#   This script will determine the user's control panel (if any), and
+#   run the sub-installer script.
+#   
+#   Subscripts:
+#       Generic (no panel)          install.sh => install.generic.sh
+#       cPanel                      install.sh => install.cpanel.sh
+#       DirectAdmin                 install.sh => install.directadmin.sh
+#       Interworx                   install.sh => install.interworx.sh
+#       Control Web Panel (CWP)     install.sh => install.cwp.sh
+#       VetaCP                      install.sh => install.vesta.sh
+#       CyberPanel                  install.sh => install.cyberpanel.sh
+#   
+#   @usage      sh install.sh
+#                   Normal install
+#   
+#               sh install.sh --dryrun
+#                   Simulates install, no changes made to system
+#   
+#               sh install.sh --verbose
+#                   Normal install with detailed logging
+#   
+#               sh install.sh --logs-local
+#                   Normal install, lfd_install.log saved to ./src/lfd_install.log
+#   
+#               sh install.sh --detect
+#                   No install, prints which installer script would run if 
+#                   installing CSF.
+#   
+#               sh install.sh --help
+#                   No install, prints help menu.
 # #
 
 # #
-#	Allow for execution from different relative directories
+#   Restrict exec searches to trusted system dirs.
+# #
+
+PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH
+
+# #
+#   Prevent alt dir searches when using cd.
+# #
+
+CDPATH=""
+export CDPATH
+
+# #
+#   Stop new shell from auto running inherited scripts
+# #
+
+unset ENV BASH_ENV
+
+# #
+#   Allow for execution from different relative dirs
 # #
 
 case $0 in
@@ -44,10 +94,23 @@ case $0 in
 esac
 
 # #
-#	Find script directory
+#   Find script dir
 # #
 
 script_dir=$(dirname "${script}")
+
+# #
+#   Declare › Args
+# #
+
+argDebug="false"                # dev / debug mode, extra functionality
+argDryrun="false"               # runs logic but doesn't actually install or modify files; no changes
+argVerbose="false"              # returns detailed logs if option specified
+argDetect="false"               # returns installer name + desc that would have ran, exits; no changes
+argLegacy="false"               # certain actions will work how pre CSF v15.01 did 
+argLogsLocal="false"            # stores lfd_install.log in the installer dir.
+                                #       true        logs saved to ./src/lfd_install.log
+                                #       false       logs saved to /var/log/lfd_install.log
 
 # #
 #   Include global
@@ -60,18 +123,10 @@ script_dir=$(dirname "${script}")
 }
 
 # #
-#    Change working directory
+#   Change working dir
 # #
 
 cd "${script_dir}" || exit 1
-
-# #
-#   Define › Args
-# #
-
-argDryrun="false"				# runs the logic but doesn't actually install; no changes
-argDetect="false"				# returns the installer name + desc that would have ran, but exits; no changes
-argLegacy="false"				# certain actions will work how pre CSF v15.01 did 
 
 # #
 #   Func › Usage Menu
@@ -83,7 +138,7 @@ opt_usage( )
     printf "  ${bluel}${APP_NAME}${end}\n" 1>&2
     printf "  ${greym}${APP_DESC}${end}\n" 1>&2
     printf "  ${greyd}version:${end} ${greyd}$APP_VERSION${end}\n" 1>&2
-    printf "  ${magental}${app_file_this}${end} ${greyd}[ ${greym}--detect${greyd} | ${greym}--dryrun${greyd} |  ${greym}--version${greyd} | ${greym}--help ${greyd}]${end}" 1>&2
+    printf "  ${magental}${app_file_this}${end} ${greyd}[ ${greym}--detect${greyd} | ${greym}--dryrun${greyd} | ${greym}--logs-local${greyd} | ${greym}--version${greyd} | ${greym}--help ${greyd}]${end}" 1>&2
     echo
     echo
     printf '   %-5s %-40s\n' "${greyd}Syntax:${end}" "" 1>&2
@@ -96,14 +151,20 @@ opt_usage( )
     printf '   %-5s %-30s %-40s\n' "    " "    ${greym}{ -A | -B }${end}   " "   ${white}one or the other; do not use both" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}Examples${end}          " "${magental}${app_file_this}${end} ${greym}--detect${yellowd} ${end}" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--dryrun${yellowd} ${end}" 1>&2
+    printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--logs-local${yellowd} ${end}" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--version${yellowd} ${end}" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--help${greyd} | ${greym}-h${greyd} | ${greym}/?${end}" 1>&2
     echo
     printf '   %-5s %-40s\n' "${greyd}Flags:${end}" "" 1>&2
-    printf '   %-5s %-81s %-40s\n' "    " "${blued}-D${greyd},${blued}  --detect ${yellowd}${end}                     " "returns installer script that will run; does not install csf ${navy}<default> ${peach}${argDetect:-"disabled"} ${end}" 1>&2
-    printf '   %-5s %-81s %-40s\n' "    " "${blued}-d${greyd},${blued}  --dryrun ${yellowd}${end}                     " "simulates installation, does not install csf ${navy}<default> ${peach}${argDryrun:-"disabled"} ${end}" 1>&2
-    printf '   %-5s %-81s %-40s\n' "    " "${blued}-v${greyd},${blued}  --version ${yellowd}${end}                    " "current version of this utilty ${navy}<current> ${peach}${APP_VERSION:-"unknown"} ${end}" 1>&2
-    printf '   %-5s %-81s %-40s\n' "    " "${blued}-h${greyd},${blued}  --help ${yellowd}${end}                       " "show this help menu ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-D${greyd},${blued}  --detect ${yellowd}${end}                   " "no install; shows installer script that will run. ${navy}<default> ${peach}${argDetect:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-d${greyd},${blued}  --dryrun ${yellowd}${end}                   " "simulate install; does not install csf ${navy}<default> ${peach}${argDryrun:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-L${greyd},${blued}  --logs-local ${yellowd}${end}               " "normal install; stores lfd_install.log to src install directory ${navy}<default> ${peach}${argLogsLocal:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}${greyd}${blued}${yellowd}${end}                                 " "     ${yellowd}true${greym}:     Install log stored in: ${greenl}${INSTALL_LOG_LOCAL:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}${greyd}${blued}${yellowd}${end}                                 " "     ${yellowd}false${greym}:    Install log stored in: ${greenl}${INSTALL_LOG_SYSTEM:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-x${greyd},${blued}  --debug ${yellowd}${end}                    " "normal install; prints debug logs ${navy}<default> ${peach}${argDebug:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-V${greyd},${blued}  --verbose ${yellowd}${end}                  " "normal install; prints verbose debug logs ${navy}<default> ${peach}${argVerbose:-"disabled"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-v${greyd},${blued}  --version ${yellowd}${end}                  " "show version of this tool ${navy}<current> ${peach}${APP_VERSION:-"unknown"} ${end}" 1>&2
+    printf '   %-5s %-81s %-40s\n' "    " "${blued}-h${greyd},${blued}  --help ${yellowd}${end}                     " "show this help menu ${end}" 1>&2
     echo
     echo
 }
@@ -113,33 +174,104 @@ opt_usage( )
 # #
 
 while [ "$#" -gt 0 ]; do
+    _arg_name="$1"
+    _arg_value="true"
+
+    # #
+    #   Args › Normalize Bool Value
+    #   
+    #   Accept words like 'yes', 'true', 'no' as values for each
+    #   bool option.
+    #   
+    #   @eg     sudo sh install.sh --verbose                enable verbose
+    #           sudo sh install.sh --verbose=yes            enable verbose
+    #           sudo sh install.sh --verbose=false          disable verbose
+    #           sudo sh install.sh -V=0                     disable verbose
+    # #
+
     case "$1" in
+        -x=*|--debug=*|--dev=*|\
+        -d=*|--dryrun=*|\
+        -V=*|--verbose=*|\
+        -D=*|--detect=*|\
+        -l=*|--legacy=*|\
+        -L=*|--logs-local=*)
+            _arg_name="${1%%=*}"
+            _arg_value="${1#*=}"
+
+            case "${_arg_value}" in
+                1|true|TRUE|yes|YES|on|ON)
+                    _arg_value="true"
+                    ;;
+
+                0|false|FALSE|no|NO|off|OFF)
+                    _arg_value="false"
+                    ;;
+
+                *)
+                    print
+                    error "    Invalid bool value '${_arg_value}' for ${_arg_name}. Aborting."
+                    print
+                    exit 1
+                    ;;
+            esac
+            ;;
+    esac
+
+    # #
+    #   Args › Process
+    # #
+
+    case "${_arg_name}" in
+        -x|--debug|--dev)
+            argDebug="${_arg_value}"
+            ;;
+
         -d|--dryrun)
-            argDryrun="true"
+            argDryrun="${_arg_value}"
             ;;
+
+        -V|--verbose)
+            argVerbose="${_arg_value}"
+            ;;
+
         -D|--detect)
-            argDetect="true"
+            argDetect="${_arg_value}"
             ;;
+
         -l|--legacy)
-            argLegacy="true"
+            argLegacy="${_arg_value}"
             ;;
+
+        -L|--logs-local)
+            argLogsLocal="${_arg_value}"
+
+            if [ "${argLogsLocal}" = "true" ]; then
+                INSTALL_LOG="${INSTALL_LOG_LOCAL}"
+            else
+                INSTALL_LOG="${INSTALL_LOG_SYSTEM}"
+            fi
+            ;;
+
         -v|--ver|--version)
             print
-			print "    ${blued}${bold}${APP_NAME}${end} - v${APP_VERSION} "
-			print "    ${greenl}${bold}${APP_REPO} "
+            print "    ${blued}${bold}${APP_NAME}${end} - v${APP_VERSION} "
+            print "    ${greenl}${bold}${APP_REPO} "
             print
-            exit 1
+            exit 0
             ;;
+
         -h|--help|\?)
             opt_usage
-            exit 1
+            exit 0
             ;;
+
         *)
             print
-			error "    ❌ Unknown flag ${redl}$1${greym}. Aborting."
+            error "    ❌ Unknown flag ${redl}$1${greym}. Aborting."
             print
-			exit 1
-			;;
+            exit 1
+            ;;
     esac
     shift
 done
@@ -148,38 +280,63 @@ done
 #   Export
 # #
 
-export argDryrun argDetect argLegacy
+export argDebug argDryrun argVerbose argDetect argLegacy argLogsLocal
 
 # #
-#	Runs the requested installer
-#	
-#	@arg 			installerFile				Install script to run
-#	@arg 			installerDesc				Brief description for the user
-#	@usage			run_installer "install.cpanel.sh" "csf cPanel installer"
+#   Require Root
 # #
 
-run_installer()
+if [ "${argDetect}" != "true" ]; then
+    check_sudo
+fi
+
+# #
+#   Runs the requested installer
+#   
+#   @param  _script         Install script to run
+#           _desc           Brief description for the user
+#   
+#   @usage  run_installer "install.cpanel.sh" "csf cPanel installer"
+# #
+
+run_installer( )
 {
-    installer="$1"
-    description="$2"
+    _script="$1"
+    _desc="$2"
 
-	# #
-	#	Detect; but do not run
-	# #
+    # #
+    #   Dev Mode / Debug
+    # #
+
+    if [ "${argDebug}" = "true" ]; then
+        ok "    Debug / Dev flag specified${greym} "
+    fi
+
+    # #
+    #   Dryrun; or run chosen installer script
+    # #
+
+    if [ "${argDryrun}" = "true" ]; then
+        ok "    Dryrun flag specified; will run in simulation mode for installer ${greenl}${script_dir}/${_script}${greym} "
+    fi
+
+    # #
+    #   Detect; but do not run
+    # #
 
     if [ "${argDetect}" = "true" ]; then
         print
-		ok "    Detected Installer: ${greenl}${script_dir}/${installer}${greym} (${description}) "
+        ok "    Detected Installer: ${greenl}${script_dir}/${_script}${greym} (${_desc}) "
         print
-		exit 0
-	fi
+        exit 0
+    fi
 
-	# #
-	#	Dryrun; or run chosen installer script
-	# #
+    # #
+    #   Verbose; detailed logging
+    # #
 
-    if [ "${argDryrun}" = "true" ]; then
-		ok "    Dryrun flag specified; skipped installer ${greenl}${script_dir}/${installer}${greym} "
+    if [ "${argVerbose}" = "true" ]; then
+        ok "    Verbose flag specified; detailed logs enabled${greym} "
     fi
 
     print
@@ -188,10 +345,10 @@ run_installer()
     print "   ${greyd}#  ${greyd}version:${end} ${greyd}$APP_VERSION${end}" 1>&2
     print "   ${greyd}# #"
     print
-    ok "    Starting installer ${greenl}${description}${greym} › ${greenl}${installer}"
+    ok "    Starting installer ${greenl}${_desc}${greym} › ${greenl}${_script}"
     print
 
-    sh "${script_dir}/${installer}" "${installer}" "${description}"
+    /bin/sh "${script_dir}/${_script}" "${_script}" "${_desc}"
 }
 
 # #
