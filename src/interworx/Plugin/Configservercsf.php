@@ -10,7 +10,7 @@
                         Copyright (C) 2006-2025 Jonathan Michaelson
                         Copyright (C) 2006-2025 Way to the Web Ltd.
     @license            GPLv3
-    @updated            02.27.2026
+    @updated            11.30.2026
     
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -32,7 +32,7 @@ class Plugin_Configservercsf extends Plugin
     public function preAction($ctrl_act, Ctrl_Abstract $Ctrl, $action, $params)
     {
         if ($ctrl_act === 'Ctrl_Nodeworx_Firewall:index') {
-            throw new IWorx_Exception_ActionBlocked('ConfigServer Plugins > Security & Firewall, has replaced this item');
+            throw new IWorx_Exception_ActionBlocked('ConfigServer Firewall > Security & Firewall, has replaced this item');
         }
 		elseif (strpos($ctrl_act, 'Ctrl_Nodeworx_Firewall') === 0) {
 			throw new IWorx_Exception_ActionBlocked('N/A');
@@ -127,7 +127,7 @@ class Plugin_Configservercsf extends Plugin
 
     public function updateNodeworxMenu(IWorxMenuManager $MenuMan)
     {
-        $new_data = array( 'text' => 'ConfigServer Plugins',
+        $new_data = array( 'text' => 'ConfigServer Firewall',
                        'class' => 'iw-i-plugin',
                        'disabled_for_reseller' => '0' );
 
