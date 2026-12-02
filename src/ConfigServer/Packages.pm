@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            03.05.2026
+#   @updated            12.02.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -24,6 +24,7 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
 package ConfigServer::Packages;
 
@@ -35,17 +36,17 @@ use Carp;
 use ConfigServer::Config;
 
 # #
-#	Packages.pm › Declare › Version
+#   Packages.pm › Declare › Version
 # #
 
 our $VERSION 	= 15.10;
 
 # #
-#	Packages.pm › Declare › Config
+#   Packages.pm › Declare › Config
 # #
 
-my $config_obj	= ConfigServer::Config->loadconfig();
-my %config 		= $config_obj->config();
+my $config_obj  = ConfigServer::Config->loadconfig();
+my %config      = $config_obj->config();
 
 # #
 #	Packages.pm › Which
@@ -65,7 +66,7 @@ my %config 		= $config_obj->config();
 #   Returns the full path to the executable if found, otherwise undef.
 #   
 #   @usage      my $found = _which( '/usr/bin/apt' )
-#   @scope      local
+#   
 #   @param      bin         str                     path to binary
 #   @return                 str                     full path to binary if found, otherwise undef
 # #
@@ -121,48 +122,44 @@ sub _which
 # #
 #   Packages.pm › Get Command
 #   
-#   Determines which package manager is available on the system and builds
-#   a full install command for a given package.
+#   Determines which package manager is available on the system;
+#   builds a full install command for a given package.
 #   
-#   First checks using $PATH for candidate binaries. However, when
-#   running CSF (or other daemons), $PATH is often empty or
-#   stripped down for security reasons. Secondary, we check a list of
-#   known locations for each package manager (defined in 'detect =>').
+#   Look for package manager binaries using $PATH.
 #   
-#   Supports hash key `all`, which sets the same package name for all package
-#   managers.
+#   Supports key `all`, which sets the same package name for all
+#   package managers.
 #   
-#   If package name is different for each package manager, must specify each
-#   key for the package manager's package name individually.
+#   If package name is different for each package manager, must
+#   specify each key for the package manager's package name 
+#   individually.
 #   
 #   @usage      my $cmd = getcommand( all => "openssl" );
 #               my $cmd = getcommand( apt => "openssl", pacman => "openssl" );
-#   @scope      public
-#   @param      bin         hash                    keys:   package manager
-#                                                   value:  package name to install
-#   @return                 str                     full path to binary if found, otherwise undef
+#   
+#   @param      bin         hashref         keys:   package manager
+#                                           value:  package name to install
+#   @return                 str             full path to binary if found, otherwise undef
 # #
 
 sub getcommand
 {
-    my %pkg_for 	= @_;
+    my %pkg_hash    = @_;
 
     # #
-    #   foreach my $key ( keys %pkg_for )
+    #   foreach my $key ( keys %pkg_hash )
     #   {
-    #       print "$key => $pkg_for{$key}\n";
+    #       print "$key => $pkg_hash{$key}\n";
     #   }
     # #
 
-    my $all 		= delete $pkg_for{all};
+    my $all     = delete $pkg_hash{all};
 
     # #
     #   Package Managers
-    #   
-    #   List of all the package managers we support.
     # #
 
-    my @mgrs = (
+    my @managers = (
         {
             name    => "apt",
             detect  => [ "/usr/bin/apt", "/usr/bin/apt-get", "apt", "apt-get" ],
@@ -206,19 +203,21 @@ sub getcommand
     );
 
     # #
-    #   Iterate over package managers; find command path / command
+    #   Iterate package managers; find cmd path / cmd
     # #
 
-    foreach my $mgr ( @mgrs )
+    foreach my $manager ( @managers )
     {
-        my $pkg = defined( $all ) ? $all : $pkg_for{ $mgr->{name} };
-        next if !defined $pkg || $pkg eq "";
+        my $pkg = defined( $all ) ? $all : $pkg_hash{ $manager->{name} };
+
+        next
+            if !defined $pkg || $pkg eq "";
 
         my $cmd;
         my $cmd_path;
-        foreach my $candidate ( @{ $mgr->{detect} } )
+        foreach my $cmd_name ( @{ $manager->{detect} } )
         {
-            if ( my $found = _which( $candidate ) )
+            if ( my $found = _which( $cmd_name ) )
             {
                 # #
                 #   Use the manager (apt vs apt-get) that was found
@@ -232,10 +231,11 @@ sub getcommand
             }
         }
 
-        next if !$cmd;
+        next
+            if !$cmd;
 
-        my $install = $mgr->{build}->( $cmd, $pkg );
-        return wantarray ? ( $mgr->{name}, $pkg, $install ) : $install;
+        my $install = $manager->{build}->( $cmd, $pkg );
+        return wantarray ? ( $manager->{name}, $pkg, $install ) : $install;
     }
 
     return wantarray ? ( "Unknown", "Unknown", "Unknown" ) : "Unknown";

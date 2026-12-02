@@ -297,15 +297,13 @@ unless ( defined $urlget )
 	{
 		$config{URLGET} = 3;
 		$urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-		print 			"*WARNING* URLGET set to use LWP but perl module is not installed, fallback to using CURL/WGET\n";
-		$warning 		.= "*WARNING* URLGET set to use LWP but perl module is not installed, fallback to using CURL/WGET\n";
+		$warning 		.= "${yellowl}URLGET${greym} set to use ${yellowl}LWP${greym} but perl module is not installed, fallback to using ${yellowl}CURL/WGET${end}\n";
 	}
 	else
 	{
 		$config{URLGET} = 1;
 		$urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-		print 			"*WARNING* URLGET set to use LWP but perl module is not installed, reverting to HTTP::Tiny\n";
-		$warning 		.= "*WARNING* URLGET set to use LWP but perl module is not installed, reverting to HTTP::Tiny\n";
+		$warning 		.= "${yellowl}URLGET${greym} set to use ${yellowl}LWP${greym} but perl module is not installed, reverting to ${yellowl}HTTP::Tiny${end}\n";
 	}
 }
 
@@ -521,7 +519,13 @@ or ( $input{command} eq "-ra" ) )
 
 	if ( $warning )
 	{
-		print $warning
+		foreach my $warning_line ( split( /\n/, $warning ) )
+		{
+			next
+				if $warning_line eq "";
+
+			log_warn( "${yellowl}$warning_line${end}" );
+		}
 	}
 
 	if ( @warnings )
@@ -816,8 +820,15 @@ sub load_config
 	if ( $config{LF_IPSET} ) 							{ push @binaries, ( "IPSET" ) }
 	if ( ConfigServer::Service::type() eq "systemd" ) 	{ push @binaries, ( "SYSTEMCTL" ) }
 
+    # #
+    #   $hit                0   No missing binary
+    #                       1   Missing binary
+    #   @bin_missing        stores list of missing binaries to report to end-user
+    # #
+
 	my $hit = 0;
-	my $msg;
+	my @bin_missing;
+
 	foreach my $bin ( @binaries )
 	{
 		if ( $bin eq "SENDMAIL" and $config{LF_ALERT_SMTP} )
@@ -827,9 +838,11 @@ sub load_config
 
 		if ( !-e $config{$bin} or !-x $config{$bin} )
 		{
+			push @bin_missing, $bin;
+
 			push @warnings, sub
 			{
-				log_warn( "Binary location for ${yellowl}[$bin] [$config{$bin}]${greym} in ${yellowl}/etc/csf/csf.conf${greym} is either incorrect, is not installed or is not executable\n" )
+				log_warn( "Binary location for ${yellowl}[ $bin ] [ $config{$bin} ]${greym} in ${yellowl}/etc/csf/csf.conf${greym} is either incorrect, is not installed or is not executable\n" )
 			};
 
 			if ( defined $binaries{$bin}{pkg} )
@@ -850,13 +863,16 @@ sub load_config
 	if ( -e $config{IP} or -e $config{IFCONFIG} ) { $iphit = 1 }
 	if ( ! $iphit )
 	{
-		$warning .= "*WARNING* Binary location for either [IP] [$config{IP}] or [IFCONFIG] [$config{IFCONFIG}] in /etc/csf/csf.conf must be set correctly, installed and executable\n";
+		push @bin_missing, "IP/IFCONFIG";
+
+		$warning .= "${greym}Binary location for either [IP] [$config{IP}] or [IFCONFIG] [$config{IFCONFIG}] in /etc/csf/csf.conf must be set correctly, installed and executable.${end}\n";
 		$hit = 1;
 	}
 
 	if ( $hit )
 	{
-		$warning .= "*WARNING* Missing or incorrect binary locations will break csf and lfd functionality\n";
+		my $bin_missing = join( ", ", @bin_missing );
+		$warning .= "${greym}Detected missing or incorrect location for one or more binaries. This will break CSF and LFD functionality [ ${yellowl}$bin_missing${greym} ].${end}\n";
 	}
 
 	return;

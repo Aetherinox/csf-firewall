@@ -1267,17 +1267,19 @@ run( )
         return 0
     fi
 
+    # #
+    #   if -sof, --stop-on-fail option specified;
+    #   exit immediately.
+    # #
+
     if [ "${_r_sof}" = "true" ]; then
-        error "    Command failed with exit status ${_r_status}: $*"
-    else
-        warn "    Command threw warning ${_r_status}: $*"
+        error "    Installation aborted; command failed with exit status ${_r_status}: $*"
+        exit "${_r_status}"
     fi
 
-    if [ "${_r_sof}" != "true" ]; then
-        return "${_r_status}"
-    fi
+    warn "    Command threw warning ${_r_status}: $*"
 
-    exit "${_r_status}"
+    return "${_r_status}"
 }
 
 # #
