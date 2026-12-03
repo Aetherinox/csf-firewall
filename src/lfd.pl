@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.27.2026
+#   @updated            12.02.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -3046,7 +3046,7 @@ logfile( "(/etc/ssh/sshd_config): [" . ( $ports{sshd} || "None" ) . "]" );
 if ( $config{LF_INTERVAL} < 60 )
 {
 	logfile( "(LF_INTERVAL): Value set lower than 60 seconds. Reverting back to 300 to prevent looping (csf.conf setting: $config{LF_INTERVAL})" );
-	$config{LT_INTERVAL} = 300;
+	$config{LF_INTERVAL} = 300;
 }
 
 # # 
@@ -3900,9 +3900,11 @@ sub dochecks
 							delete $adb{$app}{$account}{$key};
 						}
 					}
+
 					my %seen;
 					my @uniqueips = grep { ! $seen{ $_ }++ } @accountips;
-					if ($config{DEBUG} >= 1) {logfile("debug: $reason ".@uniqueips." ip(s) to account [$account] ".@accountips." in the last $config{LF_INTERVAL} secs")}
+
+                    ConfigServer::Logger::logfile( "debug:1", "info", "$reason " . @uniqueips . " ip(s) to account [ $account ] " . @accountips . " in the last $config{LF_INTERVAL} secs" );
 					if ((@accountips >= $config{$trigger}) and (@uniqueips >= $config{LF_DISTATTACK_UNIQ})) {
 						delete $adb{$app}{$account};
 						&blockaccount(\@uniqueips,$account,$#accountips+1,$app,$text,$config{"$trigger\_PERM"},$trigger);
@@ -3934,9 +3936,11 @@ sub dochecks
 						delete $adf{$account}{$key};
 					}
 				}
+
 				my %seen;
 				my @uniqueips = grep { ! $seen{ $_ }++ } @accountips;
-				if ($config{DEBUG} >= 1) {logfile("debug: FTP logins from ".@uniqueips." ip(s) to account [$account] ".@accountips." in the last $config{LF_INTERVAL} secs")}
+
+                ConfigServer::Logger::logfile( "debug:1", "info", "FTP logins from " . @uniqueips . " ip(s) to account [ $account ] " . @accountips . " in the last $config{LF_DIST_INTERVAL} secs" );
 				if ((@accountips >= $config{LF_DISTFTP}) and (@uniqueips >= $config{LF_DISTFTP_UNIQ})) {
 					delete $adf{$account};
 					&blockdistftp(\@uniqueips,$account,$#accountips+1,$text,$config{LF_DISTFTP_PERM});
@@ -3967,9 +3971,11 @@ sub dochecks
 						delete $ads{$account}{$key};
 					}
 				}
+
 				my %seen;
 				my @uniqueips = grep { ! $seen{ $_ }++ } @accountips;
-				if ($config{DEBUG} >= 1) {logfile("debug: SMTP logins from ".@uniqueips." ip(s) to account [$account] ".@accountips." in the last $config{LF_INTERVAL} secs")}
+    
+                ConfigServer::Logger::logfile( "debug:1", "info", "SMTP logins from " . @uniqueips . " ip(s) to account [ $account ] " . @accountips . " in the last $config{LF_DIST_INTERVAL} secs" );
 				if ((@accountips >= $config{LF_DISTSMTP}) and (@uniqueips >= $config{LF_DISTSMTP_UNIQ})) {
 					delete $ads{$account};
 					&blockdistsmtp(\@uniqueips,$account,$#accountips+1,$text,$config{LF_DISTSMTP_PERM});
