@@ -873,8 +873,8 @@ sub addr_parse
 				my $bits_count  = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
 				my $bits_host   = $bits_count - $cidr;
 
-				$is_parsed      = defined( $addr_binary ) and
-                                    length( $addr_binary ) == $bits_count ? 1 : 0;
+                $is_parsed      = ( defined( $addr_binary ) and
+                    length( $addr_binary ) == $bits_count ) ? 1 : 0;
 
 				if ( $is_parsed )
 				{
