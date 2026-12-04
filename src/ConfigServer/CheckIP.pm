@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.05.2026
+#   @updated            12.04.2026
 #   
 #   This program is distributed in the hope that it will be useful, but
 #   WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -51,7 +51,6 @@ use lib '/usr/local/csf/lib';
 use Carp;
 use Net::IP qw( );
 use ConfigServer::Config;
-use Time::HiRes qw( );
 use Math::BigInt qw( );
 
 # #
@@ -1652,7 +1651,8 @@ sub tests_checkip
     my $sub_name    = $sub_full;
     $sub_name       =~ s/^.*:://;
 
-    my $bench_start = [ Time::HiRes::gettimeofday ];
+	require Time::HiRes;
+    my $bench_start = [ Time::HiRes::gettimeofday( ) ];
     print "\n\n";
 
     # #
