@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.27.2026
+#   @updated            12.04.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -39,7 +39,8 @@
 #           sudo perl -I. -c ConfigServer/CheckIP.pm
 #   
 #       -   Run test suite:
-#           sudo prove -I. -v tests/CheckIP.t
+#           sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
+#           sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t
 #   
 #   
 #   INSTALL:
@@ -149,6 +150,7 @@ use constant TEST_MODULES => qw(
     Cwd
     Math::BigInt
     Net::IP
+    Time::HiRes
     ConfigServer::CheckIP
 );
 
@@ -427,7 +429,9 @@ for my $sub_name (
         addr_parse
         addr_iptype
         addr_get_embedded_v4
-        _is_addr_loopback
+        addr_is_loopback
+        _checkip_rejected
+        _checkip_fast_parse
         _checkip_validate
         checkip
         cccheckip
@@ -1792,17 +1796,17 @@ for my $test ( @list_loopback )
     my $parsed_loopback     = defined( $parsed ) && defined( $parsed->{is_loopback_address} )
                                 ? $parsed->{is_loopback_address}
                                 : 'Undefined';
-    my $string_loopback     = ConfigServer::CheckIP::_is_addr_loopback( $ip );
-    my $hashref_loopback    = defined( $parsed ) ? ConfigServer::CheckIP::_is_addr_loopback( $parsed ) : 'Undefined';
+    my $string_loopback     = ConfigServer::CheckIP::addr_is_loopback( $ip );
+    my $hashref_loopback    = defined( $parsed ) ? ConfigServer::CheckIP::addr_is_loopback( $parsed ) : 'Undefined';
 
     ok( defined( $parsed ), "addr_parse() accepts loopback test $ip" );
 
     is( $parsed_loopback,   $loopback_expect,   "addr_parse() returns loopback state for $ip" );
-    is( $string_loopback,   $loopback_expect,   "_is_addr_loopback() checks string $ip" );
-    is( $hashref_loopback,  $loopback_expect,   "_is_addr_loopback() checks hashref parsed $ip" );
+    is( $string_loopback,   $loopback_expect,   "addr_is_loopback() checks string $ip" );
+    is( $hashref_loopback,  $loopback_expect,   "addr_is_loopback() checks hashref parsed $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( ), _is_addr_loopback( )' ) . "\n" .
+        _note_field( 'Sub', 'addr_parse( ), addr_is_loopback( )' ) . "\n" .
         _note_field( 'IP', $ip ) . "\n" .
         _note_field(
             'Parsed',
@@ -1819,9 +1823,9 @@ for my $test ( @list_loopback )
     );
 }
 
-is( ConfigServer::CheckIP::_is_addr_loopback( undef ),  0, 'loopback reject undef' );
-is( ConfigServer::CheckIP::_is_addr_loopback( [] ),     0, 'loopback reject arrayref' );
-is( ConfigServer::CheckIP::_is_addr_loopback( {} ),     0, 'loopback reject invalid hashref' );
+is( ConfigServer::CheckIP::addr_is_loopback( undef ),   0, 'loopback reject undef' );
+is( ConfigServer::CheckIP::addr_is_loopback( [] ),      0, 'loopback reject arrayref' );
+is( ConfigServer::CheckIP::addr_is_loopback( {} ),      0, 'loopback reject invalid hashref' );
 
 # #
 #   CheckIP.t › Tests › addr_get_embedded_v4() › Ipv4 mapped ipv6
@@ -2474,6 +2478,181 @@ for my $subname ( qw( checkip cccheckip ) )
             " \n\n"
         );
     }
+}
+
+# #
+#   CheckIP.t › Tests › _checkip_rejected()
+#   
+#   Test each rule used to accept / reject ips.
+#   
+#   Run every test with:
+#       Full IP data returned by addr_parse()
+#       Minimal IP data given by _checkip_fast_parse()
+#   
+#   Both input types must return same result.
+# #
+
+# #
+#   $label, $ip, $opts, $reject_expect
+# #
+
+my @list_checkip_rejected =
+(
+    [ 'IPv4 public',                        '8.8.8.8',              {},                             0 ],
+    [ 'IPv4 private',                       '192.168.1.1',          {},                             0 ],
+    [ 'IPv4 private PUBLIC required',       '192.168.1.1',          { require_public_ip => 1 },     1 ],
+    [ 'IPv4 loopback range',                '127.42.10.5',          {},                             1 ],
+    [ 'IPv6 loopback',                      '::1',                  {},                             1 ],
+    [ 'IPv4 mapped public',                 '::ffff:8.8.8.8',       {},                             0 ],
+    [ 'IPv4 mapped loopback',               '::ffff:127.0.0.1',     {},                             1 ],
+    [ 'IPv6 local PUBLIC required',         'fc00::1',              { require_public_ip => 1 },     0 ],
+);
+
+for my $test ( @list_checkip_rejected )
+{
+    my ( $label, $ip, $opts, $reject_expect ) = @{$test};
+
+    my $parsed = ConfigServer::CheckIP::addr_parse( $ip );
+    if ( !defined( $parsed ) )
+    {
+        fail( "$label: addr_parse() creates IP data for rejection tests" );
+        next;
+    }
+
+    my $minimal =
+    {
+        family  => $parsed->{family},
+        binip   => $parsed->{binip},
+        iptype  => $parsed->{iptype},
+    };
+
+    my $full_actual = ConfigServer::CheckIP::_checkip_rejected(
+        $parsed,
+        $opts,
+    );
+
+    my $minimal_actual = ConfigServer::CheckIP::_checkip_rejected(
+        $minimal,
+        $opts,
+    );
+
+    my $reject_expect_text  = $reject_expect ? 'Rejected (1)' : 'Allowed (0)';
+    my $full_actual_text    = $full_actual ? 'Rejected (1)' : 'Allowed (0)';
+    my $minimal_actual_text = $minimal_actual ? 'Rejected (1)' : 'Allowed (0)';
+    my $opts_text           = keys( %{$opts} )
+                                ? join( ', ', map { "$_ = $opts->{$_}" } sort keys( %{$opts} ) )
+                                : 'None';
+
+    is(
+        $full_actual,
+        $reject_expect,
+        "$label: full parser data expects $reject_expect_text",
+    );
+
+    is(
+        $minimal_actual,
+        $reject_expect,
+        "$label: minimal parser data expects $reject_expect_text",
+    );
+
+    note(
+        _note_field( 'Sub', '_checkip_rejected( )' ) . "\n" .
+        _note_field( 'Test', $label ) . "\n" .
+        _note_field( 'IP', $ip ) . "\n" .
+        _note_field( 'IP Type', $parsed->{iptype} ) . "\n" .
+        _note_field( 'Options', $opts_text ) . "\n" .
+        _note_field(
+            'Full Data',
+            "Expect:    $reject_expect_text\nActual:    $full_actual_text",
+        ) . "\n" .
+        _note_field(
+            'Minimal Data',
+            "Expect:    $reject_expect_text\nActual:    $minimal_actual_text",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
+#   CheckIP.t › Tests › _checkip_fast_parse()
+#   
+#   Test plain IPs handled by the fast parser.
+#   
+#   Verify accepted Ips return their family, and a normalized addr.
+#   Unsupported or rejected IPs return undef, and then are passed off
+#   to the sub addr_parse().
+#   
+#   When an IP is validated through the CheckIP module, it first goes
+#   through _checkip_fast_parse(). If that sub returns an invalid IP,
+#   it then goes through the sub addr_parse().
+#   
+#   _checkip_fast_parse() is significantly faster, but does not return
+#   nearly as much info about an IP address.
+# #
+
+# #
+#   $label, $ip, $opts, $family_expect, $addr_expect
+# #
+
+my @list_checkip_fast_parse =
+(
+    [ 'IPv4 public',                    '8.8.8.8',                          {},                             $ipv4_family,   '8.8.8.8' ],
+    [ 'IPv4 CIDR',                      '8.8.8.8/24',                       {},                             $ipv4_family,   '8.8.8.8/24' ],
+    [ 'IPv6 normalized CIDR',           '2001:0DB8:0000::0001/64',          {},                             $ipv6_family,   '2001:db8::1/64' ],
+    [ 'IPv4 prefix zero enabled',       '8.8.8.8/0',                        { allow_prefix_zero => 1 },     $ipv4_family,   '8.8.8.8/0' ],
+    [ 'IPv4 prefix zero disabled',      '8.8.8.8/0',                        {},                             undef,          undef ],
+    [ 'IPv4 private PUBLIC required',   '192.168.1.1',                      { require_public_ip => 1 },     undef,          undef ],
+    [ 'IPv4 loopback',                  '127.0.0.1',                        {},                             undef,          undef ],
+    [ 'IPv4 mapped public',             '::ffff:8.8.8.8',                   {},                             $ipv6_family,   '::ffff:808:808' ],
+    [ 'IPv4 mapped loopback',           '::ffff:127.0.0.1',                 {},                             undef,          undef ],
+    [ 'Hexadecimal input',              '08080808',                         {},                             undef,          undef ],
+    [ 'IPv6 zone ID',                   'fe80::1%eth0',                     { allow_zone_id => 1 },         undef,          undef ],
+    [ 'Invalid IPv4',                   '192.0.2.256',                      {},                             undef,          undef ],
+);
+
+for my $test ( @list_checkip_fast_parse )
+{
+    my ( $label, $ip, $opts, $family_expect, $addr_expect ) = @{$test};
+
+    my $fast_actual = ConfigServer::CheckIP::_checkip_fast_parse(
+        $ip,
+        $opts,
+    );
+
+    my $fast_expect = defined( $family_expect )
+        ? {
+            family          => $family_expect,
+            addr_zone_cidr  => $addr_expect,
+        }
+        : undef;
+
+    my $family_actual       = defined( $fast_actual ) ? $fast_actual->{family} : 'undef';
+    my $addr_actual         = defined( $fast_actual ) ? $fast_actual->{addr_zone_cidr} : 'undef';
+    my $family_expect_text  = defined( $family_expect ) ? $family_expect : 'undef';
+    my $addr_expect_text    = defined( $addr_expect ) ? $addr_expect : 'undef';
+    my $opts_text           = keys( %{$opts} ) ? join( ', ', map { "$_ = $opts->{$_}" } sort keys( %{$opts} ) ) : 'None';
+
+    is_deeply(
+        $fast_actual,
+        $fast_expect,
+        "$label: _checkip_fast_parse() returns expected result",
+    );
+
+    note(
+        _note_field( 'Sub', '_checkip_fast_parse( )' ) . "\n" .
+        _note_field( 'Test', $label ) . "\n" .
+        _note_field( 'IP', $ip ) . "\n" .
+        _note_field( 'Options', $opts_text ) . "\n" .
+        _note_field(
+            'Family',
+            "Expect:    $family_expect_text\nActual:    $family_actual",
+        ) . "\n" .
+        _note_field(
+            'Address',
+            "Expect:    $addr_expect_text\nActual:    $addr_actual",
+        ) . "\n" .
+        " \n\n"
+    );
 }
 
 # #
@@ -3260,6 +3439,331 @@ for my $test ( @list_check_format_scalarref )
 }
 
 # #
+#   CheckIP.t › Tests › CheckIP Zone Files
+#   
+#   Test every IP in the installed country and ASN zone files:
+#       1.  Compare cccheckip() results with/without using _checkip_fast_parse():
+#               New:    Call _checkip_fast_parse() first, then call
+#                           addr_parse() as fallback.
+#               Old:    Call addr_parse() only.
+#           
+#       2.  Compare _checkip_fast_parse() and addr_parse()
+#               New:    Call _checkip_fast_parse(), which calls _checkip_rejected(). (No fallback)
+#               Old:    Call addr_parse(), then call _checkip_rejected() itself.
+#   
+#   Test skips if no zone files available. To generate new zone files,
+#   open /etc/csf/csf.conf and set:
+#       CC_SRC = "2"
+#       CC_DENY = "cn,ru,kp,AS4134"
+#       LF_IPSET = "1"
+#   
+#   To build IPv6 zones:
+#       IPV6 = "1"
+#       CC6_LOOKUPS = "1"
+#   
+#   Open two terminals, in one terminal, run:
+#       sudo tail -f /var/log/lfd.log | grep "CC:"
+#   
+#   In the other terminal, restart csf:
+#       sudo csf -ra
+#   
+#   Look in terminal using 'tail -f', logs will print when generating:
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7691 ] [ info ]: CC: Processing iptoasn.com ASN database
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7716 ] [ info ]: CC: Extracting zone from iptoasn.com ASN database for [AS4134]
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7729 ] [ info ]: CC: Retrieving ipdeny.com Country Code Zone [KP] from https://www.ipdeny.com
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7734 ] [ info ]: CC: Country Code Zone [KP] retrieved
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7767 ] [ info ]: CC: Repopulating ipset cc_kp with IP addresses from [KP]
+#       configserver lfd[ 712997 ] [ lfd::countrycode():7767 ] [ info ]: CC: Repopulating ipset cc_as4134 with IP addresses from [AS4134]
+#   
+#   Confirm the zone files were created:
+#       sudo ls -la /var/lib/csf/zone
+#   
+#   Wait for zones to be generated, before running this test suite.
+# #
+
+my @zone_files = sort(
+    glob( '/var/lib/csf/zone/*.zone' ),
+    glob( '/var/lib/csf/zone/*.zone6' ),
+);
+
+SKIP:
+{
+    if ( !@zone_files )
+    {
+        skip(
+            'No installed CSF zone files are available. ' .
+            'Set CC_SRC and CC_DENY in /etc/csf/csf.conf',
+            2,
+        );
+
+        last SKIP;
+    }
+
+    my %zone_options = (
+        require_public_ip => 1,
+    );
+
+    # #
+    #   Test 1. Compare cccheckip() results with/without using _checkip_fast_parse():
+    #               New:    Call _checkip_fast_parse() first, then call
+    #                           addr_parse() as fallback.
+    #               Old:    Call addr_parse() only.
+    # #
+
+    my $cccheck_diff_i = 0;
+    my @cccheck_diff_ex;
+    my @cccheck_zone_res;
+
+    for my $zone_file ( @zone_files )
+    {
+        my $zone_fh;
+        if ( !open( $zone_fh, "<", $zone_file ) )
+        {
+            my $open_err = "$!";
+            $cccheck_diff_i++;
+            push(
+                @cccheck_diff_ex,
+                "Unable to open zone file [ $zone_file ]: $open_err",
+            ) if @cccheck_diff_ex < 10;
+
+            next;
+        }
+
+        my $line_i      = 0;
+        my $accepted_i  = 0;
+        my $new_secs    = 0;
+        my $old_secs    = 0;
+
+        while ( my $line = <$zone_fh> )
+        {
+            chomp( $line );
+
+            next
+                if $line =~ /\A(?:\s|\#|\z)/;
+
+            my ( $ip )      = split( /\s/, $line, 2 );
+            my $new_ip      = $ip;
+            my $old_ip      = $ip;
+
+            my $new_start   = Time::HiRes::time( );
+            my $new_result  = ConfigServer::CheckIP::cccheckip( \$new_ip );
+            $new_secs       += Time::HiRes::time( ) - $new_start;
+
+            my $old_result;
+
+            {
+                no warnings qw( once redefine );
+
+                local *ConfigServer::CheckIP::_checkip_fast_parse = sub
+                {
+                    return;
+                };
+
+                my $old_start   = Time::HiRes::time( );
+                $old_result     = ConfigServer::CheckIP::cccheckip( \$old_ip );
+                $old_secs       += Time::HiRes::time( ) - $old_start;
+            }
+
+            $line_i++;
+            $accepted_i++
+                if $new_result;
+
+            if ( $new_result != $old_result or $new_ip ne $old_ip )
+            {
+                $cccheck_diff_i++;
+
+                push(
+                    @cccheck_diff_ex,
+                    "$zone_file:$line_i input=$ip " .
+                    "new=$new_result [$new_ip] old=$old_result [$old_ip]",
+                ) if @cccheck_diff_ex < 10;
+            }
+        }
+
+        close( $zone_fh );
+
+        my $faster = $new_secs > 0
+            ? sprintf( '%.1fx', $old_secs / $new_secs )
+            : '-';
+
+        push(
+            @cccheck_zone_res,
+            sprintf(
+                "%-40s %-9d %-9d %-9s %-9s %s",
+                $zone_file,
+                $line_i,
+                $accepted_i,
+                sprintf( '%.2fs', $new_secs ),
+                sprintf( '%.2fs', $old_secs ),
+                $faster,
+            ),
+        );
+    }
+
+    is(
+        $cccheck_diff_i,
+        0,
+        'cccheckip() matches with and without _checkip_fast_parse()',
+    );
+
+    diag( join( "\n", @cccheck_diff_ex ) )
+        if @cccheck_diff_ex;
+
+    note(
+        "\n" .
+        sprintf(
+            "%-40s %-9s %-9s %-9s %-9s %s",
+            'Zone file',
+            'Lines',
+            'Accepted',
+            'New',
+            'Old',
+            'Faster',
+        ) . "\n" .
+        ( '-' x 90 ) . "\n" .
+        join( "\n", @cccheck_zone_res ) . "\n" .
+        " \n\n"
+    );
+
+    # #
+    #   Test 2.  Compare _checkip_fast_parse() and addr_parse():
+    #               New:    Call _checkip_fast_parse(), which calls _checkip_rejected(). (No fallback)
+    #               Old:    Call addr_parse(), then call _checkip_rejected() itself.
+    # #
+
+    my $parse_diff_i = 0;
+    my @parse_diff_ex;
+    my @parse_zone_res;
+
+    for my $zone_file ( @zone_files )
+    {
+        my $zone_fh;
+        if ( !open( $zone_fh, "<", $zone_file ) )
+        {
+            my $open_err = "$!";
+            $parse_diff_i++;
+            push(
+                @parse_diff_ex,
+                "Unable to open zone file [ $zone_file ]: $open_err",
+            ) if @parse_diff_ex < 10;
+
+            next;
+        }
+
+        my $line_i      = 0;
+        my $fast_i      = 0;
+        my $fallback_i  = 0;
+        my $fast_secs   = 0;
+        my $parse_secs  = 0;
+
+        while ( my $line = <$zone_fh> )
+        {
+            chomp( $line );
+
+            next
+                if $line =~ /\A(?:\s|\#|\z)/;
+
+            my ( $ip )      = split( /\s/, $line, 2 );
+            my $fast_start  = Time::HiRes::time( );
+            my $fast        = ConfigServer::CheckIP::_checkip_fast_parse(
+                                $ip,
+                                \%zone_options,
+                            );
+
+            $fast_secs      += Time::HiRes::time( ) - $fast_start;
+            my $parse_start = Time::HiRes::time( );
+            my $parsed      = ConfigServer::CheckIP::addr_parse(
+                                $ip,
+                                \%zone_options,
+                            );
+
+            my $parsed_ok = (
+                defined( $parsed ) and
+                !ConfigServer::CheckIP::_checkip_rejected(
+                    $parsed,
+                    \%zone_options,
+                )
+            ) ? 1 : 0;
+
+            $parse_secs += Time::HiRes::time( ) - $parse_start;
+            $line_i++;
+
+            if ( defined( $fast ) )
+            {
+                $fast_i++;
+
+                if (
+                    !$parsed_ok or
+                    $fast->{family} != $parsed->{family} or
+                    $fast->{addr_zone_cidr} ne $parsed->{addr_zone_cidr}
+                )
+                {
+                    my $parsed_res = $parsed_ok
+                        ? "$parsed->{family} $parsed->{addr_zone_cidr}"
+                        : 'rejected';
+
+                    $parse_diff_i++;
+
+                    push(
+                        @parse_diff_ex,
+                        "$zone_file:$line_i input=$ip " .
+                        "fast=[$fast->{family} $fast->{addr_zone_cidr}] " .
+                        "addr_parse=[$parsed_res]",
+                    ) if @parse_diff_ex < 10;
+                }
+            }
+            else
+            {
+                $fallback_i++;
+            }
+        }
+
+        close( $zone_fh );
+
+        my $faster = $fast_secs > 0 ? sprintf( '%.1fx', $parse_secs / $fast_secs ) : '-';
+        push(
+            @parse_zone_res,
+            sprintf(
+                "%-40s %-8d %-8d %-9d %-14s %-14s %s",
+                $zone_file,
+                $line_i,
+                $fast_i,
+                $fallback_i,
+                sprintf( '%.2fs', $fast_secs ),
+                sprintf( '%.2fs', $parse_secs ),
+                $faster,
+            ),
+        );
+    }
+
+    is(
+        $parse_diff_i,
+        0,
+        '_checkip_fast_parse() matches addr_parse() for every accepted zone IP',
+    );
+
+    diag( join( "\n", @parse_diff_ex ) )
+        if @parse_diff_ex;
+
+    note(
+        "\n" .
+        sprintf(
+            "%-40s %-8s %-8s %-9s %-14s %-14s %s",
+            'Zone file',
+            'Lines',
+            'Fast',
+            'Fallback',
+            'fast_parse',
+            'addr_parse',
+            'Faster',
+        ) . "\n" .
+        ( '-' x 105 ) . "\n" .
+        join( "\n", @parse_zone_res ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
 #   CheckIP.t › Tests › addr_parse() › Net::IP All Zero Bug
 #   
 #   Show installed Net::IP module version and if the test system's
@@ -3281,8 +3785,8 @@ for my $test ( @list_check_format_scalarref )
 #   Report if Net::IP bug found, but don't fail, since addr_parse()
 #   already addresses the bug on our own.
 #   
-#   Patch:      https://sources.debian.org/patches/libnet-ip-perl/1.26-4/Net-IP-1.26-rt60439.patch/
-#   Ref:        https://sources.debian.org/patches/libnet-ip-perl/1.26-4/
+#   @patch      https://sources.debian.org/patches/libnet-ip-perl/1.26-4/Net-IP-1.26-rt60439.patch/
+#   @ref:       https://sources.debian.org/patches/libnet-ip-perl/1.26-4/
 # #
 
 my $netip_ver = Net::IP->VERSION( );
@@ -3314,10 +3818,9 @@ for my $test (
                                     ? 'BUG NOT FOUND'
                                     : "BUG FOUND: Net::IP intip() returned $netip_int";
 
-    my $bug_found       = defined( $netip ) && ( !defined( $netip_int ) || "$netip_int" ne '0' );
-
+    my $bug_is_found       = defined( $netip ) && ( !defined( $netip_int ) || "$netip_int" ne '0' );
     push( @netip_zero_bug, "$label $ip returned $netip_int_text" )
-        if $bug_found;
+        if $bug_is_found;
 
     if ( TESTS_NETIP_BUGFAIL )
     {
@@ -3367,7 +3870,7 @@ for my $test (
 
 if ( @netip_zero_bug )
 {
-    diag(
+    note(
         "\n" .
         ( '# ' x 42 ) . "\n" .
         " NET::IP ZERO ADDRESS BUG DETECTED\n" .
@@ -3411,20 +3914,41 @@ if ( @netip_zero_bug )
 
 my $tests_i = Test::More->builder->current_test;
 
-print STDERR "\n\n";
-print STDERR " $C{orangel}Test Summary$C{end}\n";
-print STDERR "   $C{greyl}Tests Run:                    " .
-    "$C{greenl}$tests_i$C{end}\n";
-print STDERR "   $C{greyl}Platform:                     " .
-    "$C{greenl}$^O$C{end}\n";
-print STDERR "   $C{greyl}Process ID:                   " .
-    "$C{greenl}" . $$ . "$C{end}\n";
-print STDERR "   $C{greyl}Instance:                     " .
-    "$C{greenl}$runtime$C{end}\n";
-print STDERR "   $C{greyl}Instance Path:                " .
-    "$C{greenl}$module_path_full$C{end}\n";
-print STDERR "   $C{greyl}DEBUG Level:                  " .
-    "$C{greenl}" . TESTS_DEBUG_LEVEL . "$C{end}\n";
-print STDERR "\n";
+# #
+#   CheckIP.t › Core › Text Colors
+#   
+#   Windows does not use the same terminal text colors as Linux, and
+#   on windows, these can screw up.
+# #
+
+my $summary_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
+my $summary_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
+my $summary_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
+my $summary_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
+my $summary_end     = $C{end};
+
+my $summary = "$summary_orange" . "Test Summary$summary_end\n" .
+    "   $summary_grey" . "Tests Run:                    " .
+    "$summary_green$tests_i$summary_end\n" .
+    "   $summary_grey" . "Platform:                     " .
+    "$summary_green$^O$summary_end\n" .
+    "   $summary_grey" . "Process ID:                   " .
+    "$summary_green" . $$ . "$summary_end\n" .
+    "   $summary_grey" . "Instance:                     " .
+    "$summary_green$runtime$summary_end\n" .
+    "   $summary_grey" . "Instance Path:                " .
+    "$summary_green$module_path_full$summary_end\n" .
+    "   $summary_grey" . "DEBUG Level:                  " .
+    "$summary_green" . TESTS_DEBUG_LEVEL . "$summary_end\n\n" .
+    "   $summary_grey" . "Module:                       " .
+    "$summary_blue" . RUNTIME_MODULE() . "$summary_end\n" .
+    "   $summary_grey" . "Test Source:                  " .
+    "$summary_blue" .
+    "sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t$summary_end\n" .
+    "   $summary_grey" . "Test Installed:               " .
+    "$summary_blue" .
+    "sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t$summary_end\n";
+
+note( $summary );
 
 Test::More::done_testing( );
