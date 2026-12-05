@@ -7413,59 +7413,105 @@ sub blocklist {
 	}
 	return;
 }
-# end blocklist
-###############################################################################
-# start ccindex
-# Index the requested country codes and ASNs once, so the GeoLite2/ip2asn
-# databases are scanned with a hash lookup per record instead of looping over
-# every CC_* entry (with a regex) for every record.
-sub ccindex {
+
+# #
+#   LFD › Country Codes › Index
+#   
+#   Build lookup table, index requested country codes and ASNs once,
+#   so that the GeoLite2/ip2asn dbs are scanned with a hash lookup
+#   per record, instead of looping over every CC_* entry (using regex)
+#   for every record.
+# #
+
+sub ccindex
+{
 	my $cclist = shift;
 	my %byiso;
 	my %byasn;
-	foreach my $cc (keys %{$cclist}) {
+
+	foreach my $cc ( keys %{$cclist} )
+    {
 		push @{$byiso{uc $cc}}, $cc;
-		if (uc($cc) =~ /AS(\d+)/) {push @{$byasn{$1}}, $cc}
+		if ( uc($cc) =~ /AS(\d+)/ )
+        {
+            push @{$byasn{$1}}, $cc
+        }
 	}
-	return (\%byiso, \%byasn);
+	return ( \%byiso, \%byasn );
 }
-# end ccindex
-###############################################################################
-# start ccemptyzone
-# A country code or ASN without entries for this IP family still gets a zone
-# file. Otherwise the missing file is treated as out of date and every hourly
-# check re-reads the database and repopulates every CC_* ipset.
-# Nothing is written when the database could not be read (a failed download
-# or unzip leaves it missing or empty), and a zone that still has entries is
-# kept, so a broken database never replaces existing zones. Such a zone (e.g.
-# written from another CC_SRC, or before the prefixes left the database) gets
-# a new mtime instead, or it would be out of date again after CC_INTERVAL days.
-sub ccemptyzone {
-	my $file = shift;
-	my $db = shift;
-	unless (-s $db) {return}
-	if (-s $file) {
-		open (my $IN, "<", $file);
-		flock ($IN, LOCK_SH);
-		my @entries = grep {!/^(\s|\#|$)/} <$IN>;
-		close ($IN);
-		if (@entries) {
-			utime (undef, undef, $file);
+
+# #
+#   LFD › Country Codes › Empty Zone
+#   
+#   Handle country code or ASN with no matching IP ranges in the 
+#   downloaded GeoIP source files. Writes zone file that only has
+#   a comment.
+#   
+#   countrycode() downloads and stores these files in /var/lib/csf/Geo:
+#       CC_SRC 1    MaxMind GeoLite2 country/ASN CSV file
+#       CC_SRC 2    ip2asn-combined.tsv ASN file
+#   
+#   Does nothing unless every required GeoIP src file exists and 
+#   not empty. A zone that still has entries is never replaced; only
+#   the timestamp is updated.
+#   
+#   Without this zone file; hourly check treats zone as missing,
+#   and repeatedly rebuilds CC_* ipsets.
+#   
+#   @params     file            scalar      Zone file to create or refresh
+#               dbs             array       Required GeoIP src file paths
+#   @return     void
+# #
+
+sub ccemptyzone
+{
+	my $file    = shift;
+	my @dbs     = @_;
+	
+    foreach my $db ( @dbs )
+    {
+        if ( !-s $db )
+        {
+            ConfigServer::Logger::logfile( "normal", "warn", "CC: Not writing to [ $file ], db [ $db ] is missing or empty" );
+            return
+        }
+    }
+
+	if ( -s $file )
+    {
+		open ( my $IN, "<", $file ) or return;
+		flock ( $IN, LOCK_SH );
+        my $has_entries = 0;
+        while ( my $line = <$IN> )
+        {
+            if ( $line !~ /^(\s|\#|$)/ )
+            {
+                $has_entries = 1;
+                last
+            }
+        }
+        close ( $IN );
+		if ( $has_entries )
+        {
+			logfile( "CC: Keeping existing entries in $file and refreshing its timestamp (database has no entries for it)" );
+			utime ( undef, undef, $file );
 			return;
 		}
 	}
-	sysopen (my $CIDROUT, $file, O_WRONLY | O_CREAT);
-	flock ($CIDROUT, LOCK_EX);
-	seek ($CIDROUT, 0, 0);
-	truncate ($CIDROUT, 0);
+
+	sysopen ( my $CIDROUT, $file, O_WRONLY | O_CREAT ) or return;
+	flock ( $CIDROUT, LOCK_EX );
+	seek ( $CIDROUT, 0, 0 );
+	truncate ( $CIDROUT, 0 );
 	print $CIDROUT "# no entries found in the database\n";
-	close ($CIDROUT);
+	close ( $CIDROUT );
+
 	return;
 }
-# end ccemptyzone
-###############################################################################
+
 # start countrycode
-sub countrycode {
+sub countrycode
+{
 	my $force = shift;
 
 	if ($config{MM_LICENSE_KEY} eq "" and $config{CC_SRC} eq "1") {
@@ -7510,7 +7556,8 @@ sub countrycode {
 		my $getgeo = 0;
 		my %cclist;
 
-		if ($config{CC_SRC} eq "" or $config{CC_SRC} eq "1") {
+		if ($config{CC_SRC} eq "" or $config{CC_SRC} eq "1")
+        {
 			unless (-e "/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv4.csv") {$getgeo = 1}
 			if (-z "/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv4.csv") {$getgeo = 1}
 			unless (-e "/var/lib/csf/Geo/GeoLite2-ASN-Blocks-IPv4.csv") {$getgeo = 1}
@@ -7596,29 +7643,49 @@ sub countrycode {
 				unlink "/var/lib/csf/Geo/GeoIPv6.csv";
 			}
 
-			$0 = "lfd - processing countrycode lists";
-			foreach my $cc (split(/\,/,"$config{CC_DENY},$config{CC_ALLOW},$config{CC_ALLOW_FILTER},$config{CC_ALLOW_PORTS},$config{CC_DENY_PORTS},$config{CC_ALLOW_SMTPAUTH}")) {
-				if ($cc) {
+			$0 = "lfd - [Busy] Building CC Blocklists";
+			foreach my $cc ( split(/\,/, "$config{CC_DENY}, $config{CC_ALLOW}, $config{CC_ALLOW_FILTER}, $config{CC_ALLOW_PORTS}, $config{CC_DENY_PORTS}, $config{CC_ALLOW_SMTPAUTH}" ) )
+            {
+				if ( $cc )
+                {
 					$cc = lc $cc;
-					if (-e "/var/lib/csf/zone/$cc.zone") {
-						my $mtime = (stat("/var/lib/csf/zone/$cc.zone"))[9];
-						my $days = int((time - $mtime) / 86400);
-						if ($days >= $config{CC_INTERVAL}) {$getgeo = 1; $cclist{$cc} = 1}
-					} else {$getgeo = 1;  $cclist{$cc} = 1}
-					if (-z "/var/lib/csf/zone/$cc.zone") {$getgeo = 1;  $cclist{$cc} = 1}
+					if ( -e "/var/lib/csf/zone/$cc.zone" )
+                    {
+						my $mtime   = ( stat( "/var/lib/csf/zone/$cc.zone" ) )[9];
+						my $days    = int( ( time - $mtime ) / 86400 );
 
-					if ($cclist{$cc}) {
-						if ($config{CC_DENY} =~ /\b$cc\b/i) {$redo_deny = 1}
-						if ($config{CC_ALLOW} =~ /\b$cc\b/i) {$redo_allow = 1}
-						if ($config{CC_ALLOW_FILTER} =~ /\b$cc\b/i) {$redo_allow_filter = 1}
-						if ($config{CC_ALLOW_PORTS} =~ /\b$cc\b/i) {$redo_allow_ports = 1}
-						if ($config{CC_DENY_PORTS} =~ /\b$cc\b/i) {$redo_deny_ports = 1}
-						if ($config{CC_ALLOW_SMTPAUTH} =~ /\b$cc\b/i) {$redo_allow_smtpauth = 1}
+						if ( $days >= $config{CC_INTERVAL} )
+                        {
+                            $getgeo         = 1;
+                            $cclist{$cc}    = 1;
+                        }
+					}
+                    else
+                    {
+                        $getgeo         = 1;
+                        $cclist{$cc}    = 1;
+                    }
+
+					if ( -z "/var/lib/csf/zone/$cc.zone" )
+                    {
+                        $getgeo         = 1;
+                        $cclist{$cc}    = 1;
+                    }
+
+					if ( $cclist{$cc} )
+                    {
+						if ( $config{CC_DENY} =~ /\b$cc\b/i )           { $redo_deny            = 1 }
+						if ( $config{CC_ALLOW} =~ /\b$cc\b/i )          { $redo_allow           = 1 }
+						if ( $config{CC_ALLOW_FILTER} =~ /\b$cc\b/i )   { $redo_allow_filter    = 1 }
+						if ( $config{CC_ALLOW_PORTS} =~ /\b$cc\b/i )    { $redo_allow_ports     = 1 }
+						if ( $config{CC_DENY_PORTS} =~ /\b$cc\b/i )     { $redo_deny_ports      = 1 }
+						if ( $config{CC_ALLOW_SMTPAUTH} =~ /\b$cc\b/i ) { $redo_allow_smtpauth  = 1 }
 					}
 				}
 			}
 
-			if ($getgeo) {
+			if ($getgeo)
+            {
 				logfile("CC: Processing $config{cc_src} Country/ASN database");
 				my ($ccbyiso,$ccbyasn) = &ccindex(\%cclist);
 				my %dcidr;
@@ -7661,8 +7728,14 @@ sub countrycode {
 					if (keys %{$dcidr{$cc}} eq 0) {
 						if (length($cc) == 2) {
 							logfile("CC: No entries found for [".uc($cc)."] in /var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv4.csv");
-							&ccemptyzone("/var/lib/csf/zone/$cc.zone","/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv4.csv");
-						} else {
+							&ccemptyzone(
+                                "/var/lib/csf/zone/$cc.zone",
+                                "/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv4.csv",
+                                "/var/lib/csf/Geo/GeoLite2-Country-Locations-en.csv"
+                            );
+						}
+                        else
+                        {
 							logfile("CC: No entries found for [".uc($cc)."] in /var/lib/csf/Geo/GeoLite2-ASN-Blocks-IPv4.csv");
 							&ccemptyzone("/var/lib/csf/zone/$cc.zone","/var/lib/csf/Geo/GeoLite2-ASN-Blocks-IPv4.csv");
 						}
@@ -7676,38 +7749,58 @@ sub countrycode {
 					}
 				}
 			}
-		} elsif ($config{CC_SRC} eq "2") {
+		}
+        elsif ( $config{CC_SRC} eq "2" )
+        {
 			unless (-e "/var/lib/csf/Geo/ip2asn-combined.tsv") {$getgeo = 1}
 			if (-z "/var/lib/csf/Geo/ip2asn-combined.tsv") {$getgeo = 1}
 
-			if ($getgeo) {
-				unless (-e $config{UNZIP}) {
-					logfile("Error: unzip binary ($config{UNZIP}) does not exist");
+			if ( $getgeo )
+            {
+				unless ( -e $config{UNZIP} )
+                {
+					logfile( "Error: unzip binary ($config{UNZIP}) does not exist" );
 					exit;
 				}
-				logfile("CC: Retrieving $config{asn_src} ASN database [$config{cc_asn}]");
-				my ($status, $text) = $urlget->urlget("$config{cc_asn}","/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
-				if ($status) {
-					logfile("CC Error: Unable to retrieve $config{asn_src} ASN database [$config{cc_asn}] - $text");
-				} else {
-					if (-e "/var/lib/csf/Geo/ip2asn-combined.tsv") { unlink "/var/lib/csf/Geo/ip2asn-combined.tsv"}
+
+				logfile( "CC: Retrieving $config{asn_src} ASN database [$config{cc_asn}]" );
+
+				my ( $status, $text ) = $urlget->urlget( "$config{cc_asn}", "/var/lib/csf/Geo/ip2asn-combined.tsv.gz" );
+				if ( $status )
+                {
+					logfile( "CC Error: Unable to retrieve $config{asn_src} ASN database [ $config{cc_asn} ] - $text" );
+				}
+                else
+                {
+					if ( -e "/var/lib/csf/Geo/ip2asn-combined.tsv" )
+                    {
+                        unlink "/var/lib/csf/Geo/ip2asn-combined.tsv"
+                    }
+
 					my @data;
 					eval {
 						local $SIG{__DIE__} = undef;
-						local $SIG{'ALRM'} = sub {die};
-						alarm(180);
+						local $SIG{'ALRM'}  = sub {die};
+						alarm( 180 );
 						@data = &syscommand(__LINE__,$config{GUNZIP},"/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
-						alarm(0);
+						alarm( 0 );
 					};
-					alarm(0);
-					if ($@) {
-						logfile("CC Error: Unable to unzip $config{cc_src} Country database /var/lib/csf/Geo/ip2asn-combined.tsv.gz - timeout");
+
+					alarm( 0 );
+
+					if ( $@ )
+                    {
+						logfile( "CC Error: Unable to unzip $config{cc_src} Country database /var/lib/csf/Geo/ip2asn-combined.tsv.gz - timeout" );
 					}
-					if (-z "/var/lib/csf/Geo/ip2asn-combined.tsv" or !(-e "/var/lib/csf/Geo/ip2asn-combined.tsv")) {
-						logfile("CC Error: ip2asn-combined.tsv empty or missing");
+
+					if ( -z "/var/lib/csf/Geo/ip2asn-combined.tsv" or !( -e "/var/lib/csf/Geo/ip2asn-combined.tsv" ) )
+                    {
+						logfile( "CC Error: ip2asn-combined.tsv empty or missing" );
 					}
+
 					foreach my $cc (split(/\,/,"$config{CC_DENY},$config{CC_ALLOW},$config{CC_ALLOW_FILTER},$config{CC_ALLOW_PORTS},$config{CC_DENY_PORTS},$config{CC_ALLOW_SMTPAUTH}")) {
-						if ($cc and length($cc) > 2) {
+						if ( $cc and length($cc) > 2 )
+                        {
 							$cc = lc $cc;
 							$cclist{$cc} = 1;
 						}
@@ -7715,24 +7808,43 @@ sub countrycode {
 				}
 			}
 
-			$0 = "lfd - processing countrycode lists";
-			foreach my $cc (split(/\,/,"$config{CC_DENY},$config{CC_ALLOW},$config{CC_ALLOW_FILTER},$config{CC_ALLOW_PORTS},$config{CC_DENY_PORTS},$config{CC_ALLOW_SMTPAUTH}")) {
-				if ($cc) {
+			$0 = "lfd - [Busy] Building CC Blocklists";
+			foreach my $cc ( split( /\,/, "$config{CC_DENY}, $config{CC_ALLOW}, $config{CC_ALLOW_FILTER}, $config{CC_ALLOW_PORTS}, $config{CC_DENY_PORTS}, $config{CC_ALLOW_SMTPAUTH}" ) )
+            {
+				if ( $cc )
+                {
 					$cc = lc $cc;
-					if (-e "/var/lib/csf/zone/$cc.zone") {
-						my $mtime = (stat("/var/lib/csf/zone/$cc.zone"))[9];
-						my $days = int((time - $mtime) / 86400);
-						if ($days >= $config{CC_INTERVAL}) {$getgeo = 1; $cclist{$cc} = 1}
-					} else {$getgeo = 1;  $cclist{$cc} = 1}
-					if (-z "/var/lib/csf/zone/$cc.zone") {$getgeo = 1;  $cclist{$cc} = 1}
+					if ( -e "/var/lib/csf/zone/$cc.zone" )
+                    {
+						my $mtime   = ( stat( "/var/lib/csf/zone/$cc.zone" ) )[9];
+						my $days    = int( ( time - $mtime ) / 86400 );
 
-					if ($cclist{$cc}) {
-						if ($config{CC_DENY} =~ /\b$cc\b/i) {$redo_deny = 1}
-						if ($config{CC_ALLOW} =~ /\b$cc\b/i) {$redo_allow = 1}
-						if ($config{CC_ALLOW_FILTER} =~ /\b$cc\b/i) {$redo_allow_filter = 1}
-						if ($config{CC_ALLOW_PORTS} =~ /\b$cc\b/i) {$redo_allow_ports = 1}
-						if ($config{CC_DENY_PORTS} =~ /\b$cc\b/i) {$redo_deny_ports = 1}
-						if ($config{CC_ALLOW_SMTPAUTH} =~ /\b$cc\b/i) {$redo_allow_smtpauth = 1}
+						if ( $days >= $config{CC_INTERVAL} )
+                        {
+                            $getgeo         = 1;
+                            $cclist{$cc}    = 1;
+                        }
+					}
+                    else
+                    {
+                        $getgeo         = 1;
+                        $cclist{$cc}    = 1;
+                    }
+
+					if ( -z "/var/lib/csf/zone/$cc.zone" )
+                    {
+                        $getgeo         = 1;
+                        $cclist{$cc}    = 1;
+                    }
+
+					if ( $cclist{$cc} )
+                    {
+						if ( $config{CC_DENY} =~ /\b$cc\b/i )           { $redo_deny            = 1 }
+						if ( $config{CC_ALLOW} =~ /\b$cc\b/i )          { $redo_allow           = 1 }
+						if ( $config{CC_ALLOW_FILTER} =~ /\b$cc\b/i )   { $redo_allow_filter    = 1 }
+						if ( $config{CC_ALLOW_PORTS} =~ /\b$cc\b/i )    { $redo_allow_ports     = 1 }
+						if ( $config{CC_DENY_PORTS} =~ /\b$cc\b/i )     { $redo_deny_ports      = 1 }
+						if ( $config{CC_ALLOW_SMTPAUTH} =~ /\b$cc\b/i ) { $redo_allow_smtpauth  = 1 }
 					}
 				}
 			}
@@ -8292,25 +8404,53 @@ sub countrycodelookups {
 				unlink glob "/var/lib/csf/zone/*.csv";
 				unlink "/var/lib/csf/Geo/GeoIPv6.csv";
 			}
-		} elsif ($config{CC_SRC} eq "2") {
-			my $getgeo = 0;
-			my $geofile = "/var/lib/csf/Geo/dbip-country-lite.csv";
-			if ($config{CC_LOOKUPS} == 2 or $config{CC_LOOKUPS} == 3) {$geofile = "/var/lib/csf/Geo/dbip-city-lite.csv"}
-			if (-e $geofile) {
-				if (-z $geofile) {$getgeo = 1}
-				my $mtime = (stat($geofile))[9];
-				my $days = int((time - $mtime) / 86400);
-				if ($days >= $config{CC_INTERVAL}) {$getgeo = 1}
+		}
+        elsif ( $config{CC_SRC} eq "2" )
+        {
+			my $getgeo      = 0;
+			my $geofile     = "/var/lib/csf/Geo/dbip-country-lite.csv";
 
-				if ($config{CC_LOOKUPS} == 3) {
+			if ( $config{CC_LOOKUPS} == 2 or $config{CC_LOOKUPS} == 3 )
+            {
+                $geofile    = "/var/lib/csf/Geo/dbip-city-lite.csv"
+            }
+
+			if ( -e $geofile )
+            {
+				if ( -z $geofile ) { $getgeo = 1 }
+
+				my $mtime   = ( stat( $geofile ) )[9];
+				my $days    = int( ( time - $mtime ) / 86400 );
+
+				if ( $days >= $config{CC_INTERVAL} )
+                {
+                    $getgeo = 1
+                }
+
+				if ( $config{CC_LOOKUPS} == 3 )
+                {
 					my $geofile = "/var/lib/csf/Geo/ip2asn-combined.tsv";
-					if (-z $geofile) {$getgeo = 1}
-					my $mtime = (stat($geofile))[9];
-					my $days = int((time - $mtime) / 86400);
-					if ($days >= $config{CC_INTERVAL}) {$getgeo = 1}
+					if ( -z $geofile )
+                    {
+                        $getgeo = 1
+                    }
+
+					my $mtime   = ( stat( $geofile ) )[9];
+					my $days    = int( ( time - $mtime ) / 86400 );
+
+					if ( $days >= $config{CC_INTERVAL} )
+                    {
+                        $getgeo = 1
+                    }
 				}
-			} else {$getgeo = 1}
-			if ($getgeo) {
+			}
+            else
+            {
+                $getgeo = 1
+            }
+
+			if ( $getgeo )
+            {
 				unless (-e $config{GUNZIP}) {
 					logfile("Error: gunzip binary ($config{GUNZIP}) does not exist");
 					exit;
@@ -8503,8 +8643,14 @@ sub countrycode6 {
 				if (keys %{$dcidr{$cc}} eq 0) {
 					if (length($cc) == 2) {
 						logfile("CC: No IPv6 entries found for [".uc($cc)."] in /var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv6.csv");
-						&ccemptyzone("/var/lib/csf/zone/$cc.zone6","/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv6.csv");
-					} else {
+						&ccemptyzone(
+                            "/var/lib/csf/zone/$cc.zone6",
+                            "/var/lib/csf/Geo/GeoLite2-Country-Blocks-IPv6.csv",
+                            "/var/lib/csf/Geo/GeoLite2-Country-Locations-en.csv"
+                        );
+					}
+                    else
+                    {
 						logfile("CC: No IPv6 entries found for [".uc($cc)."] in /var/lib/csf/Geo/GeoLite2-ASN-Blocks-IPv6.csv");
 						&ccemptyzone("/var/lib/csf/zone/$cc.zone6","/var/lib/csf/Geo/GeoLite2-ASN-Blocks-IPv6.csv");
 					}
