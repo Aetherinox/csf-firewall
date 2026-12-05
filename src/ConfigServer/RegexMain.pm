@@ -258,7 +258,7 @@ sub processline
 	#	dovecot
 	# #
 
-	if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: pop3-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
+    if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: pop3-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
 	{
 		ConfigServer::Logger::logfile("Checking dovecot regex for LF_POP3");
 
@@ -269,7 +269,7 @@ sub processline
 		if (checkip(\$ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
 	}
 
-	if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: imap-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
+    if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: imap-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
 	{
 		ConfigServer::Logger::logfile("Checking dovecot regex for LF_IMAPD");
 
@@ -286,7 +286,7 @@ sub processline
 		{
 			return ("Failed IMAP login from","$ip|$acc","imapd")
 		}
-		else
+    if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) pop3-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
 		{
 			return
 		}
@@ -303,7 +303,7 @@ sub processline
 		if (checkip(\$ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
 	}
 
-	if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) imap-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity|Too many invalid commands|Logged out)(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
+    if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) imap-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
 	{
 		ConfigServer::Logger::logfile("Checking imap-login regex for LF_IMAPD");
 
@@ -637,7 +637,7 @@ sub processline
 	if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) pop3-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity|Too many invalid commands|Logged out)( \((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/)) {
         my $ip = $9;
 		my $acc = $7;
-		$ip =~ s/^::ffff://;
+    if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) pop3-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)( \((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/)) {
 		$acc =~ s/^<|>$//g;
 		if (checkip(\$ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
 	}
@@ -646,7 +646,7 @@ sub processline
 		my $acc = $7;
 		$ip =~ s/^::ffff://;
 		$acc =~ s/^<|>$//g;
-		if (checkip(\$ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+    if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) imap-login(\[\d+\])?: Info: (?:Login aborted: )?(Aborted login|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)( \((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/)) {
 	}
 	if (($config{LF_FTPD}) and ($globlogs{FTPD_LOG}{$lgfile}) and ($line =~ /^\S+ \S+ \S+ proftpd\[\d+\]:? \S+ \(\S+?[^\[]+\[(\S+)\]\)( -)?:? USER (\S*): no such user found from/)) {
         my $ip = $1;
