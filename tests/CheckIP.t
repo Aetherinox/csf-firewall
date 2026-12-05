@@ -31,18 +31,6 @@
 #   
 #   Development notes and usage summary on using this module.
 #   
-#   COMMANDS:
-#       -   Load module directly:
-#           sudo perl -I. ConfigServer/CheckIP.pm
-#   
-#       -   Check module for syntax errors:
-#           sudo perl -I. -c ConfigServer/CheckIP.pm
-#   
-#       -   Run test suite:
-#           sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
-#           sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t
-#   
-#   
 #   INSTALL:
 #       Save this file in the git repo:
 #           ./tests/CheckIP.t
@@ -51,15 +39,18 @@
 #   
 #   
 #   USAGE:
-#       -   Windows source:
-#           set CSF_SOURCE=source
-#           prove --color -v tests/CheckIP.t
+#       -   Load module directly:
+#           sudo perl -I. ConfigServer/CheckIP.pm
 #   
-#       -   Linux source:
-#           sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
+#       -   Check module for syntax errors:
+#           sudo perl -I. -c ConfigServer/CheckIP.pm
 #   
-#       -   Linux installed:
-#           sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t
+#       -   Run test suite:
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t
+#   
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/CheckIP.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/CheckIP.t
 #   
 #   
 #   MODULES:
@@ -116,6 +107,12 @@ use utf8;
 #   
 #   RUNTIME_MODULE
 #       Module path used for file Perl loaded from %INC.
+#   
+#   RUNTIME_PACKAGE
+#       Perl package name used for fully qualified subroutine name.
+#   
+#   RUNTIME_TEST
+#       Perl file to run tests.
 # #
 
 use constant
@@ -123,7 +120,9 @@ use constant
     TESTS_NETIP_BUGFAIL => 0,
     TESTS_DEBUG_LEVEL   => 2,
     RUNTIME_ENV         => "CSF_SOURCE",
-    RUNTIME_MODULE      => "ConfigServer/CheckIP.pm"
+    RUNTIME_MODULE      => "ConfigServer/CheckIP.pm",
+    RUNTIME_PACKAGE     => "ConfigServer::CheckIP",
+    RUNTIME_TEST        => "CheckIP.t"
 };
 
 BEGIN
@@ -442,10 +441,10 @@ for my $sub_name (
     my $sub_available       = defined( $sub_ref ) ? 'Yes' : 'No';
     my $sub_ref_type        = ref( $sub_ref ) ne '' ? ref( $sub_ref ) : 'None';
 
-    ok( $sub_ref, "ConfigServer::CheckIP provides $sub_name()" );
+    ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', 'ConfigServer::CheckIP' ) . "\n" .
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
         _note_field( 'Sub', "$sub_name( )" ) . "\n" .
         _note_field(
             'Available',
@@ -473,10 +472,10 @@ for my $constant_name (
     my $const_available     = defined( $const_ref ) ? 'Yes' : 'No';
     my $const_ref_type      = ref( $const_ref ) ne '' ? ref( $const_ref ) : 'None';
 
-    ok( $const_ref, "ConfigServer::CheckIP provides $constant_name" );
+    ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', 'ConfigServer::CheckIP' ) . "\n" .
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
         _note_field( 'Constant', $constant_name ) . "\n" .
         _note_field(
             'Available',
@@ -3813,25 +3812,28 @@ for my $test (
     my $bug_state       = !defined( $netip )
                             ? 'UNABLE TO TEST: Net::IP object was not created'
                             : !defined( $netip_int )
-                                ? 'BUG FOUND: Net::IP intip() returned undef'
+                                ? 'BUG FOUND: Net::IP->intip() returned undef'
                                 : "$netip_int" eq '0'
                                     ? 'BUG NOT FOUND'
-                                    : "BUG FOUND: Net::IP intip() returned $netip_int";
+                                    : "BUG FOUND: Net::IP->intip() returned $netip_int";
 
     my $bug_is_found       = defined( $netip ) && ( !defined( $netip_int ) || "$netip_int" ne '0' );
-    push( @netip_zero_bug, "$label $ip returned $netip_int_text" )
-        if $bug_is_found;
 
     if ( TESTS_NETIP_BUGFAIL )
     {
-        is( $netip_int_text, '0', "Net::IP intip() returns zero for all zero $label addr" );
+        is( $netip_int_text, '0', "Net::IP->intip() returns zero for all zero $label addr" );
     }
 
     my $parsed          = ConfigServer::CheckIP::addr_parse( $ip );
     my $parsed_int      = _parsed_field( $parsed, 'intip' );
-    my $bug_test_mode   = TESTS_NETIP_BUGFAIL
-                            ? 'Fail test when bug is found'
-                            : 'Report bug without failing';
+    my $bug_test_mode   = TESTS_NETIP_BUGFAIL ? 'Fail test when bug is found' : 'Report bug without failing';
+
+    push(
+        @netip_zero_bug,
+        "$label $ip \n" .
+        "        Net::IP->intip() returned $netip_int_text \n" .
+        "        " . RUNTIME_MODULE() . "::addr_parse() returned $parsed_int"
+    ) if $bug_is_found;
 
     is( $parsed_int, '0', "addr_parse() returns zero int for zero $label addr" );
 
@@ -3876,13 +3878,13 @@ if ( @netip_zero_bug )
         " NET::IP ZERO ADDRESS BUG DETECTED\n" .
         ( '# ' x 42 ) . "\n\n" .
         "Installed Net::IP version: $netip_ver\n\n" .
-        "Affected tests:\n" .
+        "Affected addresses:\n" .
             join( "\n", map { "  - $_" } @netip_zero_bug ) . "\n\n" .
-        "What the bug does:\n" .
+        "About Bug:\n" .
         "    Net::IP->intip() returns undef for an all zero IPv4 or IPv6\n" .
         "    address. The correct integer value for both addresses is 0.\n\n" .
         "Bug Status:\n" .
-        "    ConfigServer::CheckIP::addr_parse() contains its own workaround\n" .
+        "    " . RUNTIME_MODULE() . "::addr_parse() contains its own workaround\n" .
         "    and should still return 0 for these addresses.\n\n" .
         "Manually Fix Net::IP:\n" .
         "    Apply the Net::IP RT #60439 patch or install a system package\n" .
@@ -3921,33 +3923,37 @@ my $tests_i = Test::More->builder->current_test;
 #   on windows, these can screw up.
 # #
 
-my $summary_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $summary_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $summary_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $summary_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $summary_end     = $C{end};
+my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
+my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
+my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
+my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $clr_end     = $C{end};
 
-my $summary = "$summary_orange" . "Test Summary$summary_end\n" .
-    "   $summary_grey" . "Tests Run:                    " .
-    "$summary_green$tests_i$summary_end\n" .
-    "   $summary_grey" . "Platform:                     " .
-    "$summary_green$^O$summary_end\n" .
-    "   $summary_grey" . "Process ID:                   " .
-    "$summary_green" . $$ . "$summary_end\n" .
-    "   $summary_grey" . "Instance:                     " .
-    "$summary_green$runtime$summary_end\n" .
-    "   $summary_grey" . "Instance Path:                " .
-    "$summary_green$module_path_full$summary_end\n" .
-    "   $summary_grey" . "DEBUG Level:                  " .
-    "$summary_green" . TESTS_DEBUG_LEVEL . "$summary_end\n\n" .
-    "   $summary_grey" . "Module:                       " .
-    "$summary_blue" . RUNTIME_MODULE() . "$summary_end\n" .
-    "   $summary_grey" . "Test Source:                  " .
-    "$summary_blue" .
-    "sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t$summary_end\n" .
-    "   $summary_grey" . "Test Installed:               " .
-    "$summary_blue" .
-    "sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t$summary_end\n";
+my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
+    "   $clr_grey" . "Tests Run:                    " .
+    "$clr_green$tests_i$clr_end\n" .
+    "   $clr_grey" . "Platform:                     " .
+    "$clr_green$^O$clr_end\n" .
+    "   $clr_grey" . "Process ID:                   " .
+    "$clr_green" . $$ . "$clr_end\n" .
+    "   $clr_grey" . "Instance:                     " .
+    "$clr_green$runtime$clr_end\n" .
+    "   $clr_grey" . "Instance Path:                " .
+    "$clr_green$module_path_full$clr_end\n" .
+    "   $clr_grey" . "Debug Level:                  " .
+    "$clr_green" . TESTS_DEBUG_LEVEL . "$clr_end\n\n" .
+    "   $clr_grey" . "Module File:                  " .
+    "$clr_blue" . RUNTIME_MODULE() . "$clr_end\n" .
+    "   $clr_grey" . "Perl Package:                 " .
+    "$clr_blue" . RUNTIME_PACKAGE() . "$clr_end\n" .
+    "   $clr_grey" . "Test Source:                  " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=source prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n" .
+    "   $clr_grey" . "Test Installed:               " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=installed prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n";
 
 note( $summary );
 

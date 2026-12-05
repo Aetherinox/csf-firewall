@@ -36,6 +36,45 @@
 # #
 
 # #
+#   CheckIP › Subroutine Notes
+#   
+#   checkip()               Accept any ip4/ip6 addr (except loopback).
+#                               @route:     checkip() => _checkip_validate()
+#   cccheckip()             Accept any ip4/ip6 addr (except loopback), but ip4 MUST be public.
+#                               @route:     cccheckip() => _checkip_validate()
+#   _checkip_validate()     Shared between checkip() and cccheckip()
+#                           Attempts _checkip_fast_parse() and then addr_parse()
+#                               @route:     _checkip_validate() => _checkip_fast_parse()
+#                                           _checkip_validate() => _checkip_rejected()
+#                                           _checkip_validate() => addr_parse()
+#   _checkip_fast_parse()   Quick check for plain IPs. Returns IP if valid, undef if not.
+#                               @route:     _checkip_fast_parse() => _checkip_rejected()
+#   _checkip_rejected()     Reject rules for checkip() and cccheckip()
+#                               @eg:        Loopback, not PUBLIC ipv4, etc
+#   
+#   addr_parse()            Validate IP, return all details (range, netmask, type)
+#                               @route:     addr_parse() => addr_bin_to_ip()
+#                                           addr_parse() => addr_hex_to_ip()
+#                                           addr_parse() => addr_int_to_ip()
+#                                           addr_parse() => addr_cidr_valid()
+#                                           addr_parse() => addr_iptype()
+#                                           addr_parse() => addr_get_embedded_v4()
+#   addr_iptype()           Return IP type from binary form
+#                               @eg:        PUBLIC, PRIVATE, LOOPBACK, etc [...]
+#   addr_get_embedded_v4()  Return ip4 addr inside ip4 mapped ip6 addr
+#                               @eg:        ::ffff:8.8.8.8 => 8.8.8.8
+#   addr_bin_to_ip()        Binary IP => normal string
+#   addr_hex_to_ip()        Hex IP => normal string
+#   addr_int_to_ip()        Decimal IP => normal string.
+#   addr_cidr_valid()       Checks if a CIDR prefix is in range
+#                               @eg:        /1-32   ip4
+#                                           /1-128  ip6
+#                                           /0      only if allowed by $opts->{allow_prefix_zero}
+#   addr_is_loopback()      Return 1 if IP is loopback, otherwise, 0
+#                               @route:     addr_is_loopback() => addr_parse()
+# #
+
+# #
 #   Declare › Package
 # #
 
@@ -64,7 +103,7 @@ our @EXPORT_OK = qw( checkip cccheckip );
 #	Declare › Version
 # #
 
-our $VERSION    = 15.11;
+our $VERSION    = 16.00;
 
 # #
 #   Declare › IP Regex
@@ -84,31 +123,31 @@ my %C =
     reset               => "\e[0m",
     bold                => "\e[1m",
     dim                 => "\e[2m",
-	white               => "\e[97m",
-	greyl               => "\e[38;5;245m",
-	greym               => "\e[90m",
-	greyd               => "\e[38;5;236m",
-	redl                => "\e[38;5;210m",
-	redm   		        => "\e[38;5;203m",
-	redd                => "\e[31m",
-	purplel             => "\e[38;5;177m",
-	purplem  	        => "\e[38;5;201m",
-	purpled             => "\e[38;5;90m",
-	bluel               => "\e[38;5;75m",
-	bluem               => "\e[38;5;33m",
-	blued               => "\e[38;5;25m",
+    white               => "\e[97m",
+    greyl               => "\e[38;5;245m",
+    greym               => "\e[90m",
+    greyd               => "\e[38;5;236m",
+    redl                => "\e[38;5;210m",
+    redm   		        => "\e[38;5;203m",
+    redd                => "\e[31m",
+    purplel             => "\e[38;5;177m",
+    purplem  	        => "\e[38;5;201m",
+    purpled             => "\e[38;5;90m",
+    bluel               => "\e[38;5;75m",
+    bluem               => "\e[38;5;33m",
+    blued               => "\e[38;5;25m",
     fucsial             => "\e[38;5;198m",
     fucsiam             => "\e[38;5;197m",
     fucsiad             => "\e[38;5;161m",
-	orangel   	        => "\e[38;5;214m",
-	orangem   	        => "\e[38;5;208m",
-	oranged   	        => "\e[38;5;166m",
-	yellowl   	        => "\e[38;5;229m",
-	yellowm   	        => "\e[38;5;226m",
-	yellowd   	        => "\e[38;5;220m",
-	greenl              => "\e[38;5;120m",
-	greenm		        => "\e[32m",
-	greend   	        => "\e[38;5;22m"
+    orangel   	        => "\e[38;5;214m",
+    orangem   	        => "\e[38;5;208m",
+    oranged   	        => "\e[38;5;166m",
+    yellowl   	        => "\e[38;5;229m",
+    yellowm   	        => "\e[38;5;226m",
+    yellowd   	        => "\e[38;5;220m",
+    greenl              => "\e[38;5;120m",
+    greenm		        => "\e[32m",
+    greend   	        => "\e[38;5;22m"
 );
 
 # #
@@ -135,16 +174,16 @@ my %C =
 #       Decimal CIDR prefix without leading zeros.
 #   
 #   IPV4_BITS
-#       Total bits in an IPv4 addr.
+#       Total bits in an ipv4 addr.
 #   
 #   IPV6_BITS
-#       Total bits in an IPv6 addr.
+#       Total bits in an ipv6 addr.
 #   
 #   IPV4_FAMILY
-#       Net::IP family value for IPv4.
+#       Net::IP family value for ipv4.
 #   
 #   IPV6_FAMILY
-#       Net::IP family value for IPv6.
+#       Net::IP family value for ipv6 addr.
 # #
 
 use constant IP_LENGTH_MAX      => 256;
@@ -158,7 +197,7 @@ use constant IPV4_FAMILY        => 4;
 use constant IPV6_FAMILY        => 6;
 
 # #
-#   Declare › IP Type Ranges
+#   CheckIP › Types › Ranges
 #   
 #   IP types used in Net::IP. Store binary prefixes so that
 #   addr_parse() can define an IP type.
@@ -222,135 +261,188 @@ my %iptype_ipv6_ranges =
 );
 
 # #
-#   CheckIP › Sort IP Types
+#   CheckIP › Types › Ranges › Sort
 #   
 #   Sort prefixes from longest => shortest.
 # #
 
 my @iptype_ipv4_prefixes = sort { length( $b ) <=> length( $a ) }
-	keys( %iptype_ipv4_ranges );
+    keys( %iptype_ipv4_ranges );
 
 my @iptype_ipv6_prefixes = sort { length( $b ) <=> length( $a ) }
-	keys( %iptype_ipv6_ranges );
+    keys( %iptype_ipv6_ranges );
+
+# #
+#   CheckIP › Addr › Rejected
+#   
+#   Reject rules for checkip() and cccheckip().
+#   
+#   This sub receives IP data from either:
+#       addr_parse()
+#       _checkip_fast_parse()
+#   
+#   Only use the following fields, so that both parsers work:
+#       $family     IP4 or IP6
+#       $binip      IP addr converted to binary
+#       $iptype     Addr type (PUBLIC, LOOPBACK, or IPV4MAP)
+#   
+#   @test       Note:           Allow / reject rules, use full addr_parse() hash and the minimal _checkip_fast_parse() hash
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; printf "%-30s %-22s %-22s %-22s %-8s %-8s %-8s %s\n",q{Test},q{IP},q{Opts},q{IP type},q{Parsed},q{Minimal},q{Expect},q{Status}; printf "%s\n",q{-} x 140; for my $t ([q{IPv4 public},q{8.8.8.8},{},q{allow}],[q{IPv4 private},q{192.168.1.1},{},q{allow}],[q{IPv4 private, public req},q{192.168.1.1},{require_public_ip => 1},q{reject}],[q{IPv4 public, public req},q{8.8.8.8},{require_public_ip => 1},q{allow}],[q{IPv4 multicast, public req},q{224.0.0.1},{require_public_ip => 1},q{reject}],[q{IPv4 loopback},q{127.0.0.1},{},q{reject}],[q{IPv4 loopback range},q{127.42.10.5},{},q{reject}],[q{IPv4 below loopback},q{126.255.255.255},{},q{allow}],[q{IPv6 loopback},q{::1},{},q{reject}],[q{IPv6 unspecified},q{::},{},q{allow}],[q{IPv6 unique-local, public req},q{fc00::1},{require_public_ip => 1},q{allow}],[q{Mapped public},q{::ffff:8.8.8.8},{},q{allow}],[q{Mapped loopback},q{::ffff:127.0.0.1},{},q{reject}],[q{Mapped loopback (hex)},q{::ffff:7f00:1},{},q{reject}],[q{Mapped below loopback},q{::ffff:126.255.255.255},{},q{allow}]) { my ($label,$ip,$opts,$expect) = @{$t}; my $p = ConfigServer::CheckIP::addr_parse($ip); die qq{addr_parse failed for $ip\n} if !defined($p); my $full = ConfigServer::CheckIP::_checkip_rejected($p,$opts) ? q{reject} : q{allow}; my $min = ConfigServer::CheckIP::_checkip_rejected({family => $p->{family},binip => $p->{binip},iptype => $p->{iptype}},$opts) ? q{reject} : q{allow}; my $opts_text = join(q{,},map { qq{$_=$opts->{$_}} } sort keys %{$opts}) || q{-}; my $status = ($full eq $expect and $min eq $expect) ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-30s %-22s %-22s %-22s %-8s %-8s %-8s %s\n",$label,$ip,$opts_text,$p->{iptype},$full,$min,$expect,$status; } die qq{$failed _checkip_rejected tests failed\n} if $failed;'
+# #
+
+sub _checkip_rejected
+{
+    # #
+    #   Reverse compat, allow both CheckIP->_checkip_rejected() and CheckIP::_checkip_rejected()
+    # #
+
+    # shift if @_ and defined( $_[ 0 ] ) and !ref( $_[ 0 ] ) and $_[ 0 ] eq __PACKAGE__;
+
+    my ( $ip, $opts ) = @_;
+
+    my $family  = $ip->{family};
+    my $binip   = $ip->{binip};
+    my $iptype  = $ip->{iptype};
+
+    # #
+    #   Loopback: 127.0.0.0/8 and ::1
+    # #
+    
+    return 1
+        if $iptype eq "LOOPBACK";
+
+    # #
+    #   Loopback (ipv6): ::ffff:127.0.0.0/104
+    # #
+
+    return 1
+        if $family == IPV6_FAMILY and $iptype eq "IPV4MAP" and
+            substr( $binip, IPV6_BITS - IPV4_BITS, 8 ) eq "01111111";
+
+    # #
+    #   cccheckip(): Only allow public ipv4
+    # #
+
+    return 1
+        if $opts->{require_public_ip} and $family == IPV4_FAMILY and $iptype ne "PUBLIC";
+
+    # #
+    #   No reject
+    # #
+
+    return 0;
+
+}
 
 # #
 #   CheckIP › Addr › Fast Checkip
+#   
+#   Accepts plaintext ip4/ip6 addrs, with or without a CIDR prefix:
+#       Eg:     8.8.8.8, 2001:db8::1, 10.0.0.0/24
+#   
+#   This sub _checkip_fast_parse() and addr_parse() both validate
+#   an IP. However, addr_parse() is much slower to process large
+#   country/ASN lists, since it returns more info such as mask / range.
+#   
+#   DON'T call this sub directly. Use addr_parse() when you need
+#   detailed info about an IP.
+#   
+#   @note       Reject rules defined in _checkip_rejected(). Don't
+#               add new reject rules below.
 #
-#   Accept plain text IPv4 / IPv6 addrs, with or without a CIDR prefix,
-#   without calling addr_parse().
-#
-#   addr_parse() builds up to 3 Net::IP objects per CIDR, plus
-#   reverse_ip() and intip(), and checkip() / cccheckip() use none of
-#   it. csf and lfd call checkip() for every line of every CC_* / ASN
-#   zone, so with large CC_DENY lists that adds minutes to every
-#   csf -r and lfd restart.
-#
-#   Runs the same Net::IP steps that Net::IP->new() runs for a single
-#   addr ( ip_get_version, ip_expand_address, ip_iptobin ), and the
-#   same checks addr_parse() and _checkip_validate() run on the result.
-#
-#   Only returns accepted addrs. Anything else ( rejected, loopback,
-#   non-PUBLIC with require_public_ip, zone id, IPv4 mapped IPv6,
-#   binary / hex / decimal input ) returns undef, and the caller falls
-#   back to addr_parse(), so rejects are unchanged.
-#
-#   @params     ip              str                     v4, v6, or CIDR IP to validate
-#               opts            hashref                 Parser and validation options
-#   @return                     hashref|undef           Accepted IP
-#                                                           family              4 or 6
-#                                                           addr_zone_cidr      same value as addr_parse()
-#                                                       undef   Not accepted, use addr_parse()
+#   @test       Note:           Plain text IPs pass fast path; everything else falls back to addr_parse() with same result
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; my @tests = ([q{IPv4 public},q{8.8.8.8},{},q{4 8.8.8.8},4,q{8.8.8.8}],[q{IPv4 public CIDR},q{8.8.8.8/24},{},q{4 8.8.8.8/24},4,q{8.8.8.8/24}],[q{IPv4 private},q{192.168.1.1},{},q{4 192.168.1.1},4,q{192.168.1.1}],[q{IPv4 private public req},q{192.168.1.1},{require_public_ip => 1},q{fallback},0,q{192.168.1.1}],[q{IPv4 unspecified},q{0.0.0.0},{},q{4 0.0.0.0},4,q{0.0.0.0}],[q{IPv4 loopback},q{127.0.0.1},{},q{fallback},0,q{127.0.0.1}],[q{IPv4 octet too large},q{192.0.2.256},{},q{fallback},0,q{192.0.2.256}],[q{IPv4 CIDR too large},q{1.2.3.4/33},{},q{fallback},0,q{1.2.3.4/33}],[q{IPv4 prefix zero},q{8.8.8.8/0},{},q{fallback},0,q{8.8.8.8/0}],[q{IPv4 prefix zero allowed},q{8.8.8.8/0},{allow_prefix_zero => 1},q{4 8.8.8.8/0},4,q{8.8.8.8/0}],[q{Hex input},q{08080808},{},q{fallback},4,q{8.8.8.8}],[q{Decimal input},q{134744072},{},q{fallback},4,q{8.8.8.8}],[q{Text with hex format},q{8.8.8.8},{input_format => q{hex}},q{fallback},0,q{8.8.8.8}],[q{IPv6 normalize CIDR},q{2001:0DB8:0000::0001/64},{},q{6 2001:db8::1/64},6,q{2001:db8::1/64}],[q{IPv6 unspecified},q{::},{},q{6 ::},6,q{::}],[q{IPv6 unique-local public req},q{fc00::1},{require_public_ip => 1},q{6 fc00::1},6,q{fc00::1}],[q{IPv6 loopback},q{::1},{},q{fallback},0,q{::1}],[q{IPv4-mapped IPv6},q{::ffff:192.0.2.1},{},q{6 ::ffff:c000:201},6,q{::ffff:c000:201}],[q{IPv4-mapped loopback},q{::ffff:127.0.0.1},{},q{fallback},0,q{::ffff:127.0.0.1}],[q{Zone ID allowed},q{fe80::1%eth0},{allow_zone_id => 1},q{fallback},6,q{fe80::1%eth0}],[q{Zone placeholder line},q{#},{},q{fallback},0,q{#}]); printf "%-28s %-26s %-22s %-20s %-6s %-18s %-10s %s\n",q{Test},q{Input},q{Opts},q{Fast path},q{Result},q{Value},q{Full parse},q{Status}; printf "%s\n",q{-} x 148; for my $t (@tests) { my ($label,$ip,$opts,$fast_expect,$res_expect,$val_expect) = @{$t}; my $fast = ConfigServer::CheckIP::_checkip_fast_parse($ip,{%{$opts}}); my $fast_text = defined($fast) ? qq{$fast->{family} $fast->{addr_zone_cidr}} : q{fallback}; my $value = $ip; my $res = ConfigServer::CheckIP::checkip(\$value,{%{$opts}}); my $p = ConfigServer::CheckIP::addr_parse($ip,{%{$opts}}); my $slow = (!defined($p) or ConfigServer::CheckIP::addr_is_loopback($p) or ($opts->{require_public_ip} and $p->{family} == 4 and $p->{iptype} ne q{PUBLIC})) ? 0 : $p->{family}; my $agree = !defined($fast) ? q{n/a} : ($fast->{family} == $slow and $fast->{addr_zone_cidr} eq $p->{addr_zone_cidr}) ? q{same} : q{DIFFERENT}; my $opts_text = join(q{,},map { qq{$_=$opts->{$_}} } sort keys %{$opts}) || q{-}; my $status = ($fast_text eq $fast_expect and $res == $res_expect and $value eq $val_expect and $agree ne q{DIFFERENT}) ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-28s %-26s %-22s %-20s %-6s %-18s %-10s %s\n",$label,$ip,$opts_text,$fast_text,$res,$value,$agree,$status; } die qq{$failed _checkip_fast_parse tests failed\n} if $failed;'
+#   
+#   @params     ip                  str                 v4, v6, or CIDR IP to validate
+#               opts                hashref|undef       (Optional) Parser options
+#                   allow_prefix_zero                       Allow /0 CIDR prefix
+#                   input_format                            Input type: auto, text, binary, hex, or decimal
+#                   require_public_ip                       Require public ipv4 type
+#   
+#   @return                         hashref|undef       Parsed IP result
+#                                                           hashref     Valid parsed IP
+#                                                           undef       Invalid IP or opts
 # #
 
-sub _checkip_fast
+sub _checkip_fast_parse
 {
-	my ( $ip, $opts ) = @_;
+    my ( $ip, $opts ) = @_;
 
-	my $input_format    = defined( $opts->{input_format} )
+    my $input_format    = defined( $opts->{input_format} )
                             ? $opts->{input_format}
                             : "auto";
 
-	return
-		if ref( $input_format ) or
-		   ( $input_format ne "auto" and $input_format ne "text" ) or
-		   length( $ip ) > IP_LENGTH_MAX;
+    return
+        if ref( $input_format ) or ( $input_format ne "auto" and $input_format ne "text" ) or
+           length( $ip ) > IP_LENGTH_MAX;
 
     # #
     #   Addr must have a period or colon, so `auto` input_format
     #   always handles it as text.
     # #
 
-	my ( $addr, $cidr ) =
-        $ip =~ m{\A(@{[ IP_ADDRESS_CHARS ]})(?:/(@{[ CIDR_PREFIX ]}))?\z};
+    my ( $addr, $cidr ) = $ip =~ m{\A(@{[ IP_ADDRESS_CHARS ]})(?:/(@{[ CIDR_PREFIX ]}))?\z};
 
-	return
-		if !defined( $addr ) or $addr !~ /[.:]/;
+    return
+        if !defined( $addr ) or $addr !~ /[.:]/;
 
-	my $family = index( $addr, ":" ) >= 0 ? IPV6_FAMILY : IPV4_FAMILY;
-	my $bits_count = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    my $family  = index( $addr, ":" ) >= 0 ? IPV6_FAMILY : IPV4_FAMILY;
+    my $bits_i  = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
 
-	return
-		if $family == IPV4_FAMILY and $addr !~ /\A$ipv4address\z/;
+    return
+        if $family == IPV4_FAMILY and $addr !~ /\A$ipv4address\z/;
 
-	return
-		if $family == IPV6_FAMILY and $addr !~ /\A$ipv6address\z/;
+    return
+        if $family == IPV6_FAMILY and $addr !~ /\A$ipv6address\z/;
 
-	return
-		if defined( $cidr ) and
-		   ( $cidr > $bits_count or $cidr == 0 );
+    return
+        if !addr_cidr_valid( $cidr, $family, $opts );
 
-	my $version = Net::IP::ip_get_version( $addr );
-	return
-		if !$version or $version != $family;
+    my $version = Net::IP::ip_get_version( $addr );
+    return
+        if !$version or $version != $family;
 
-	my $addr_full = Net::IP::ip_expand_address( $addr, $family );
-	return
-		if !defined( $addr_full );
+    my $addr_full = Net::IP::ip_expand_address( $addr, $family );
+    return
+        if !defined( $addr_full );
 
-	my $binip = Net::IP::ip_iptobin( $addr_full, $family );
-	return
-		if !defined( $binip ) or length( $binip ) != $bits_count;
+    my $binip = Net::IP::ip_iptobin( $addr_full, $family );
+    return
+        if !defined( $binip ) or length( $binip ) != $bits_i;
 
-	my $addr_only = $family == IPV4_FAMILY
+    my $addr_only = $family == IPV4_FAMILY
                         ? Net::IP::ip_compress_v4_prefix( $addr_full, IPV4_BITS )
                         : Net::IP::ip_compress_address( $addr_full, $family );
 
-	my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
-	return
-		if !defined( $addr_only ) or $addr_only !~ /\A$addr_regex\z/ or
-		   $addr_full !~ /\A$addr_regex\z/;
+    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
+    return
+        if !defined( $addr_only ) or $addr_only !~ /\A$addr_regex\z/ or $addr_full !~ /\A$addr_regex\z/;
 
-	$addr_only = lc( $addr_only )
-		if $family == IPV6_FAMILY;
+    $addr_only = lc( $addr_only )
+        if $family == IPV6_FAMILY;
 
-	my $iptype = addr_iptype( $binip, $family );
-	return
-		if !defined( $iptype ) or
-		   $iptype eq "IPV4MAP" or
-		   ( $family == IPV4_FAMILY and $addr_only =~ /\A127\./ ) or
-		   ( $family == IPV6_FAMILY and $addr_only eq "::1" ) or
-		   ( $opts->{require_public_ip} and
-		     $family == IPV4_FAMILY and $iptype ne "PUBLIC" );
+    my $iptype = addr_iptype( $binip, $family );
+    return
+        if !defined( $iptype ) or _checkip_rejected( { family => $family, binip => $binip, iptype => $iptype }, $opts );
 
-	return
-	{
-		family              => $family,
-		addr_zone_cidr      => defined( $cidr ) ? "$addr_only/$cidr" : $addr_only,
-	};
+    return
+    {
+        family          => $family,
+        addr_zone_cidr  => defined( $cidr ) ? "$addr_only/$cidr" : $addr_only,
+    };
 }
 
 # #
-#   CheckIP › Addr › Validate Checkip
+#   CheckIP › Addr › Checkip Validate
 #   
-#   Shared IP validation for checkip() and cccheckip(). All IPs will
-#   route through here first.
+#   Both checkip() and cccheckip() call this sub to validate IPs.
 #   
-#   Parse ipv4, ipv6, or cidr using addr_parse(). Reject invalid
-#   values and lookback addresses. Normalize accepted scalarref 
-#   input.
+#   Parse IP first with _checkip_fast_parse(). Parse a 2nd time with
+#   addr_parse() if the first parse fails.
 #   
 #   checkip()   Rejects:    IPv4 Loopback       127.0.0.0/8
 #                           IPv6 loopback       ::1
+#                           IPv4 map loopback   ::ffff:127.0.0.0/104
 #                           IPv4 CIDR prefix    /33+
 #                           IPv6 CIDR prefix    /129+
 #                           CIDR prefix /0      No (unless allow_prefix_zero => 1 )
@@ -358,69 +450,72 @@ sub _checkip_fast
 #   
 #   cccheckip() Rejects:    IPv4 Loopback       127.0.0.0/8
 #                           IPv6 loopback       ::1
+#                           IPv4 map loopback   ::ffff:127.0.0.0/104
 #                           IPv4 CIDR prefix    /33+
 #                           IPv6 CIDR prefix    /129+
 #                           CIDR prefix /0      No (unless allow_prefix_zero => 1 )
+#                           IPv4 Not PUBLIC     192.168.1.1, 10.0.0.1, [...]
 #                           Invalid addresses
 #   
+#   @note       Reject rules defined in _checkip_rejected(). Don't
+#               add new reject rules below.
+#   
+#   @test       Note:           Test IPs
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; for my $t ([q{IPv4 value},q{192.168.1.1},q{192.168.1.1},q{value},undef,4,q{192.168.1.1}],[q{IPv4 scalarref},q{8.8.8.8/32},q{8.8.8.8/32},q{scalarref},undef,4,q{8.8.8.8/32}],[q{IPv6 scalarref normalize},q{2001:0DB8:0000:0000:0000:0000:0000:0001/64},q{2001:0DB8:0000:0000:0000:0000:0000:0001/64},q{scalarref},undef,6,q{2001:db8::1/64}],[q{IPv4 loopback},q{127.42.10.5},q{127.42.10.5},q{value},undef,0,q{127.42.10.5}],[q{IPv6 loopback},q{::1},q{::1},q{value},undef,0,q{::1}],[q{Mapped loopback},q{::ffff:127.0.0.1},q{::ffff:127.0.0.1},q{value},undef,0,q{::ffff:127.0.0.1}],[q{Public required private},q{192.168.1.1},q{192.168.1.1},q{value},{require_public_ip => 1},0,q{192.168.1.1}],[q{Public required public},q{8.8.8.8},q{8.8.8.8},q{value},{require_public_ip => 1},4,q{8.8.8.8}],[q{Public applies IPv4 only},q{fc00::1},q{fc00::1},q{value},{require_public_ip => 1},6,q{fc00::1}],[q{IPv4 prefix zero disabled},q{8.8.8.8/0},q{8.8.8.8/0},q{value},undef,0,q{8.8.8.8/0}],[q{IPv4 prefix zero enabled},q{8.8.8.8/0},q{8.8.8.8/0},q{value},{allow_prefix_zero => 1},4,q{8.8.8.8/0}],[q{IPv6 prefix zero enabled},q{2001:db8::1/0},q{2001:db8::1/0},q{value},{allow_prefix_zero => 1},6,q{2001:db8::1/0}],[q{Zone ID disabled},q{fe80::1%eth0},q{fe80::1%eth0},q{value},undef,0,q{fe80::1%eth0}],[q{Zone ID enabled},q{fe80::1%eth0},q{fe80::1%eth0},q{scalarref},{allow_zone_id => 1},6,q{fe80::1%eth0}],[q{Invalid opts ref},q{8.8.8.8},q{8.8.8.8},q{value},[],0,q{8.8.8.8}],[q{Undefined value},q{<undef>},undef,q{value},undef,0,q{<undef>}],[q{Undefined scalarref},q{<undef scalarref>},undef,q{scalarref},undef,0,q{<undef>}],[q{Invalid input ref},q{<array ref>},undef,q{arrayref},undef,0,q{<array ref>}]) { my $value = $t->[2]; my $arg = $t->[3] eq q{scalarref} ? \$value : $t->[3] eq q{arrayref} ? [] : $value; my $returned = ConfigServer::CheckIP::_checkip_validate($arg,$t->[4]); my $after = $t->[3] eq q{arrayref} ? q{<array ref>} : defined($value) ? $value : q{<undef>}; my $status = $returned == $t->[5] && $after eq $t->[6] ? q{PASS} : q{FAIL}; printf "%-30s input=%-51s => return=%-2d value=%-39s %s\n",$t->[0],$t->[1],$returned,$after,$status; $failed++ if $status eq q{FAIL}; } die qq{$failed _checkip_validate tests failed\n} if $failed;'
+#   
 #   @params     ipin            str|scalarref|undef     v4, v6, or CIDR IP to validate
-#               opts            hashref|undef           (Optional) Parser options
+#               opts            hashref|undef           (Optional) Parser opts:
 #                   allow_prefix_zero                       Allow /0 CIDR prefix
-#                   allow_zone_id                           Allow link-local IPv6 zone ID
+#                   allow_zone_id                           Allow 'link-local' ipv6 zone ID
 #                   allow_scope_id                          Alias for allow_zone_id
 #                   input_format                            Input type: auto, text, binary, hex, or decimal
-#                   require_public_ip                   Require PUBLIC IPv4 type
+#                   require_public_ip                       Require PUBLIC ipv4 type
 #   
 #   @return                     int                     IP validation status
 #                                                           0           Invalid or rejected
-#                                                           4           Valid IPv4
-#                                                           6           Valid IPv6
+#                                                           4           Valid ipv4
+#                                                           6           Valid ipv6
 # #
 
 sub _checkip_validate
 {
-	my ( $ipin, $opts ) = @_;
+    my ( $ipin, $opts ) = @_;
 
-	$opts = {}
-		if !defined( $opts );
+    $opts = {}
+        if !defined( $opts );
 
-	return 0
-		if ref( $opts ) ne "HASH" or !defined( $ipin );
+    return 0
+        if ref( $opts ) ne "HASH" or !defined( $ipin );
 
-	my $value;
-	if ( ref( $ipin ) eq "SCALAR" )
-	{
-		return 0
-			if !defined( ${$ipin} );
+    my $value;
+    if ( ref( $ipin ) eq "SCALAR" )
+    {
+        return 0
+            if !defined( ${$ipin} );
 
-		$value = ${$ipin};
-	}
-	elsif ( ref( $ipin ) )
-	{
-		return 0;
-	}
-	else
-	{
-		$value = $ipin;
-	}
+        $value = ${$ipin};
+    }
+    elsif ( ref( $ipin ) )
+    {
+        return 0;
+    }
+    else
+    {
+        $value = $ipin;
+    }
 
-	my $fast = _checkip_fast( $value, $opts );
-	if ( defined( $fast ) )
-	{
-		${$ipin} = $fast->{addr_zone_cidr}
-			if ref( $ipin ) eq "SCALAR";
+    my $fast = _checkip_fast_parse( $value, $opts );
+    if ( defined( $fast ) )
+    {
+        ${$ipin} = $fast->{addr_zone_cidr}
+            if ref( $ipin ) eq "SCALAR";
 
-		return $fast->{family};
-	}
+        return $fast->{family};
+    }
 
-	my $parsed = addr_parse( $value, $opts );
-	return 0
-		if !defined( $parsed ) or _is_addr_loopback( $parsed );
-
-	return 0
-		if $opts->{require_public_ip} and
-		   $parsed->{family} == IPV4_FAMILY and
-		   $parsed->{iptype} ne "PUBLIC";
+    my $parsed = addr_parse( $value, $opts );
+    return 0
+        if !defined( $parsed ) or _checkip_rejected( $parsed, $opts );
 
     # #
     #   scalarref $ipin: Allows both family int AND converted IP in
@@ -439,35 +534,38 @@ sub _checkip_validate
     #           $family     = 4;
     # #
 
-	${$ipin} = $parsed->{addr_zone_cidr}
-		if ref( $ipin ) eq "SCALAR";
+    ${$ipin} = $parsed->{addr_zone_cidr}
+        if ref( $ipin ) eq "SCALAR";
 
-	return $parsed->{family};
+    return $parsed->{family};
 }
 
 # #
 #   CheckIP › Addr › checkip()
 #   
-#   Validate IPv4 and IPv6 addresses.
+#   Validate ip4 and ip6 addrs, except loopback.
+#   
+#   checkip():      Accepts any ip4/ip6 addr, except loopback.
+#   cccheckip():    Accepts any ip4/ip6 addr, except loopback, but v4 MUST be public.
 #   
 #   IPs can be specified as one of the following below. Input format
-#   is 'auto' unless option 'input_format' is set:
+#   is 'auto' (unless $opts->{input_format} is set):
 #   
 #   Formats:    Text:               8.8.8.8
 #               Hexadecimal:        08080808
 #               Binary:             00001000000010000000100000001000
 #               Decimal:            134744072
 #   
-#   Accepts:    All non loopback IPv4 addrs
-#               All non loopback IPv6 addrs
-#               IPv4 CIDR prefix    /1 - /32, or /0     (when enabled)
-#               IPv6 CIDR prefix    /1 - /128, or /0    (when enabled)
+#   Accepts:    All non loopback IP4 addrs
+#               All non loopback IP6 addrs
+#               IP4 CIDR prefix     /1 - /32, or /0     (when enabled)
+#               IP6 CIDR prefix     /1 - /128, or /0    (when enabled)
 #   
-#   Rejects:    IPv4 loopback       127.0.0.0/8
-#               IPv6 loopback       ::1
-#               IPv4 map loopback   ::ffff:127.0.0.0/104
-#               IPv4 CIDR prefix    /33+
-#               IPv6 CIDR prefix    /129+
+#   Rejects:    IP4 loopback        127.0.0.0/8
+#               IP6 loopback        ::1
+#               IP4 map loopback    ::ffff:127.0.0.0/104
+#               IP4 CIDR prefix     /33+
+#               IP6 CIDR prefix     /129+
 #               CIDR prefix /0      No; Unless allow_prefix_zero => 1
 #               Invalid addresses
 #   
@@ -481,44 +579,65 @@ sub _checkip_validate
 #   Tests       List above generated from sub { tests_checkip }
 #                   perl -I. -MConfigServer::CheckIP -e "ConfigServer::CheckIP::tests_checkip()"
 #   
+#   @test       Note:           Test accepted and rejected: v4, v6, and cidr inputs
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; for my $t ([q{IPv4 loopback},q{127.0.0.1},undef,0],[q{IPv4 private},q{192.168.1.1},undef,4],[q{IPv4 private},q{172.16.0.1},undef,4],[q{IPv4 private},q{10.0.0.1},undef,4],[q{IPv4 public},q{8.8.8.8},undef,4],[q{IPv4 prefix zero disabled},q{8.8.8.8/0},undef,0],[q{IPv4 prefix zero enabled},q{8.8.8.8/0},{allow_prefix_zero => 1},4],[q{IPv4 host prefix},q{8.8.8.8/32},undef,4],[q{IPv4 public},q{1.1.1.1},undef,4],[q{IPv4 link-local},q{169.254.1.1},undef,4],[q{IPv4 multicast},q{224.0.0.1},undef,4],[q{IPv6 loopback},q{::1},undef,0],[q{IPv6 documentation},q{2001:db8::1},undef,6],[q{IPv6 prefix zero disabled},q{2001:db8::1/0},undef,0],[q{IPv6 prefix zero enabled},q{2001:db8::1/0},{allow_prefix_zero => 1},6],[q{IPv6 documentation network},q{2001:db8::/64},undef,6],[q{IPv6 documentation host},q{2001:db8::1/64},undef,6],[q{IPv6 global-unicast},q{2606:4700:4700::1111},undef,6],[q{IPv6 global-unicast},q{2001:4860:4860::8888},undef,6],[q{IPv6 unique-local},q{fc00::1},undef,6],[q{IPv6 unique-local},q{fd00::1},undef,6],[q{IPv6 link-local},q{fe80::1},undef,6],[q{IPv6 multicast},q{ff02::1},undef,6],[q{Invalid address},q{invalid},undef,0]) { my $got = ConfigServer::CheckIP::checkip($t->[1],$t->[2]); my $status = $got == $t->[3] ? q{OK} : q{FAILED}; printf "%-28s %-30s => %-8s %s\n",$t->[0],$t->[1],$got,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed checkip tests failed\n} if $failed;'
+#   
+#               Note:           Compare cccheckip() results with/without using _checkip_fast_parse():
+#                                   New:    Call _checkip_fast_parse() first, then call
+#                                           addr_parse() as fallback.
+#                                   Old:    Call addr_parse() only.
+#               Command:        cd ./src
+#                               sudo perl -I. -e 'use ConfigServer::CheckIP qw(checkip cccheckip); use Time::HiRes qw(time); my $diff = 0; my @files = (glob(q{/var/lib/csf/zone/*.zone}), glob(q{/var/lib/csf/zone/*.zone6})); die qq{No zone files found\n} if !@files; printf "%-40s %-9s %-9s %-9s %-9s %s\n",q{Zone file},q{Lines},q{Accepted},q{New},q{Old},q{Faster}; printf "%s\n",q{-} x 90; for my $f (@files) { open(my $IN,"<",$f) or die qq{$f: $!\n}; my ($n,$ok,$tn,$to) = (0,0,0,0); while (my $line = <$IN>) { chomp $line; next if $line =~ /^(\s|\#|$)/; my ($ip,undef) = split(/\s/,$line,2); my ($new,$old) = ($ip,$ip); my $t = time; my $rn = cccheckip(\$new); $tn += time - $t; my $ro; { no warnings q{redefine}; local *ConfigServer::CheckIP::_checkip_fast_parse = sub { return }; $t = time; $ro = cccheckip(\$old); $to += time - $t; } $n++; $ok++ if $rn; if ($rn != $ro or $new ne $old) { $diff++; print qq{DIFF  $f: $ip => new=$rn [$new] old=$ro [$old]\n}; } } close($IN); printf "%-40s %-9d %-9d %-9s %-9s %s\n",$f,$n,$ok,sprintf(q{%.2fs},$tn),sprintf(q{%.2fs},$to),($tn > 0 ? sprintf(q{%.1fx},$to/$tn) : q{-}); } die qq{\n$diff differences\n} if $diff; print qq{\nOK: cccheckip() gives the same result with and without _checkip_fast_parse()\n};'
+#   
+#               Note:           Compare _checkip_fast_parse() and addr_parse()
+#                                   New:    Call _checkip_fast_parse(), which calls _checkip_rejected(). (No fallback)
+#                                   Old:    Call addr_parse(), then call _checkip_rejected() itself.
+#               Command:        cd ./src
+#                               sudo perl -I. -e 'use ConfigServer::CheckIP; use Time::HiRes qw(time); my $diff = 0; my $o = {require_public_ip => 1}; my @files = (glob(q{/var/lib/csf/zone/*.zone}), glob(q{/var/lib/csf/zone/*.zone6})); die qq{No zone files found\n} if !@files; printf "%-40s %-8s %-8s %-9s %-14s %-14s %s\n",q{Zone file},q{Lines},q{Fast},q{Fallback},q{fast_parse},q{addr_parse},q{Faster}; printf "%s\n",q{-} x 105; for my $f (@files) { open(my $IN,"<",$f) or die qq{$f: $!\n}; my ($n,$hit,$fb,$tf,$ts) = (0,0,0,0,0); while (my $line = <$IN>) { chomp $line; next if $line =~ /^(\s|\#|$)/; my ($ip,undef) = split(/\s/,$line,2); my $t = time; my $fast = ConfigServer::CheckIP::_checkip_fast_parse($ip,$o); $tf += time - $t; $t = time; my $p = ConfigServer::CheckIP::addr_parse($ip,$o); my $ok = (defined($p) and !ConfigServer::CheckIP::_checkip_rejected($p,$o)) ? 1 : 0; $ts += time - $t; $n++; if (defined($fast)) { $hit++; if (!$ok or $fast->{family} != $p->{family} or $fast->{addr_zone_cidr} ne $p->{addr_zone_cidr}) { $diff++; print qq{DIFF  $f: $ip => fast=[$fast->{family} $fast->{addr_zone_cidr}] addr_parse=[}.($ok ? qq{$p->{family} $p->{addr_zone_cidr}} : q{rejected}).qq{]\n}; } } else { $fb++; } } close($IN); printf "%-40s %-8d %-8d %-9d %-14s %-14s %s\n",$f,$n,$hit,$fb,sprintf(q{%.2fs},$tf),sprintf(q{%.2fs},$ts),($tf > 0 ? sprintf(q{%.1fx},$ts/$tf) : q{-}); } die qq{\n$diff differences\n} if $diff; print qq{\nOK: _checkip_fast_parse() matches addr_parse() on every IP it accepts\n};'
+#   
 #   @params     ipin            str|scalarref|undef     v4, v6, or CIDR IP to validate
 #               opts            hashref|undef           (Optional) Parser and validation options
 #                   allow_prefix_zero                       Allow /0 CIDR prefix
-#                   allow_zone_id                           Allow link-local IPv6 zone ID
+#                   allow_zone_id                           Allow 'link-local' ipv6 zone ID
 #                   allow_scope_id                          Alias for allow_zone_id
 #                   input_format                            Input type: auto, text, binary, hex, or decimal
 #                   require_public_ip                       Require PUBLIC IPv4 type
+#   
 #   @return                     int                     IP validation status
 #                                                           0           Invalid or rejected
-#                                                           4           Valid IPv4
-#                                                           6           Valid IPv6
+#                                                           4           Valid ipv4
+#                                                           6           Valid ipv6
 # #
 
 sub checkip
 {
-	my ( $ipin, $opts ) = @_;
+    my ( $ipin, $opts ) = @_;
 
-	$opts = {}
-		if !defined( $opts );
+    $opts = {}
+        if !defined( $opts );
 
-	return 0
-		if ref( $opts ) ne "HASH";
+    return 0
+        if ref( $opts ) ne "HASH";
 
     # #
     #   @note       $ipin has not yet been converted if client passes
     #               IP in bin / hex / int format.
     # #
 
-	return _checkip_validate( $ipin, $opts );
+    return _checkip_validate( $ipin, $opts );
 }
 
 # #
 #   CheckIP › Addr › cccheckip()
 #   
-#   Validate IPv4 and IPv6 addresses.
+#   Validate ip4 and ip6 addrs, except loopback, and IPv4 MUST be
+#   PUBLIC.
+#   
+#   checkip():      Accepts any ip4/ip6 addr, except loopback.
+#   cccheckip():    Accepts any ip4/ip6 addr, except loopback, but v4 MUST be public.
 #   
 #   IPs can be specified as one of the following below. Input format
-#   is 'auto' unless option 'input_format' is set:
+#   is 'auto' (unless $opts->{input_format} is set):
 #   
 #   Formats:    Text:               8.8.8.8
 #               Hexadecimal:        08080808
@@ -526,7 +645,7 @@ sub checkip
 #               Decimal:            134744072
 #   
 #   Accepts:    IPv4 addrs marked PUBLIC by addr_iptype()
-#               All non loopback IPv6 addrs
+#               All non loopback ipv6 addrs
 #               IPv4 CIDR prefix    /1 - /32, or /0     (when enabled)
 #               IPv6 CIDR prefix    /1 - /128, or /0    (when enabled)
 #   
@@ -549,112 +668,119 @@ sub checkip
 #   Tests       List above generated from sub { tests_checkip }
 #                   perl -I. -MConfigServer::CheckIP -e "ConfigServer::CheckIP::tests_checkip()"
 #   
+#   @test       Note:           Test accepted and rejected: v4, v6, and cidr inputs
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; for my $t ([q{IPv4 loopback},q{127.0.0.1},undef,0],[q{IPv4 private},q{192.168.1.1},undef,0],[q{IPv4 private},q{172.16.0.1},undef,0],[q{IPv4 private},q{10.0.0.1},undef,0],[q{IPv4 public},q{8.8.8.8},undef,4],[q{IPv4 prefix zero disabled},q{8.8.8.8/0},undef,0],[q{IPv4 prefix zero enabled},q{8.8.8.8/0},{allow_prefix_zero => 1},4],[q{IPv4 host prefix},q{8.8.8.8/32},undef,4],[q{IPv4 public},q{1.1.1.1},undef,4],[q{IPv4 link-local},q{169.254.1.1},undef,0],[q{IPv4 multicast},q{224.0.0.1},undef,0],[q{IPv6 loopback},q{::1},undef,0],[q{IPv6 documentation},q{2001:db8::1},undef,6],[q{IPv6 prefix zero disabled},q{2001:db8::1/0},undef,0],[q{IPv6 prefix zero enabled},q{2001:db8::1/0},{allow_prefix_zero => 1},6],[q{IPv6 documentation network},q{2001:db8::/64},undef,6],[q{IPv6 documentation host},q{2001:db8::1/64},undef,6],[q{IPv6 global-unicast},q{2606:4700:4700::1111},undef,6],[q{IPv6 global-unicast},q{2001:4860:4860::8888},undef,6],[q{IPv6 unique-local},q{fc00::1},undef,6],[q{IPv6 unique-local},q{fd00::1},undef,6],[q{IPv6 link-local},q{fe80::1},undef,6],[q{IPv6 multicast},q{ff02::1},undef,6],[q{Invalid address},q{invalid},undef,0]) { my $got = ConfigServer::CheckIP::cccheckip($t->[1],$t->[2]); my $status = $got == $t->[3] ? q{OK} : q{FAILED}; printf "%-28s %-30s => %-8s %s\n",$t->[0],$t->[1],$got,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed cccheckip tests failed\n} if $failed;'
+#   
 #   @params     ipin            str|scalarref|undef     v4, v6, or CIDR IP to validate
 #               opts            hashref|undef           (Optional) Parser and validation options
 #                   allow_prefix_zero                       Allow /0 CIDR prefix
-#                   allow_zone_id                           Allow link-local IPv6 zone ID
+#                   allow_zone_id                           Allow 'link-local' ipv6 zone ID
 #                   allow_scope_id                          Alias for allow_zone_id
 #                   input_format                            Input type: auto, text, binary, hex, or decimal
 #                   require_public_ip                       Always enabled by cccheckip()
+#   
 #   @return                     int                     IP validation status
 #                                                           0           Invalid or rejected
-#                                                           4           Valid IPv4
-#                                                           6           Valid IPv6
+#                                                           4           Valid ipv4
+#                                                           6           Valid ipv6
 # #
 
 sub cccheckip
 {
-	my ( $ipin, $opts ) = @_;
+    my ( $ipin, $opts ) = @_;
 
-	$opts = {}
-		if !defined( $opts );
+    $opts = {}
+        if !defined( $opts );
 
-	return 0
-		if ref( $opts ) ne "HASH";
+    return 0
+        if ref( $opts ) ne "HASH";
 
-	my %cc_opts = %{$opts};
-	$cc_opts{require_public_ip} = 1;
+    my %cc_opts = %{$opts};
+    $cc_opts{require_public_ip} = 1;
 
     # #
     #   @note       $ipin has not yet been converted if client passes
     #               IP in binary / hex / int format.
     # #
 
-	return _checkip_validate( $ipin, \%cc_opts );
+    return _checkip_validate( $ipin, \%cc_opts );
 }
 
 # #
 #   CheckIP › Addr › Binary to IP
 #   
-#   Convert 32 or 128 bit binary addr to normal IP notation.
+#   Convert 32 or 128 bit binary addr to normal notation IP.
 #   
 #   Detect IP family (4 or 6) from the binary length unless 
 #   family is manually supplied.
 #   
+#   @usage      my $ip          = ConfigServer::CheckIP::addr_bin_to_ip( "00001000000010000000100000001000" );
+#   
+#   
 #   @params     binip           str|undef       Binary v4 or v6 addr
 #               family          int|undef       (Optional) IP family: 4 or 6
 #   @return     address         str|undef       Converted IP addr
-#                                                   str             Normal IP text
+#                                                   str             Normal ip text
 #                                                   undef           Invalid binary or family
 # #
 
 sub addr_bin_to_ip
 {
-	my ( $binip, $family ) = @_;
+    my ( $binip, $family ) = @_;
 
-	return
-		if !defined( $binip ) or ref( $binip ) or
-		   $binip !~ /\A[01]+\z/;
+    return
+        if !defined( $binip ) or ref( $binip ) or
+           $binip !~ /\A[01]+\z/;
 
-	if ( defined( $family ) )
-	{
-		return
-			if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
-	}
-	elsif ( length( $binip ) == IPV4_BITS )
-	{
-		$family = IPV4_FAMILY;
-	}
-	elsif ( length( $binip ) == IPV6_BITS )
-	{
-		$family = IPV6_FAMILY;
-	}
-	else
-	{
-		return;
-	}
+    if ( defined( $family ) )
+    {
+        return
+            if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
+    }
+    elsif ( length( $binip ) == IPV4_BITS )
+    {
+        $family = IPV4_FAMILY;
+    }
+    elsif ( length( $binip ) == IPV6_BITS )
+    {
+        $family = IPV6_FAMILY;
+    }
+    else
+    {
+        return;
+    }
 
-	my $bits = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
-	return
-		if length( $binip ) != $bits;
+    my $bits = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    return
+        if length( $binip ) != $bits;
 
-	my $addr;
+    my $addr;
 
-	{
-		local $SIG{__DIE__};
-		local $@;
+    {
+        local $SIG{__DIE__};
+        local $@;
 
-		$addr = eval
-		{
-			my $converted   = Net::IP::ip_bintoip( $binip, $family );
-			my $netip       = defined( $converted )
+        $addr = eval
+        {
+            my $converted   = Net::IP::ip_bintoip( $binip, $family );
+            my $netip       = defined( $converted )
                                 ? Net::IP->new( $converted, $family )
                                 : undef;
 
-			defined( $netip ) and $netip->version( ) == $family
-				? $netip->short( )
-				: undef;
-		};
-	}
+            defined( $netip ) and $netip->version( ) == $family
+                ? $netip->short( )
+                : undef;
+        };
+    }
 
-	return
-		if !defined( $addr ) or ref( $addr ) or $addr eq "";
+    return
+        if !defined( $addr ) or ref( $addr ) or $addr eq "";
 
-	my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : $ipv6address;
-	return
-		if $addr !~ /\A(?:$addr_regex)\z/;
+    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : $ipv6address;
+    return
+        if $addr !~ /\A(?:$addr_regex)\z/;
 
-	return $family == IPV6_FAMILY ? lc( $addr ) : $addr;
+    return $family == IPV6_FAMILY ? lc( $addr ) : $addr;
 }
 
 # #
@@ -674,35 +800,35 @@ sub addr_bin_to_ip
 
 sub addr_hex_to_ip
 {
-	my ( $hexip, $family ) = @_;
+    my ( $hexip, $family ) = @_;
 
-	return
-		if !defined( $hexip ) or ref( $hexip ) or $hexip !~ /\A[0-9A-Fa-f]+\z/;
+    return
+        if !defined( $hexip ) or ref( $hexip ) or $hexip !~ /\A[0-9A-Fa-f]+\z/;
 
-	if ( defined( $family ) )
-	{
-		return
-			if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
-	}
-	elsif ( length( $hexip ) == IPV4_BITS / 4 )
-	{
-		$family = IPV4_FAMILY;
-	}
-	elsif ( length( $hexip ) == IPV6_BITS / 4 )
-	{
-		$family = IPV6_FAMILY;
-	}
-	else
-	{
-		return;
-	}
+    if ( defined( $family ) )
+    {
+        return
+            if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
+    }
+    elsif ( length( $hexip ) == IPV4_BITS / 4 )
+    {
+        $family = IPV4_FAMILY;
+    }
+    elsif ( length( $hexip ) == IPV6_BITS / 4 )
+    {
+        $family = IPV6_FAMILY;
+    }
+    else
+    {
+        return;
+    }
 
-	my $hex_chars = $family == IPV4_FAMILY ? IPV4_BITS / 4 : IPV6_BITS / 4;
-	return
-		if length( $hexip ) != $hex_chars;
+    my $hex_chars = $family == IPV4_FAMILY ? IPV4_BITS / 4 : IPV6_BITS / 4;
+    return
+        if length( $hexip ) != $hex_chars;
 
-	my $binip = unpack( "B*", pack( "H*", $hexip ) );
-	return addr_bin_to_ip( $binip, $family );
+    my $binip = unpack( "B*", pack( "H*", $hexip ) );
+    return addr_bin_to_ip( $binip, $family );
 }
 
 # #
@@ -722,110 +848,114 @@ sub addr_hex_to_ip
 
 sub addr_int_to_ip
 {
-	my ( $intip, $family ) = @_;
+    my ( $intip, $family ) = @_;
 
-	return
-		if !defined( $intip ) or ref( $intip ) or $intip !~ /\A(?:0|[1-9][0-9]*)\z/;
+    return
+        if !defined( $intip ) or ref( $intip ) or $intip !~ /\A(?:0|[1-9][0-9]*)\z/;
 
-	if ( defined( $family ) )
-	{
-		return
-			if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
-	}
+    if ( defined( $family ) )
+    {
+        return
+            if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
+    }
 
-	my $int_value   = Math::BigInt->new( $intip );
-	return
-		if $int_value->is_nan( ) or $int_value->is_neg( );
+    my $int_value   = Math::BigInt->new( $intip );
+    return
+        if $int_value->is_nan( ) or $int_value->is_neg( );
 
-	my $ipv4_max    = Math::BigInt->new( 2 )->bpow( IPV4_BITS )->bdec( );
-	my $ipv6_max    = Math::BigInt->new( 2 )->bpow( IPV6_BITS )->bdec( );
+    my $ipv4_max    = Math::BigInt->new( 2 )->bpow( IPV4_BITS )->bdec( );
+    my $ipv6_max    = Math::BigInt->new( 2 )->bpow( IPV6_BITS )->bdec( );
 
-	if ( !defined( $family ) )
-	{
-		if ( $int_value->bcmp( $ipv4_max ) <= 0 )
-		{
-			$family = IPV4_FAMILY;
-		}
-		elsif ( $int_value->bcmp( $ipv6_max ) <= 0 )
-		{
-			$family = IPV6_FAMILY;
-		}
-		else
-		{
-			return;
-		}
-	}
+    if ( !defined( $family ) )
+    {
+        if ( $int_value->bcmp( $ipv4_max ) <= 0 )
+        {
+            $family = IPV4_FAMILY;
+        }
+        elsif ( $int_value->bcmp( $ipv6_max ) <= 0 )
+        {
+            $family = IPV6_FAMILY;
+        }
+        else
+        {
+            return;
+        }
+    }
 
-	my $max_int = $family == IPV4_FAMILY ? $ipv4_max : $ipv6_max;
-	return
-		if $int_value->bcmp( $max_int ) > 0;
+    my $max_int = $family == IPV4_FAMILY ? $ipv4_max : $ipv6_max;
+    return
+        if $int_value->bcmp( $max_int ) > 0;
 
-	my $bits    = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
-	my $binip   = $int_value->as_bin( );
-	$binip      =~ s/\A0b//;
+    my $bits    = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    my $binip   = $int_value->as_bin( );
+    $binip      =~ s/\A0b//;
 
-	return
-		if $binip !~ /\A[01]+\z/ or length( $binip ) > $bits;
+    return
+        if $binip !~ /\A[01]+\z/ or length( $binip ) > $bits;
 
-	$binip = ( "0" x ( $bits - length( $binip ) ) ) . $binip;
+    $binip = ( "0" x ( $bits - length( $binip ) ) ) . $binip;
 
-	return addr_bin_to_ip( $binip, $family );
+    return addr_bin_to_ip( $binip, $family );
 }
 
 # #
 #   CheckIP › Addr › Parse
 #   
-#   Validate and normalize v4 or v6 addresses.
+#   Validate and normalize v4 or v6 addrs.
 #   
 #   If CIDR prefix supplied, calculate network range, first and last
 #   address, masks, bit count, etc.
 #   
-#   All opts disabled by default.
+#   All opts disabled by default:
+#   $opts:
+#       input_format
+#           Set the format of the supplied IP.
 #   
-#   input_format
-#       Set the format of the supplied IP.
+#           Default:        auto
+#           Options:        auto, hexadecimal, decimal, binary, text
+#           Eg:             addr_parse( "c0000201/24", { input_format => "hex" } );
 #   
-#       Default:        Auto
-#       Options:        auto, hexadecimal, decimal, binary, text
-#       Eg:             addr_parse( "c0000201/24", { input_format => "hex" } );
+#       allow_zone_id, allow_scope_id                       ( fe80::1%eth0 )
+#           Allow ipv6 ip with type 'LINK-LOCAL-UNICAST' to include the
+#           network interface used to reach it.
 #   
-#   allow_zone_id, allow_scope_id                    ( fe80::1%eth0 )
-#       Allow ipv6 ip with type 'LINK-LOCAL-UNICAST' to include the
-#       network interface used to reach it.
+#           Options:        0, 1
+#           Eg:             addr_parse( "fe80::1%eth0/64", { allow_zone_id => 1 } );
 #   
-#       Options:        0, 1
-#       Eg:             addr_parse( "fe80::1%eth0/64", { allow_zone_id => 1 } );
+#       allow_prefix_zero                                   ( /0 cidr prefix )
+#           Allows CIDR prefix /0
 #   
-#   allow_prefix_zero                               ( /0 cidr prefix )
-#       Allow /0 CIDR prefix
+#           Options:        0, 1
+#           Eg:             addr_parse( "192.0.2.10/0", { allow_prefix_zero => 1 } );
 #   
-#       Options:        0, 1
-#       Eg:             addr_parse( "192.0.2.10/0", { allow_prefix_zero => 1 } );
+#   @note       checkip() / cccheckip() reject rules in _checkip_rejected()
 #   
 #   @ref        https://metacpan.org/pod/Net::IP
 #   
-#   @params     ip                  str|undef           v4, v6, or CIDR IP to parse
+#   @usage      my $binip = ConfigServer::CheckIP::addr_parse( "8.8.8.8" )->{binip};
+#   
+#   @params     ip                  str|undef           v4, v6, or CIDR ip to parse
 #               opts                hashref|undef       (Optional) Parser options
 #                   allow_prefix_zero                       Allow /0 CIDR prefix
-#                   allow_zone_id                           Allow link-local IPv6 zone ID
+#                   allow_zone_id                           Allow 'link-local' ipv6 zone ID
 #                   allow_scope_id                          Alias for allow_zone_id
 #                   input_format                            Input type: auto, text, binary, hex, or decimal
-#   @return                         hashref|undef       Parsed IP result
-#                                                           hashref     Valid parsed IP
-#                                                           undef       Invalid IP or opts
+#   @return                         hashref|undef       Parsed ip result
+#                                                           hashref     Valid parsed ip
+#                                                           undef       Invalid ip or opts
 # #
 
 sub addr_parse
 {
-	my ( $ip, $opts ) = @_;
+    my ( $ip, $opts ) = @_;
 
-	$opts = {}
-		if !defined( $opts );
+    $opts = {}
+        if !defined( $opts );
 
-	return
-		if !defined( $ip ) or ref( $ip ) or
-		   ref( $opts ) ne "HASH" or $ip eq "" or
-		   length( $ip ) > IP_LENGTH_MAX;
+    return
+        if !defined( $ip ) or ref( $ip ) or
+           ref( $opts ) ne "HASH" or $ip eq "" or
+           length( $ip ) > IP_LENGTH_MAX;
 
     # #
     #   Convert binary, hexadecimal, or decimal
@@ -834,71 +964,71 @@ sub addr_parse
     #    IP in standard notion (x.x.x.x).
     # #
 
-	my $input_format    = defined( $opts->{input_format} )
+    my $input_format    = defined( $opts->{input_format} )
                             ? $opts->{input_format}
                             : "auto";
 
-	return
-		if ref( $input_format ) or
-		   ( $input_format ne "auto" and
-		     $input_format ne "text" and
-		     $input_format ne "binary" and
-		     $input_format ne "hex" and
-		     $input_format ne "decimal" );
+    return
+        if ref( $input_format ) or
+           ( $input_format ne "auto" and
+             $input_format ne "text" and
+             $input_format ne "binary" and
+             $input_format ne "hex" and
+             $input_format ne "decimal" );
 
-	if ( $input_format ne "text" )
-	{
-		my @input_parts = split( /\//, $ip, -1 );
-		return
-			if @input_parts > 2;
+    if ( $input_format ne "text" )
+    {
+        my @input_parts = split( /\//, $ip, -1 );
+        return
+            if @input_parts > 2;
 
-		my ( $input_addr, $input_cidr ) = @input_parts;
-		return
-			if !defined( $input_addr ) or $input_addr eq "";
+        my ( $input_addr, $input_cidr ) = @input_parts;
+        return
+            if !defined( $input_addr ) or $input_addr eq "";
 
-		my $convert_format = $input_format;
-		if ( $convert_format eq "auto" )
-		{
-			if ( $input_addr =~ /\A[01]+\z/ and
-			     ( length( $input_addr ) == IPV4_BITS or
-			       length( $input_addr ) == IPV6_BITS ) )
-			{
-				$convert_format = "binary";
-			}
-			elsif ( $input_addr =~ /\A[0-9A-Fa-f]+\z/ and
-			        ( length( $input_addr ) == IPV4_BITS / 4 or
-			          length( $input_addr ) == IPV6_BITS / 4 ) )
-			{
-				$convert_format = "hex";
-			}
-			elsif ( $input_addr =~ /\A(?:0|[1-9][0-9]*)\z/ )
-			{
-				$convert_format = "decimal";
-			}
-			else
-			{
-				$convert_format = "text";
-			}
-		}
+        my $convert_format = $input_format;
+        if ( $convert_format eq "auto" )
+        {
+            if ( $input_addr =~ /\A[01]+\z/ and
+                 ( length( $input_addr ) == IPV4_BITS or
+                   length( $input_addr ) == IPV6_BITS ) )
+            {
+                $convert_format = "binary";
+            }
+            elsif ( $input_addr =~ /\A[0-9A-Fa-f]+\z/ and
+                    ( length( $input_addr ) == IPV4_BITS / 4 or
+                      length( $input_addr ) == IPV6_BITS / 4 ) )
+            {
+                $convert_format = "hex";
+            }
+            elsif ( $input_addr =~ /\A(?:0|[1-9][0-9]*)\z/ )
+            {
+                $convert_format = "decimal";
+            }
+            else
+            {
+                $convert_format = "text";
+            }
+        }
 
-		my $converted_addr = $convert_format eq "binary"
-			? addr_bin_to_ip( $input_addr )
-			: $convert_format eq "hex"
-				? addr_hex_to_ip( $input_addr )
-				: $convert_format eq "decimal"
-					? addr_int_to_ip( $input_addr )
-					: $input_addr;
+        my $converted_addr = $convert_format eq "binary"
+            ? addr_bin_to_ip( $input_addr )
+            : $convert_format eq "hex"
+                ? addr_hex_to_ip( $input_addr )
+                : $convert_format eq "decimal"
+                    ? addr_int_to_ip( $input_addr )
+                    : $input_addr;
 
-		return
-			if !defined( $converted_addr );
+        return
+            if !defined( $converted_addr );
 
-		if ( $convert_format ne "text" )
-		{
-			$ip     = $converted_addr;
-			$ip     .= "/" . $input_cidr
-				        if @input_parts == 2;
-		}
-	}
+        if ( $convert_format ne "text" )
+        {
+            $ip     = $converted_addr;
+            $ip     .= "/" . $input_cidr
+                        if @input_parts == 2;
+        }
+    }
 
     # #
     #   Allow Zone id / Scope alias
@@ -908,183 +1038,176 @@ sub addr_parse
     #               https://networkingtoolbox.net/ip-address-convertor/notation/zone-id
     # #
 
-	my $allow_zone_id = $opts->{allow_zone_id} || $opts->{allow_scope_id};
+    my $allow_zone_id = $opts->{allow_zone_id} || $opts->{allow_scope_id};
 
-	my ( $addr, $zone_id, $cidr ) = 
-        $ip =~ m{\A(@{[ IP_ADDRESS_CHARS ]})(?:%(@{[ IPV6_ZONE_ID ]}))?(?:/(@{[ CIDR_PREFIX ]}))?\z};
+    my ( $addr, $zone_id, $cidr ) = $ip =~ m{\A(@{[ IP_ADDRESS_CHARS ]})(?:%(@{[ IPV6_ZONE_ID ]}))?(?:/(@{[ CIDR_PREFIX ]}))?\z};
 
-	return
-		if !defined( $addr );
+    return
+        if !defined( $addr );
 
-	my $family = index( $addr, ":" ) >= 0 ? IPV6_FAMILY : IPV4_FAMILY;
-	return
-		if defined( $zone_id ) and
-		   ( !$allow_zone_id or $family != IPV6_FAMILY );
+    my $family = index( $addr, ":" ) >= 0 ? IPV6_FAMILY : IPV4_FAMILY;
+    return
+        if defined( $zone_id ) and
+           ( !$allow_zone_id or $family != IPV6_FAMILY );
 
-	if ( $family == IPV4_FAMILY )
-	{
-		my ( $addr_valid ) = $addr =~ /\A($ipv4address)\z/;
-		return
-			if !defined( $addr_valid );
+    if ( $family == IPV4_FAMILY )
+    {
+        my ( $addr_valid ) = $addr =~ /\A($ipv4address)\z/;
+        return
+            if !defined( $addr_valid );
 
-		$addr = $addr_valid;
-	}
-	else
-	{
-		my ( $addr_valid ) = $addr =~ /\A($ipv6address)\z/;
-		return
-			if !defined( $addr_valid );
+        $addr = $addr_valid;
+    }
+    else
+    {
+        my ( $addr_valid ) = $addr =~ /\A($ipv6address)\z/;
+        return
+            if !defined( $addr_valid );
 
-		$addr = $addr_valid;
-	}
+        $addr = $addr_valid;
+    }
 
-	if ( defined( $cidr ) )
-	{
-		my $cidr_max = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
-		return
-			if $cidr > $cidr_max or
-			   ( $cidr == 0 and !$opts->{allow_prefix_zero} );
+    return
+        if !addr_cidr_valid( $cidr, $family, $opts );
 
-		$cidr = 0 + $cidr;
-	}
+    $cidr = 0 + $cidr
+        if defined( $cidr );
 
-	my $parsed;
+    my $parsed;
 
-	{
-		local $SIG{__DIE__};
-		local $@;
+    {
+        local $SIG{__DIE__};
+        local $@;
 
-		$parsed = eval
-		{
-			my $netip           = Net::IP->new( $addr, $family );
-			my $is_parsed       = defined( $netip ) ? 1 : 0;
-			my $addr_full       = $is_parsed ? $netip->ip( ) : undef;
-			my $binip           = $is_parsed ? $netip->binip( ) : undef;
-			my $iptype          = $is_parsed ? addr_iptype( $binip ) : undef;
-			my $reverse_ip      = $is_parsed ? $netip->reverse_ip( ) : undef;
-			my $intip           = $is_parsed ? $netip->intip( ) : undef;
+        $parsed = eval
+        {
+            my $netip           = Net::IP->new( $addr, $family );
+            my $is_parsed       = defined( $netip ) ? 1 : 0;
+            my $addr_full       = $is_parsed ? $netip->ip( ) : undef;
+            my $binip           = $is_parsed ? $netip->binip( ) : undef;
+            my $iptype          = $is_parsed ? addr_iptype( $binip ) : undef;
+            my $reverse_ip      = $is_parsed ? $netip->reverse_ip( ) : undef;
+            my $intip           = $is_parsed ? $netip->intip( ) : undef;
 
-			# #
-			#   @bug        Net::IP 1.26 can return undef from intip()
+            # #
+            #   @bug        Net::IP 1.26 can return undef from intip()
             #               for all zero ipv4 or v6 addr. Use zero
             #               only when binip() confirms every addr bit
             #               is zero.
-			#   
-			#               https://sources.debian.org/patches/libnet-ip-perl/1.26-4/
-			# #
+            #   
+            #               https://sources.debian.org/patches/libnet-ip-perl/1.26-4/
+            # #
 
-			$intip = "0"
-				if $is_parsed and !defined( $intip ) and
-				   defined( $binip ) and $binip =~ /\A0+\z/;
+            $intip = "0"
+                if $is_parsed and !defined( $intip ) and
+                   defined( $binip ) and $binip =~ /\A0+\z/;
 
-			my ( $addr_first, $addr_first_full, $addr_netmask );
-			my ( $addr_last, $addr_last_full );
-			my $is_first_address;
+            my ( $addr_first, $addr_first_full, $addr_netmask );
+            my ( $addr_last, $addr_last_full );
+            my $is_first_address;
 
-			if ( $is_parsed and defined( $cidr ) )
-			{
-				my $addr_binary = $binip;
-				my $bits_count  = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
-				my $bits_host   = $bits_count - $cidr;
+            if ( $is_parsed and defined( $cidr ) )
+            {
+                my $addr_binary = $binip;
+                my $bits_i      = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+                my $bits_host   = $bits_i - $cidr;
+                $is_parsed      = ( defined( $addr_binary ) and length( $addr_binary ) == $bits_i ) ? 1 : 0;
 
-                $is_parsed      = ( defined( $addr_binary ) and
-                    length( $addr_binary ) == $bits_count ) ? 1 : 0;
-
-				if ( $is_parsed )
-				{
-					my $network_binary  = substr( $addr_binary, 0, $cidr ) .
+                if ( $is_parsed )
+                {
+                    my $network_binary  = substr( $addr_binary, 0, $cidr ) .
                                             ( "0" x $bits_host );
-					my $last_binary     = substr( $addr_binary, 0, $cidr ) .
+                    my $last_binary     = substr( $addr_binary, 0, $cidr ) .
                                             ( "1" x $bits_host );
-					my $netmask_binary  = ( "1" x $cidr ) . ( "0" x $bits_host );
-					my $network_raw     = Net::IP::ip_bintoip( $network_binary, $family );
-					my $last_raw        = Net::IP::ip_bintoip( $last_binary, $family );
-					my $netmask_raw     = Net::IP::ip_bintoip( $netmask_binary, $family );
-					my $network_ip      = defined( $network_raw )
+                    my $netmask_binary  = ( "1" x $cidr ) . ( "0" x $bits_host );
+                    my $network_raw     = Net::IP::ip_bintoip( $network_binary, $family );
+                    my $last_raw        = Net::IP::ip_bintoip( $last_binary, $family );
+                    my $netmask_raw     = Net::IP::ip_bintoip( $netmask_binary, $family );
+                    my $network_ip      = defined( $network_raw )
                                             ? Net::IP->new( $network_raw, $family )
                                             : undef;
 
-					my $last_ip         = defined( $last_raw )
+                    my $last_ip         = defined( $last_raw )
                                             ? Net::IP->new( $last_raw, $family )
                                             : undef;
 
-					$is_parsed = (
-						defined( $network_ip ) and
-						defined( $last_ip ) and
-						defined( $netmask_raw )
-					) ? 1 : 0;
+                    $is_parsed = (
+                        defined( $network_ip ) and
+                        defined( $last_ip ) and
+                        defined( $netmask_raw )
+                    ) ? 1 : 0;
 
-					if ( $is_parsed )
-					{
-						$addr_first             = $network_ip->short( );
-						$addr_first_full        = $network_ip->ip( );
-						$addr_netmask           = $netmask_raw;
-						$addr_last              = $last_ip->short( );
-						$addr_last_full         = $last_ip->ip( );
-						$is_first_address       = $addr_binary eq $network_binary ? 1 : 0;
-					}
-				}
-			}
+                    if ( $is_parsed )
+                    {
+                        $addr_first             = $network_ip->short( );
+                        $addr_first_full        = $network_ip->ip( );
+                        $addr_netmask           = $netmask_raw;
+                        $addr_last              = $last_ip->short( );
+                        $addr_last_full         = $last_ip->ip( );
+                        $is_first_address       = $addr_binary eq $network_binary ? 1 : 0;
+                    }
+                }
+            }
 
-			$is_parsed
-				? {
-					family              => $netip->version( ),
-					address             => $netip->short( ),
-					addr_full           => $addr_full,
-					iptype              => $iptype,
-					binip               => $binip,
-					reverse_ip          => $reverse_ip,
-					intip               => $intip,
-					addr_first          => $addr_first,
-					addr_first_full     => $addr_first_full,
-					addr_netmask        => $addr_netmask,
-					addr_last           => $addr_last,
-					addr_last_full      => $addr_last_full,
-					is_first_address    => $is_first_address,
-				  }
-				: undef;
-		};
-	}
+            $is_parsed
+                ? {
+                    family              => $netip->version( ),
+                    address             => $netip->short( ),
+                    addr_full           => $addr_full,
+                    iptype              => $iptype,
+                    binip               => $binip,
+                    reverse_ip          => $reverse_ip,
+                    intip               => $intip,
+                    addr_first          => $addr_first,
+                    addr_first_full     => $addr_first_full,
+                    addr_netmask        => $addr_netmask,
+                    addr_last           => $addr_last,
+                    addr_last_full      => $addr_last_full,
+                    is_first_address    => $is_first_address,
+                  }
+                : undef;
+        };
+    }
 
-	return
-		if ref( $parsed ) ne "HASH" or
-		   !defined( $parsed->{family} ) or
-		   $parsed->{family} ne $family or
-		   !defined( $parsed->{address} ) or
-		   !defined( $parsed->{addr_full} ) or
-		   !defined( $parsed->{iptype} );
+    return
+        if ref( $parsed ) ne "HASH" or
+           !defined( $parsed->{family} ) or
+           $parsed->{family} ne $family or
+           !defined( $parsed->{address} ) or
+           !defined( $parsed->{addr_full} ) or
+           !defined( $parsed->{iptype} );
 
-	return
-		if !defined( $parsed->{binip} ) or
-		   !defined( $parsed->{reverse_ip} ) or
-		   !defined( $parsed->{intip} );
+    return
+        if !defined( $parsed->{binip} ) or
+           !defined( $parsed->{reverse_ip} ) or
+           !defined( $parsed->{intip} );
 
-	my $addr_regex      = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
-	my ( $addr_only )   = $parsed->{address} =~ /\A($addr_regex)\z/;
-	my ( $addr_full )   = $parsed->{addr_full} =~ /\A($addr_regex)\z/;
-	my ( $iptype )      = $parsed->{iptype} =~ /\A(@{[ IPTYPE_CHARS ]})\z/;
-	my ( $binip )       = $parsed->{binip} =~ /\A([01]+)\z/;
-	my ( $reverse_ip )  = $parsed->{reverse_ip} =~ /\A([A-Za-z0-9.-]+)\z/;
-	my $intip_raw       = "" . $parsed->{intip};
-	my ( $intip )       = $intip_raw =~ /\A([0-9]+)\z/;
-	my $bits_count      = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    my $addr_regex      = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
+    my ( $addr_only )   = $parsed->{address} =~ /\A($addr_regex)\z/;
+    my ( $addr_full )   = $parsed->{addr_full} =~ /\A($addr_regex)\z/;
+    my ( $iptype )      = $parsed->{iptype} =~ /\A(@{[ IPTYPE_CHARS ]})\z/;
+    my ( $binip )       = $parsed->{binip} =~ /\A([01]+)\z/;
+    my ( $reverse_ip )  = $parsed->{reverse_ip} =~ /\A([A-Za-z0-9.-]+)\z/;
+    my $intip_raw       = "" . $parsed->{intip};
+    my ( $intip )       = $intip_raw =~ /\A([0-9]+)\z/;
+    my $bits_i          = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
 
-	return
-		if !defined( $addr_only ) or !defined( $addr_full ) or
-		   !defined( $iptype ) or
-		   !defined( $binip ) or length( $binip ) != $bits_count or
-		   !defined( $reverse_ip ) or !defined( $intip );
+    return
+        if !defined( $addr_only ) or !defined( $addr_full ) or
+           !defined( $iptype ) or
+           !defined( $binip ) or length( $binip ) != $bits_i or
+           !defined( $reverse_ip ) or !defined( $intip );
 
-	$addr_only = lc( $addr_only )
-		if $family == IPV6_FAMILY;
+    $addr_only = lc( $addr_only )
+        if $family == IPV6_FAMILY;
 
-	$addr_full = lc( $addr_full )
-		if $family == IPV6_FAMILY;
+    $addr_full = lc( $addr_full )
+        if $family == IPV6_FAMILY;
 
-	my $is_loopback_address = (
-		( $family == IPV4_FAMILY and $addr_only =~ /\A127\./ ) or
-		( $family == IPV6_FAMILY and $addr_only eq "::1" )
-	) ? 1 : 0;
+    my $is_loopback_address = (
+        ( $family == IPV4_FAMILY and $addr_only =~ /\A127\./ ) or
+        ( $family == IPV6_FAMILY and $addr_only eq "::1" )
+    ) ? 1 : 0;
 
     # #
     #   @bug        ipv4 loopbacks can also be written as an ipv4 mapped
@@ -1095,13 +1218,13 @@ sub addr_parse
     #               or hexadecimal format. Reject mapped 127.0.0.0/8
     #               loopback range.
     #   
-    #   @test       Note:           Test IPv4-mapped IPv6 loopback addrs
-    #               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'for my $test ([q{::ffff:127.0.0.1},1],[q{::ffff:127.42.10.5},1],[q{0:0:0:0:0:ffff:7f00:1},1],[q{::ffff:126.255.255.255},0],[q{::ffff:128.0.0.0},0],[q{::ffff:192.0.2.1},0]) { my ($ip,$expected) = @{$test}; my $parsed = ConfigServer::CheckIP::addr_parse($ip); die qq{Failed: addr_parse returned undef for [$ip]\n} if !defined($parsed); my $returned = $parsed->{is_loopback_address}; my $from_string = ConfigServer::CheckIP::_is_addr_loopback($ip); my $from_parsed = ConfigServer::CheckIP::_is_addr_loopback($parsed); die qq{Failed: $ip return field [$returned], expected [$expected]\n} if $returned != $expected; die qq{Failed: $ip string input [$from_string], expected [$expected]\n} if $from_string != $expected; die qq{Failed: $ip parsed input [$from_parsed], expected [$expected]\n} if $from_parsed != $expected; my $status = $returned ? q{LOOPBACK} : q{Not loopback}; printf "%-39s => %-22s type=%-8s %s\n",$ip,$parsed->{address},$parsed->{iptype},$status; }'
+    #   @test       Note:           Test ipv4 mapped ipv6 loopback addrs
+    #               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'for my $test ([q{::ffff:127.0.0.1},1],[q{::ffff:127.42.10.5},1],[q{0:0:0:0:0:ffff:7f00:1},1],[q{::ffff:126.255.255.255},0],[q{::ffff:128.0.0.0},0],[q{::ffff:192.0.2.1},0]) { my ($ip,$expected) = @{$test}; my $parsed = ConfigServer::CheckIP::addr_parse($ip); die qq{Failed: addr_parse returned undef for [$ip]\n} if !defined($parsed); my $returned = $parsed->{is_loopback_address}; my $from_string = ConfigServer::CheckIP::addr_is_loopback($ip); my $from_parsed = ConfigServer::CheckIP::addr_is_loopback($parsed); die qq{Failed: $ip return field [$returned], expected [$expected]\n} if $returned != $expected; die qq{Failed: $ip string input [$from_string], expected [$expected]\n} if $from_string != $expected; die qq{Failed: $ip parsed input [$from_parsed], expected [$expected]\n} if $from_parsed != $expected; my $status = $returned ? q{LOOPBACK} : q{Not loopback}; printf "%-39s => %-22s type=%-8s %s\n",$ip,$parsed->{address},$parsed->{iptype},$status; }'
     # #
 
-	my $embedded_ipv4 = addr_get_embedded_v4( $parsed );
-	$is_loopback_address = 1
-		if defined( $embedded_ipv4 ) and $embedded_ipv4 =~ /\A127\./;
+    my $ipv4_embedded = addr_get_embedded_v4( $parsed );
+    $is_loopback_address = 1
+        if defined( $ipv4_embedded ) and $ipv4_embedded =~ /\A127\./;
 
     # #
     #   @bug        Some Net::IP versions remove trailing zero octets
@@ -1118,81 +1241,73 @@ sub addr_parse
     #               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'for my $test ([q{192.0.2.0/24},q{0.2.0.192.in-addr.arpa.}],[q{192.0.2.10/24},q{10.2.0.192.in-addr.arpa.}],[q{192.0.2.255/24},q{255.2.0.192.in-addr.arpa.}],[q{10.0.0.0/8},q{0.0.0.10.in-addr.arpa.}],[q{10.0.0.1/8},q{1.0.0.10.in-addr.arpa.}],[q{10.10.0.0/16},q{0.0.10.10.in-addr.arpa.}],[q{172.16.0.0/12},q{0.0.16.172.in-addr.arpa.}],[q{192.168.0.0/16},q{0.0.168.192.in-addr.arpa.}],[q{169.254.0.0/16},q{0.0.254.169.in-addr.arpa.}],[q{100.64.0.0/10},q{0.0.64.100.in-addr.arpa.}],[q{127.0.0.1/8},q{1.0.0.127.in-addr.arpa.}],[q{203.0.113.0/24},q{0.113.0.203.in-addr.arpa.}],[q{198.51.100.0/24},q{0.100.51.198.in-addr.arpa.}],[q{1.0.0.0},q{0.0.0.1.in-addr.arpa.}],[q{1.2.0.0},q{0.0.2.1.in-addr.arpa.}],[q{1.2.3.0},q{0.3.2.1.in-addr.arpa.}],[q{1.2.3.4},q{4.3.2.1.in-addr.arpa.}],[q{8.8.8.8},q{8.8.8.8.in-addr.arpa.}],[q{0.0.0.0},q{0.0.0.0.in-addr.arpa.}],[q{255.255.255.255},q{255.255.255.255.in-addr.arpa.}]) { my ($ip,$expected) = @{$test}; my $res = ConfigServer::CheckIP::addr_parse($ip); my $got = defined($res) ? $res->{reverse_ip} : q{undef}; my $status = $got eq $expected ? q{OK} : q{FAILED}; printf "%-20s => %-36s %s\n",$ip,$got,$status; die qq{Failed: $ip returned [$got], expected [$expected]\n} if $got ne $expected; }'
     # #
 
-	$reverse_ip = join( ".", reverse( split( /\./, $addr_only ) ), "in-addr", "arpa." )
-		if $family == IPV4_FAMILY;
+    $reverse_ip = join( ".", reverse( split( /\./, $addr_only ) ), "in-addr", "arpa." )
+        if $family == IPV4_FAMILY;
 
-	my ( $addr_first, $addr_first_full, $addr_first_int );
-	my ( $addr_last, $addr_last_full, $addr_last_int );
-	my ( $addr_netmask, $addr_wildcard_mask );
-	my ( $bits_host, $addr_range_count );
-	my ( $is_first_address, $is_last_address );
+    my ( $addr_first, $addr_first_full, $addr_first_int );
+    my ( $addr_last, $addr_last_full, $addr_last_int );
+    my ( $addr_netmask, $addr_wildcard_mask );
+    my ( $bits_host, $addr_range_count );
+    my ( $is_first_address, $is_last_address );
 
-	if ( defined( $cidr ) )
-	{
-		for my $field (
-			"addr_first", "addr_first_full", "addr_netmask",
-			"addr_last", "addr_last_full"
-		)
-		{
-			return
-				if !defined( $parsed->{$field} );
+    if ( defined( $cidr ) )
+    {
+        for my $field (
+            "addr_first", "addr_first_full", "addr_netmask",
+            "addr_last", "addr_last_full"
+        )
+        {
+            return
+                if !defined( $parsed->{$field} );
 
-			my ( $field_valid ) = $parsed->{$field} =~ /\A($addr_regex)\z/;
-			return
-				if !defined( $field_valid );
+            my ( $field_valid ) = $parsed->{$field} =~ /\A($addr_regex)\z/;
+            return
+                if !defined( $field_valid );
 
-			$parsed->{$field}   = $family == IPV6_FAMILY
+            $parsed->{$field}   = $family == IPV6_FAMILY
                                     ? lc( $field_valid )
                                     : $field_valid;
-		}
+        }
 
-		return
-			if !defined( $parsed->{is_first_address} ) or $parsed->{is_first_address} !~ /\A[01]\z/;
+        return
+            if !defined( $parsed->{is_first_address} ) or $parsed->{is_first_address} !~ /\A[01]\z/;
 
-		$addr_first             = $parsed->{addr_first};
-		$addr_first_full        = $parsed->{addr_first_full};
-		$addr_last              = $parsed->{addr_last};
-		$addr_last_full         = $parsed->{addr_last_full};
-		$addr_netmask           = $parsed->{addr_netmask};
-		$bits_host              = ( $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS ) - $cidr;
+        $addr_first             = $parsed->{addr_first};
+        $addr_first_full        = $parsed->{addr_first_full};
+        $addr_last              = $parsed->{addr_last};
+        $addr_last_full         = $parsed->{addr_last_full};
+        $addr_netmask           = $parsed->{addr_netmask};
+        $bits_host              = ( $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS ) - $cidr;
 
-		my $network_binary      = substr( $binip, 0, $cidr ) . ( "0" x $bits_host );
-		my $last_binary         = substr( $binip, 0, $cidr ) . ( "1" x $bits_host );
+        my $network_binary      = substr( $binip, 0, $cidr ) . ( "0" x $bits_host );
+        my $last_binary         = substr( $binip, 0, $cidr ) . ( "1" x $bits_host );
 
-		$addr_first_int         = Math::BigInt->from_bin( "0b$network_binary" )->bstr( );
-		$addr_last_int          = Math::BigInt->from_bin( "0b$last_binary" )->bstr( );
-		$addr_range_count       = Math::BigInt->new( 2 )->bpow( $bits_host )->bstr( );
-		$is_first_address       = $parsed->{is_first_address};
-		$is_last_address        = $binip eq $last_binary ? 1 : 0;
+        $addr_first_int         = Math::BigInt->from_bin( "0b$network_binary" )->bstr( );
+        $addr_last_int          = Math::BigInt->from_bin( "0b$last_binary" )->bstr( );
+        $addr_range_count       = Math::BigInt->new( 2 )->bpow( $bits_host )->bstr( );
+        $is_first_address       = $parsed->{is_first_address};
+        $is_last_address        = $binip eq $last_binary ? 1 : 0;
 
-		if ( $family == IPV4_FAMILY )
-		{
-			my @netmask_octets  = split( /\./, $addr_netmask );
-			$addr_wildcard_mask = join( ".", map { 255 - $_ } @netmask_octets );
-		}
-	}
+        if ( $family == IPV4_FAMILY )
+        {
+            my @netmask_octets  = split( /\./, $addr_netmask );
+            $addr_wildcard_mask = join( ".", map { 255 - $_ } @netmask_octets );
+        }
+    }
 
-	return
-		if defined( $zone_id ) and $iptype ne "LINK-LOCAL-UNICAST";
+    return
+        if defined( $zone_id ) and $iptype ne "LINK-LOCAL-UNICAST";
 
-	my $addr_zone_cidr = join(
-		"",
-		$addr_only,
-		defined( $zone_id ) ? "%$zone_id" : "",
-		defined( $cidr ) ? "/$cidr" : "",
-	);
+    my $addr_zone_cidr = join(
+        "",
+        $addr_only,
+        defined( $zone_id ) ? "%$zone_id" : "",
+        defined( $cidr ) ? "/$cidr" : "",
+    );
 
-	my $addr_network_cidr = defined( $cidr )
-		? "$addr_first/$cidr"
-		: undef;
-
-	my $addr_range_short = defined( $cidr )
-		? "$addr_first - $addr_last"
-		: undef;
-
-	my $addr_range_full = defined( $cidr )
-		? "$addr_first_full - $addr_last_full"
-		: undef;
+    my $addr_network_cidr   = defined( $cidr ) ? "$addr_first/$cidr" : undef;
+    my $addr_range_short    = defined( $cidr ) ? "$addr_first - $addr_last" : undef;
+    my $addr_range_full     = defined( $cidr ) ? "$addr_first_full - $addr_last_full" : undef;
 
     # #
     #   address (str)
@@ -1269,7 +1384,7 @@ sub addr_parse
     #               reverse_ip = "10.2.0.192.in-addr.arpa."
     #   
     #   intip (str)
-    #       IP addr as decimal int. Return as str since IPv6 values
+    #       IP addr as decimal int. Return as str since ipv6 values
     #       can exceed Perl's int range / limit.
     #   
     #       Eg:     addr_parse( "192.0.2.10" )
@@ -1294,7 +1409,7 @@ sub addr_parse
     #               addr_netmask = "8000:0000:0000:0000:0000:0000:0000:0000"
     #   
     #   addr_wildcard_mask (str|undef)
-    #       Inverse IPv4 network mask. Returns undef for IPv6.
+    #       Inverse ipv4 network mask. Returns undef for ipv6.
     #       CIDR prefix required OR return undef.
     #   
     #       Eg:     addr_parse( "10.0.0.1/29" )
@@ -1349,7 +1464,7 @@ sub addr_parse
     #   
     #   addr_range_count (str|undef)
     #       Total num of IP addrs in CIDR range. Return as decimal str
-    #       since IPv6 counts exceed Perl int range/limit.
+    #       since ipv6 counts exceed Perl int range/limit.
     #       Includes every addr in range.
     #       CIDR prefix required OR return undef.
     #   
@@ -1391,8 +1506,8 @@ sub addr_parse
     #               is_last_address = 1
     #   
     #   is_loopback_address (int)
-    #       Return 1: if IPv4 (127.0.0.0/8), IPv6 (::1), or an
-    #       IPv4 mapped IPv6 addr containing IPv4 (127.0.0.0/8).
+    #       Return 1: if ipv4 (127.0.0.0/8), ipv6 (::1), or an
+    #       IPv4 mapped ipv6 addr containing ipv4 (127.0.0.0/8).
     #       Return 0: any other valid addr.
     #   
     #       Eg:     addr_parse( "127.42.10.5" )
@@ -1403,34 +1518,34 @@ sub addr_parse
     #               is_loopback_address = 0
     # #
 
-	return
+    return
     {
-		address             => $addr_only,              # fe80::1                                       short ip with no cidr or zone id
-		addr_full           => $addr_full,              # fe80:0000:0000:0000:0000:0000:0000:0001       full ip with no cidr or zone id
-		addr_zone_cidr      => $addr_zone_cidr,         # fe80::1%eth0/64                               ip with zone id and cidr
-		family              => $family,                 # 6                                             4 or 6
-		cidr                => $cidr,                   # 64                                            /1 - /128
-		zone_id             => $zone_id,                # eth0                                          ipv6 zone / scope id (eg: fe80::1%eth0)
-		iptype              => $iptype,                 # LINK-LOCAL-UNICAST                            List at https://metacpan.org/release/MANU/Net-IP-1.26/source/IP.pm
-		binip               => $binip,                  # 11111110100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001
-		reverse_ip          => $reverse_ip,             # 1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa.
-		intip               => $intip,                  # 338288524927261089654018896841347694593
-		addr_network_cidr   => $addr_network_cidr,      # fe80::/64
-		addr_netmask        => $addr_netmask,           # ffff:ffff:ffff:ffff:0000:0000:0000:0000
-		addr_wildcard_mask  => $addr_wildcard_mask,     # <undef>                                       only ipv4
-		addr_first          => $addr_first,             # fe80::
-		addr_first_int      => $addr_first_int,         # 338288524927261089654018896841347694592
-		addr_last           => $addr_last,              # fe80::ffff:ffff:ffff:ffff
-		addr_last_int       => $addr_last_int,          # 338288524927261089672465640915057246207
-		addr_range_short    => $addr_range_short,       # fe80:: - fe80::ffff:ffff:ffff:ffff
-		addr_range_full     => $addr_range_full,        # fe80:0000:0000:0000:0000:0000:0000:0000 - fe80:0000:0000:0000:ffff:ffff:ffff:ffff
-		addr_range_count    => $addr_range_count,       # 18446744073709551616
-		bits_mask           => $cidr,                   # 64
-		bits_host           => $bits_host,              # 64
-		is_first_address    => $is_first_address,       # 0
-		is_last_address     => $is_last_address,        # 0
-		is_loopback_address => $is_loopback_address,    # 0
-	};
+        address             => $addr_only,              # fe80::1                                       short ip with no cidr or zone id
+        addr_full           => $addr_full,              # fe80:0000:0000:0000:0000:0000:0000:0001       full ip with no cidr or zone id
+        addr_zone_cidr      => $addr_zone_cidr,         # fe80::1%eth0/64                               ip with zone id and cidr
+        family              => $family,                 # 6                                             4 or 6
+        cidr                => $cidr,                   # 64                                            /1 - /128
+        zone_id             => $zone_id,                # eth0                                          ipv6 zone / scope id (eg: fe80::1%eth0)
+        iptype              => $iptype,                 # LINK-LOCAL-UNICAST                            List at https://metacpan.org/release/MANU/Net-IP-1.26/source/IP.pm
+        binip               => $binip,                  # 11111110100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001
+        reverse_ip          => $reverse_ip,             # 1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa.
+        intip               => $intip,                  # 338288524927261089654018896841347694593
+        addr_network_cidr   => $addr_network_cidr,      # fe80::/64
+        addr_netmask        => $addr_netmask,           # ffff:ffff:ffff:ffff:0000:0000:0000:0000
+        addr_wildcard_mask  => $addr_wildcard_mask,     # <undef>                                       only ipv4
+        addr_first          => $addr_first,             # fe80::
+        addr_first_int      => $addr_first_int,         # 338288524927261089654018896841347694592
+        addr_last           => $addr_last,              # fe80::ffff:ffff:ffff:ffff
+        addr_last_int       => $addr_last_int,          # 338288524927261089672465640915057246207
+        addr_range_short    => $addr_range_short,       # fe80:: - fe80::ffff:ffff:ffff:ffff
+        addr_range_full     => $addr_range_full,        # fe80:0000:0000:0000:0000:0000:0000:0000 - fe80:0000:0000:0000:ffff:ffff:ffff:ffff
+        addr_range_count    => $addr_range_count,       # 18446744073709551616
+        bits_mask           => $cidr,                   # 64
+        bits_host           => $bits_host,              # 64
+        is_first_address    => $is_first_address,       # 0
+        is_last_address     => $is_last_address,        # 0
+        is_loopback_address => $is_loopback_address,    # 0
+    };
 }
 
 # #
@@ -1466,100 +1581,68 @@ sub addr_parse
 #           );
 #           print "$ipv4\n";       # 192.0.2.1
 #   
+#   Return undef for ipv4 addrs, other ipv6 types, and invalid input.
+#   
+#   @test       Note:           Extract mapped ipv4 addrs from str and parsed hash inputs
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $sub = ConfigServer::CheckIP->can(q{addr_get_embedded_v4}); die qq{ConfigServer::CheckIP::addr_get_embedded_v4() not found\n} if !defined($sub); my $failed = 0; my @tests = ([q{Mapped zero dotted},q{::ffff:0.0.0.0},q{0.0.0.0}],[q{Mapped normal dotted},q{::ffff:1.2.3.4},q{1.2.3.4}],[q{Mapped public dotted},q{::ffff:8.8.8.8},q{8.8.8.8}],[q{Mapped private dotted},q{::ffff:10.0.0.1},q{10.0.0.1}],[q{Mapped loopback dotted},q{::ffff:127.0.0.1},q{127.0.0.1}],[q{Mapped loopback range},q{::ffff:127.42.10.5},q{127.42.10.5}],[q{Mapped link-local},q{::ffff:169.254.1.1},q{169.254.1.1}],[q{Mapped documentation},q{::ffff:192.0.2.1},q{192.0.2.1}],[q{Mapped private range},q{::ffff:192.168.1.1},q{192.168.1.1}],[q{Mapped multicast},q{::ffff:224.0.0.1},q{224.0.0.1}],[q{Mapped broadcast},q{::ffff:255.255.255.255},q{255.255.255.255}],[q{Mapped zero hexadecimal},q{0:0:0:0:0:ffff:0:0},q{0.0.0.0}],[q{Mapped normal hexadecimal},q{::ffff:102:304},q{1.2.3.4}],[q{Mapped loopback hexadecimal},q{0:0:0:0:0:ffff:7f00:1},q{127.0.0.1}],[q{Mapped documentation hex},q{::ffff:c000:201},q{192.0.2.1}],[q{Mapped broadcast hex},q{::ffff:ffff:ffff},q{255.255.255.255}],[q{Mapped host CIDR},q{::ffff:192.0.2.1/128},q{192.0.2.1}],[q{Mapped network CIDR},q{::ffff:192.0.2.1/64},q{192.0.2.1}],[q{IPv4 input},q{192.0.2.1},undef],[q{IPv6 unspecified},q{::},undef],[q{IPv6 loopback},q{::1},undef],[q{IPv6 documentation},q{2001:db8::1},undef],[q{IPv6 link-local},q{fe80::1},undef],[q{IPv6 multicast},q{ff02::1},undef],[q{Nonmapped dotted tail},q{2001:db8::192.0.2.1},undef],[q{IPv4 compatible IPv6},q{::192.0.2.1},undef],[q{NAT64 dotted tail},q{64:ff9b::192.0.2.1},undef],[q{Prefix zero disabled},q{::ffff:192.0.2.1/0},undef],[q{Invalid mapped IPv4},q{::ffff:192.0.2.256},undef],[q{Invalid text},q{invalid},undef],[q{Empty input},q{},undef],[q{Undefined input},undef,undef]); printf "%-31s %-39s %-10s %-20s %-20s %s\n",q{Test},q{IP},q{Input Mode},q{Expect},q{Actual},q{Status}; for my $test (@tests) { my ($label,$ip,$expect) = @{$test}; my $parsed = defined($ip) ? ConfigServer::CheckIP::addr_parse($ip) : undef; for my $mode ([q{String},$ip],[q{Parsed},$parsed]) { my ($mode_name,$input) = @{$mode}; my $actual = $sub->($input); my $expect_text = defined($expect) ? $expect : q{undef}; my $actual_text = defined($actual) ? $actual : q{undef}; my $status = defined($expect) ? defined($actual) && $actual eq $expect ? q{PASS} : q{FAIL} : !defined($actual) ? q{PASS} : q{FAIL}; my $ip_text = defined($ip) && $ip ne q{} ? $ip : defined($ip) ? q{<empty>} : q{<undef>}; printf "%-31s %-39s %-10s %-20s %-20s %s\n",$label,$ip_text,$mode_name,$expect_text,$actual_text,$status; $failed++ if $status eq q{FAIL}; } } die qq{$failed addr_get_embedded_v4 string/hash tests failed\n} if $failed;'
+#   
+#               Note:           Accept valid parsed hashes; reject missing / malformed
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $sub = ConfigServer::CheckIP->can(q{addr_get_embedded_v4}); die qq{ConfigServer::CheckIP::addr_get_embedded_v4() not found\n} if !defined($sub); my $ipv4_family = ConfigServer::CheckIP::IPV4_FAMILY(); my $ipv6_family = ConfigServer::CheckIP::IPV6_FAMILY(); my $ipv6_bits = ConfigServer::CheckIP::IPV6_BITS(); my $mapped = Net::IP->new(q{::ffff:192.0.2.1},$ipv6_family)->binip(); my $global = Net::IP->new(q{2001:db8::1},$ipv6_family)->binip(); my $parsed = ConfigServer::CheckIP::addr_parse(q{::ffff:192.0.2.1}); my $parsed_zero = ConfigServer::CheckIP::addr_parse(q{::ffff:192.0.2.1/0},{allow_prefix_zero => 1}); my $family_ref = $ipv6_family; my $binip_ref = $mapped; my $failed = 0; my @tests = ([q{Complete parsed hash},$parsed,q{192.0.2.1}],[q{Minimal valid hash},{family => $ipv6_family,binip => $mapped},q{192.0.2.1}],[q{Enabled prefix zero hash},$parsed_zero,q{192.0.2.1}],[q{Nonmapped IPv6 hash},{family => $ipv6_family,binip => $global},undef],[q{Wrong IPv4 family},{family => $ipv4_family,binip => $mapped},undef],[q{Missing family},{binip => $mapped},undef],[q{Missing binary},{family => $ipv6_family},undef],[q{Undefined family},{family => undef,binip => $mapped},undef],[q{Undefined binary},{family => $ipv6_family,binip => undef},undef],[q{Family scalarref},{family => \$family_ref,binip => $mapped},undef],[q{Binary scalarref},{family => $ipv6_family,binip => \$binip_ref},undef],[q{Short binary},{family => $ipv6_family,binip => q{0} x ($ipv6_bits - 1)},undef],[q{Long binary},{family => $ipv6_family,binip => q{0} x ($ipv6_bits + 1)},undef],[q{Invalid binary char},{family => $ipv6_family,binip => (q{0} x ($ipv6_bits - 1)).q{x}},undef],[q{Empty hash},{},undef],[q{Arrayref input},[],undef],[q{Undefined input},undef,undef]); printf "%-29s %-20s %-20s %s\n",q{Test},q{Expect},q{Actual},q{Status}; for my $test (@tests) { my ($label,$input,$expect) = @{$test}; my $actual = $sub->($input); my $expect_text = defined($expect) ? $expect : q{undef}; my $actual_text = defined($actual) ? $actual : q{undef}; my $status = defined($expect) ? defined($actual) && $actual eq $expect ? q{PASS} : q{FAIL} : !defined($actual) ? q{PASS} : q{FAIL}; printf "%-29s %-20s %-20s %s\n",$label,$expect_text,$actual_text,$status; $failed++ if $status eq q{FAIL}; } die qq{$failed addr_get_embedded_v4 hash validation tests failed\n} if $failed;'
+#   
+#               Note:           Detect ip4 mapped ip6 loop addrs and range limits
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $sub = ConfigServer::CheckIP->can(q{addr_get_embedded_v4}); die qq{ConfigServer::CheckIP::addr_get_embedded_v4() not found\n} if !defined($sub); my $failed = 0; my @tests = ([q{Mapped loopback dotted},q{::ffff:127.0.0.1},q{127.0.0.1},1],[q{Mapped loopback range},q{::ffff:127.42.10.5},q{127.42.10.5},1],[q{Mapped loopback maximum},q{::ffff:127.255.255.255},q{127.255.255.255},1],[q{Mapped loopback hex},q{0:0:0:0:0:ffff:7f00:1},q{127.0.0.1},1],[q{Mapped below loopback},q{::ffff:126.255.255.255},q{126.255.255.255},0],[q{Mapped above loopback},q{::ffff:128.0.0.0},q{128.0.0.0},0],[q{Mapped private},q{::ffff:10.0.0.1},q{10.0.0.1},0],[q{Mapped documentation},q{::ffff:192.0.2.1},q{192.0.2.1},0],[q{Native IPv4 loopback},q{127.0.0.1},undef,1],[q{Native IPv6 loopback},q{::1},undef,1],[q{Normal IPv6},q{2001:db8::1},undef,0]); printf "%-28s %-39s %-20s %-20s %-10s %-10s %s\n",q{Test},q{IP},q{Embedded Expect},q{Embedded Actual},q{Loop Exp},q{Loop Act},q{Status}; for my $test (@tests) { my ($label,$ip,$embedded_expect,$loop_expect) = @{$test}; my $parsed = ConfigServer::CheckIP::addr_parse($ip); my $embedded_actual = defined($parsed) ? $sub->($parsed) : undef; my $loop_actual = defined($parsed) ? $parsed->{is_loopback_address} : undef; my $embedded_expect_text = defined($embedded_expect) ? $embedded_expect : q{undef}; my $embedded_actual_text = defined($embedded_actual) ? $embedded_actual : q{undef}; my $loop_actual_text = defined($loop_actual) ? $loop_actual : q{undef}; my $embedded_ok = defined($embedded_expect) ? defined($embedded_actual) && $embedded_actual eq $embedded_expect : !defined($embedded_actual); my $loop_ok = defined($loop_actual) && $loop_actual == $loop_expect; my $status = $embedded_ok && $loop_ok ? q{PASS} : q{FAIL}; printf "%-28s %-39s %-20s %-20s %-10s %-10s %s\n",$label,$ip,$embedded_expect_text,$embedded_actual_text,$loop_expect,$loop_actual_text,$status; $failed++ if $status eq q{FAIL}; } die qq{$failed addr_get_embedded_v4 integration tests failed\n} if $failed;'
+#   
 #   @params     input           str|hashref|undef   IP str or parsed hash
-#   @return     address         str|undef           Embedded IPv4 addr
+#   @return     address         str|undef           Embedded ipv4 addr
 #                                                       str         IPv4 addr
-#                                                       undef       No embedded IPv4
+#                                                       undef       No embedded ipv4
 # #
 
 sub addr_get_embedded_v4
 {
-	my ( $input ) = @_;
+    my ( $input ) = @_;
 
-	my $parsed;
-	if ( ref( $input ) eq "HASH" )
-	{
-		$parsed = $input;
-	}
-	elsif ( defined( $input ) and !ref( $input ) )
-	{
-		$parsed = addr_parse( $input );
-	}
-	else
-	{
-		return;
-	}
+    my $parsed;
+    if ( ref( $input ) eq "HASH" )
+    {
+        $parsed = $input;
+    }
+    elsif ( defined( $input ) and !ref( $input ) )
+    {
+        $parsed = addr_parse( $input );
+    }
+    else
+    {
+        return;
+    }
 
-	return
-		if ref( $parsed ) ne "HASH" or
-		   !defined( $parsed->{family} ) or ref( $parsed->{family} ) or
-		   $parsed->{family} ne IPV6_FAMILY;
+    return
+        if ref( $parsed ) ne "HASH" or
+           !defined( $parsed->{family} ) or ref( $parsed->{family} ) or
+           $parsed->{family} ne IPV6_FAMILY;
 
-	my $binip = $parsed->{binip};
-	return
-		if !defined( $binip ) or ref( $binip ) or
-		   $binip !~ /\A[01]+\z/ or length( $binip ) != IPV6_BITS;
+    my $binip = $parsed->{binip};
+    return
+        if !defined( $binip ) or ref( $binip ) or
+           $binip !~ /\A[01]+\z/ or length( $binip ) != IPV6_BITS;
 
-	my $iptype = addr_iptype( $binip, IPV6_FAMILY );
-	return
-		if !defined( $iptype ) or $iptype ne "IPV4MAP";
+    my $iptype = addr_iptype( $binip, IPV6_FAMILY );
+    return
+        if !defined( $iptype ) or $iptype ne "IPV4MAP";
 
-	my $ipv4_binary     = substr( $binip, IPV6_BITS - IPV4_BITS, IPV4_BITS );
-	my @octets          = map { oct( "0b$_" ) } $ipv4_binary =~ /([01]{8})/g;
+    my $ipv4_binary     = substr( $binip, IPV6_BITS - IPV4_BITS, IPV4_BITS );
+    my @octets          = map { oct( "0b$_" ) } $ipv4_binary =~ /([01]{8})/g;
 
-	return
-		if @octets != 4;
+    return
+        if @octets != 4;
 
-	return join( ".", @octets );
-}
-
-# #
-#   CheckIP › Addr › Is Loopback
-#   
-#   Check if IP is v4 or v6 loopback address.
-#   
-#   IPv4 loopback:  127.0.0.0/8
-#   IPv6 loopback:  ::1
-#   
-#   @params     input           str|hashref     IP (str) or parsed (hash) from addr_parse()
-#   @return     is_loopback     int             Loopback result
-#                                                   1           Loopback addr
-#                                                   0           Invalid / other addr
-# #
-
-sub _is_addr_loopback
-{
-	my ( $input ) = @_;
-
-	my $parsed;
-	if ( ref( $input ) eq "HASH" )
-	{
-		$parsed = $input;
-	}
-	elsif ( defined( $input ) and !ref( $input ) )
-	{
-		$parsed = addr_parse( $input );
-	}
-	else
-	{
-		return 0;
-	}
-
-	return 0
-		if ref( $parsed ) ne "HASH";
-
-	my $is_loopback = $parsed->{is_loopback_address};
-	return 0
-		if !defined( $is_loopback ) or ref( $is_loopback ) or
-		   $is_loopback !~ /\A[01]\z/;
-
-	return 0 + $is_loopback;
+    return join( ".", @octets );
 }
 
 # #
 #   CheckIP › Addr › Get IP Type
 #   
-#   Return IP type for a validated binary IPv4 or IPv6 addr.
+#   Return IP type for a validated binary ipv4 or ipv6 addr.
 #   
 #   Check longest prefix first so a specific range overrides any
 #   larger range that has it.
@@ -1575,51 +1658,115 @@ sub _is_addr_loopback
 
 sub addr_iptype
 {
-	my ( $binip, $family ) = @_;
+    my ( $binip, $family ) = @_;
 
-	return
-		if !defined( $binip ) or ref( $binip ) or $binip !~ /\A[01]+\z/;
+    return
+        if !defined( $binip ) or ref( $binip ) or $binip !~ /\A[01]+\z/;
 
-	if ( defined( $family ) )
-	{
-		return
-			if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
-	}
-	elsif ( length( $binip ) == IPV4_BITS )
-	{
-		$family = IPV4_FAMILY;
-	}
-	elsif ( length( $binip ) == IPV6_BITS )
-	{
-		$family = IPV6_FAMILY;
-	}
-	else
-	{
-		return;
-	}
+    if ( defined( $family ) )
+    {
+        return
+            if ref( $family ) or ( $family ne IPV4_FAMILY and $family ne IPV6_FAMILY );
+    }
+    elsif ( length( $binip ) == IPV4_BITS )
+    {
+        $family = IPV4_FAMILY;
+    }
+    elsif ( length( $binip ) == IPV6_BITS )
+    {
+        $family = IPV6_FAMILY;
+    }
+    else
+    {
+        return;
+    }
 
-	my $bits = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
-	return
-		if length( $binip ) != $bits;
+    my $bits = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    return
+        if length( $binip ) != $bits;
 
-	my $ranges      = $family == IPV4_FAMILY
-                        ? \%iptype_ipv4_ranges
-                        : \%iptype_ipv6_ranges;
+    my $ranges      = $family == IPV4_FAMILY ? \%iptype_ipv4_ranges : \%iptype_ipv6_ranges;
+    my $prefixes    = $family == IPV4_FAMILY ? \@iptype_ipv4_prefixes : \@iptype_ipv6_prefixes;
+    for my $prefix ( @{$prefixes} )
+    {
+        return $ranges->{$prefix}
+            if index( $binip, $prefix ) == 0;
+    }
 
-	my $prefixes    = $family == IPV4_FAMILY
-                        ? \@iptype_ipv4_prefixes
-                        : \@iptype_ipv6_prefixes;
+    return "PUBLIC"
+        if $family == IPV4_FAMILY;
 
-	for my $prefix ( @{$prefixes} )
-	{
-		return $ranges->{$prefix}
-			if index( $binip, $prefix ) == 0;
-	}
+    return;
+}
 
-	return "PUBLIC"
-		if $family == IPV4_FAMILY;
+# #
+#   CheckIP › Addr › CIDR Valid
+#   
+#   Check CIDR prefix. Used by addr_parse() and _checkip_fast_parse().
+#       Eg: 10.0.0.0/24
+#   
+#   @test       Note:           Check CIDR prefix limits for v4 and v6, with and without allow_prefix_zero
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; my $v4 = ConfigServer::CheckIP::IPV4_FAMILY(); my $v6 = ConfigServer::CheckIP::IPV6_FAMILY(); printf "%-30s %-8s %-8s %-22s %-8s %-8s %s\n",q{Test},q{CIDR},q{Family},q{Opts},q{Result},q{Expect},q{Status}; printf "%s\n",q{-} x 100; for my $t ([q{No CIDR},undef,$v4,{},1],[q{IPv4 /1},1,$v4,{},1],[q{IPv4 /24},24,$v4,{},1],[q{IPv4 /32 max},32,$v4,{},1],[q{IPv4 /33 too large},33,$v4,{},0],[q{IPv4 /0 not allowed},0,$v4,{},0],[q{IPv4 /0 allowed},0,$v4,{allow_prefix_zero => 1},1],[q{IPv6 /33 valid for v6},33,$v6,{},1],[q{IPv6 /64},64,$v6,{},1],[q{IPv6 /128 max},128,$v6,{},1],[q{IPv6 /129 too large},129,$v6,{},0],[q{IPv6 /0 not allowed},0,$v6,{},0],[q{IPv6 /0 allowed},0,$v6,{allow_prefix_zero => 1},1],[q{Allowed /0, still too large},33,$v4,{allow_prefix_zero => 1},0]) { my ($label,$cidr,$family,$opts,$expect) = @{$t}; my $got = ConfigServer::CheckIP::addr_cidr_valid($cidr,$family,$opts) ? 1 : 0; my $opts_text = join(q{,},map { qq{$_=$opts->{$_}} } sort keys %{$opts}) || q{-}; my $status = $got == $expect ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-30s %-8s %-8s %-22s %-8s %-8s %s\n",$label,(defined($cidr) ? qq{/$cidr} : q{none}),qq{IPv$family},$opts_text,($got ? q{valid} : q{invalid}),($expect ? q{valid} : q{invalid}),$status; } die qq{$failed addr_cidr_valid tests failed\n} if $failed;'
+# #
 
-	return;
+sub addr_cidr_valid
+{
+    my ( $cidr, $family, $opts ) = @_;
+
+    return 1
+        if !defined( $cidr );
+
+    my $cidr_max = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+    return 0
+        if $cidr > $cidr_max or ( $cidr == 0 and !$opts->{allow_prefix_zero} );
+
+    return 1;
+}
+
+# #
+#   CheckIP › Addr › Is Loopback
+#   
+#   Check if IP is v4 or v6 loopback address.
+#   
+#   IPv4 loopback:  127.0.0.0/8
+#   IPv6 loopback:  ::1
+#   
+#   @test       Note:           Test if a bunch of IPs are loopback
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'for my $test ([q{127.0.0.0},1],[q{127.0.0.1},1],[q{127.0.0.1/8},1],[q{127.42.10.5},1],[q{127.255.255.255},1],[q{126.255.255.255},0],[q{128.0.0.0},0],[q{0.0.0.0},0],[q{8.8.8.8},0],[q{192.0.2.10},0],[q{::1},1],[q{0:0:0:0:0:0:0:1},1],[q{::1/128},1],[q{::ffff:127.0.0.1},1],[q{::ffff:127.42.10.5},1],[q{0:0:0:0:0:ffff:7f00:1},1],[q{::ffff:126.255.255.255},0],[q{::ffff:192.0.2.1},0],[q{::},0],[q{::2},0],[q{fe80::1},0],[q{2001:db8::1},0],[q{ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff},0]) { my ($ip,$expected) = @{$test}; my $parsed = ConfigServer::CheckIP::addr_parse($ip); die qq{Failed: addr_parse returned undef for [$ip]\n} if !defined($parsed); my $returned = $parsed->{is_loopback_address}; my $from_string = ConfigServer::CheckIP::addr_is_loopback($ip); my $from_parsed = ConfigServer::CheckIP::addr_is_loopback($parsed); die qq{Failed: $ip return field [$returned], expected [$expected]\n} if $returned != $expected; die qq{Failed: $ip string input [$from_string], expected [$expected]\n} if $from_string != $expected; die qq{Failed: $ip parsed input [$from_parsed], expected [$expected]\n} if $from_parsed != $expected; my $status = $returned ? q{LOOPBACK} : q{Not loopback}; printf "%-39s => %s\n",$ip,$status; }'
+#   
+#   @params     input           str|hashref     IP (str) or parsed (hash) from addr_parse()
+#   @return     is_loopback     int             Loopback result
+#                                                   1           Loopback addr
+#                                                   0           Invalid / other addr
+# #
+
+sub addr_is_loopback
+{
+    my ( $input ) = @_;
+
+    my $parsed;
+    if ( ref( $input ) eq "HASH" )
+    {
+        $parsed = $input;
+    }
+    elsif ( defined( $input ) and !ref( $input ) )
+    {
+        $parsed = addr_parse( $input );
+    }
+    else
+    {
+        return 0;
+    }
+
+    return 0
+        if ref( $parsed ) ne "HASH";
+
+    my $is_loopback = $parsed->{is_loopback_address};
+    return 0
+        if !defined( $is_loopback ) or ref( $is_loopback ) or
+           $is_loopback !~ /\A[01]\z/;
+
+    return 0 + $is_loopback;
 }
 
 # #
@@ -1633,12 +1780,12 @@ sub addr_iptype
 #   need to mess with this.
 #   
 #   Runs sub { checkip() }:
-#       Check for valid ipv4 and ipv6 addresses.
-#       Does not require IPv4 addresses to be flagged as 'PUBLIC'.
+#       Check for valid ipv4 and ipv6 addrs.
+#       Does not require ipv4 addrs to be flagged as 'PUBLIC'.
 #   
 #   Runs sub { cccheckip() }:
-#       Check for valid ipv4 and ipv6 addresses.
-#       IPv4 addresses must be flagged by Net::IP as 'PUBLIC', or rejected.
+#       Check for valid ipv4 and ipv6 addrs.
+#       IPv4 addrs must be flagged by Net::IP as 'PUBLIC', or rejected.
 #   
 #   @tag            15.11 [CheckIP::tests_checkip()->new]
 #   @usage          sudo perl -I. -MConfigServer::CheckIP -e "ConfigServer::CheckIP::tests_checkip()"
@@ -1651,7 +1798,7 @@ sub tests_checkip
     my $sub_name    = $sub_full;
     $sub_name       =~ s/^.*:://;
 
-	require Time::HiRes;
+    require Time::HiRes;
     my $bench_start = [ Time::HiRes::gettimeofday( ) ];
     print "\n\n";
 
@@ -1699,8 +1846,8 @@ sub tests_checkip
     #   Run each ip in the array through the subroutine checkip() and 
     #   get the detected flags and validation status.
     #   
-    #   Unlike sub cccheckip(), checkip() does not require IPv4
-    #   addresses to be classified as 'PUBLIC' by addr_iptype().
+    #   Unlike sub cccheckip(), checkip() does not require ipv4
+    #   Addrs to be classified as 'PUBLIC' by addr_iptype().
     # #
 
     my $first = 1;
@@ -1755,7 +1902,7 @@ sub tests_checkip
     #   Run each ip in the array through the subroutine cccheckip() and 
     #   get the detected flags and validation status.
     #   
-    #   IPv4 addresses are classified using addr_iptype() and must be
+    #   IPv4 addrs are classified using addr_iptype() and must be
     #   flagged as 'PUBLIC' to be accepted.
     # #
 

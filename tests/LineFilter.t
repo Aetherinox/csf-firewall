@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.27.2026
+#   @updated            12.04.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -39,15 +39,18 @@
 #   
 #   
 #   USAGE:
-#       -   Windows source:
-#           set CSF_SOURCE=source
-#           prove --color -v tests/LineFilter.t
+#       -   Load module directly:
+#           sudo perl -I. ConfigServer/LineFilter.pm
 #   
-#       -   Linux source:
-#           sudo env CSF_SOURCE=source prove --color -v tests/LineFilter.t
+#       -   Check module for syntax errors:
+#           sudo perl -I. -c ConfigServer/LineFilter.pm
 #   
-#       -   Linux installed:
-#           sudo env CSF_SOURCE=installed prove --color -v tests/LineFilter.t
+#       -   Run test suite:
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/LineFilter.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/LineFilter.t
+#   
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/LineFilter.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/LineFilter.t
 #   
 #   
 #   MODULES:
@@ -96,13 +99,21 @@ use utf8;
 #   
 #   RUNTIME_MODULE
 #       Module path used for file Perl loaded from %INC.
+#   
+#   RUNTIME_PACKAGE
+#       Perl package name used for fully qualified subroutine name.
+#   
+#   RUNTIME_TEST
+#       Perl file to run tests.
 # #
 
 use constant
 {
     TESTS_DEBUG_LEVEL   => 0,
     RUNTIME_ENV         => "CSF_SOURCE",
-    RUNTIME_MODULE      => "ConfigServer/LineFilter.pm"
+    RUNTIME_MODULE      => "ConfigServer/LineFilter.pm",
+    RUNTIME_PACKAGE     => "ConfigServer::LineFilter",
+    RUNTIME_TEST        => "LineFilter.t"
 };
 
 BEGIN
@@ -235,31 +246,31 @@ my %C =
     end                 => "\e[0m",
     bold                => "\e[1m",
     dim                 => "\e[2m",
-	white               => "\e[97m",
-	greyl               => "\e[38;5;245m",
-	greym               => "\e[90m",
-	greyd               => "\e[38;5;236m",
-	redl                => "\e[38;5;210m",
-	redm   		        => "\e[38;5;203m",
-	redd                => "\e[31m",
-	purplel             => "\e[38;5;177m",
-	purplem  	        => "\e[38;5;201m",
-	purpled             => "\e[38;5;90m",
-	bluel               => "\e[38;5;75m",
-	bluem               => "\e[38;5;33m",
-	blued               => "\e[38;5;25m",
+    white               => "\e[97m",
+    greyl               => "\e[38;5;245m",
+    greym               => "\e[90m",
+    greyd               => "\e[38;5;236m",
+    redl                => "\e[38;5;210m",
+    redm   		        => "\e[38;5;203m",
+    redd                => "\e[31m",
+    purplel             => "\e[38;5;177m",
+    purplem  	        => "\e[38;5;201m",
+    purpled             => "\e[38;5;90m",
+    bluel               => "\e[38;5;75m",
+    bluem               => "\e[38;5;33m",
+    blued               => "\e[38;5;25m",
     fucsial             => "\e[38;5;198m",
     fucsiam             => "\e[38;5;197m",
     fucsiad             => "\e[38;5;161m",
-	orangel   	        => "\e[38;5;214m",
-	orangem   	        => "\e[38;5;208m",
-	oranged   	        => "\e[38;5;166m",
-	yellowl   	        => "\e[38;5;229m",
-	yellowm   	        => "\e[38;5;226m",
-	yellowd   	        => "\e[38;5;220m",
-	greenl              => "\e[38;5;120m",
-	greenm		        => "\e[32m",
-	greend   	        => "\e[38;5;22m"
+    orangel   	        => "\e[38;5;214m",
+    orangem   	        => "\e[38;5;208m",
+    oranged   	        => "\e[38;5;166m",
+    yellowl   	        => "\e[38;5;229m",
+    yellowm   	        => "\e[38;5;226m",
+    yellowd   	        => "\e[38;5;220m",
+    greenl              => "\e[38;5;120m",
+    greenm		        => "\e[32m",
+    greend   	        => "\e[38;5;22m"
 );
 
 # #
@@ -426,10 +437,10 @@ for my $sub_name (
     my $sub_available       = defined( $sub_ref ) ? 'Yes' : 'No';
     my $sub_ref_type        = ref( $sub_ref ) ne '' ? ref( $sub_ref ) : 'None';
 
-    ok( $sub_ref, "ConfigServer::LineFilter provides $sub_name()" );
+    ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', 'ConfigServer::LineFilter' ) . "\n" .
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
         _note_field( 'Sub', "$sub_name( )" ) . "\n" .
         _note_field(
             'Available',
@@ -453,10 +464,10 @@ for my $constant_name (
     my $const_available     = defined( $const_ref ) ? 'Yes' : 'No';
     my $const_ref_type      = ref( $const_ref ) ne '' ? ref( $const_ref ) : 'None';
 
-    ok( $const_ref, "ConfigServer::LineFilter provides $constant_name" );
+    ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', 'ConfigServer::LineFilter' ) . "\n" .
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
         _note_field( 'Constant', $constant_name ) . "\n" .
         _note_field(
             'Available',
@@ -478,7 +489,7 @@ for my $constant_name (
 # #
 
 my ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=443|s=192.0.2.10",
+    "tcp|in|d=443|s=192.0.2.10",
 );
 
 Test::More::is( $err, undef, "valid IP rule has no err" );
@@ -495,7 +506,7 @@ Test::More::is( $rule->{sip}, "-s 192.0.2.10", "src IPv4 addr was parsed" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||u=974",
+    "tcp|out|d=22||u=974",
 );
 
 Test::More::is( $err, undef, "valid UID owner rule has no err" );
@@ -509,7 +520,7 @@ Test::More::is( $rule->{dip}, undef, "UID owner rule has no dest IP" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||g=974",
+    "tcp|out|d=22||g=974",
 );
 
 Test::More::is( $err, undef, "valid GID owner rule has no err" );
@@ -523,7 +534,7 @@ Test::More::is( $rule->{gid}, "--gid-owner 974", "GID owner at index 4 was parse
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22|d=not-an-ip|u=974",
+    "tcp|out|d=22|d=not-an-ip|u=974",
 );
 
 Test::More::is( $err, undef, "owner rule ignores its unused invalid IP field" );
@@ -538,7 +549,7 @@ Test::More::is( $rule->{dip}, undef, "unused invalid dest IP was not selected" )
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22|d=not-an-ip",
+    "tcp|out|d=22|d=not-an-ip",
 );
 
 Test::More::is( $rule, undef, "invalid dest IP returns no parsed rule" );
@@ -552,7 +563,7 @@ Test::More::is( $err, "dest ip", "invalid dest IP reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||u=root;test",
+    "tcp|out|d=22||u=root;test",
 );
 
 Test::More::is( $rule, undef, "invalid UID owner returns no parsed rule" );
@@ -566,7 +577,7 @@ Test::More::is( $err, "owner", "invalid UID owner reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||g=root;test",
+    "tcp|out|d=22||g=root;test",
 );
 
 Test::More::is( $rule, undef, "invalid GID owner returns no parsed rule" );
@@ -580,7 +591,7 @@ Test::More::is( $err, "owner", "invalid GID owner reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=70000|s=192.0.2.10",
+    "tcp|in|d=70000|s=192.0.2.10",
 );
 
 Test::More::is( $rule, undef, "invalid port returns no parsed rule" );
@@ -616,14 +627,14 @@ Test::More::is( $err, "rule", "ref input reports the rule field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"TCP|IN|D=443|S=192.0.2.10\r\n",
+    "TCP|IN|D=443|S=192.0.2.10\r\n",
 );
 
 Test::More::is( $err, undef, "uppercase rule has no err" );
 Test::More::is(
-	$rule->{line},
-	"tcp|in|d=443|s=192.0.2.10",
-	"rule was lowercased and line endings were removed",
+    $rule->{line},
+    "tcp|in|d=443|s=192.0.2.10",
+    "rule was lowercased and line endings were removed",
 );
 
 # #
@@ -634,14 +645,14 @@ Test::More::is(
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp:in:d=443:s=192.0.2.10",
+    "tcp:in:d=443:s=192.0.2.10",
 );
 
 Test::More::is( $err, undef, "colon separated rule has no err" );
 Test::More::is(
-	$rule->{line},
-	"tcp|in|d=443|s=192.0.2.10",
-	"colon separated rule was converted to pipe separated fields",
+    $rule->{line},
+    "tcp|in|d=443|s=192.0.2.10",
+    "colon separated rule was converted to pipe separated fields",
 );
 Test::More::is( $rule->{sip}, "-s 192.0.2.10", "colon separated src IP was parsed" );
 
@@ -653,7 +664,7 @@ Test::More::is( $rule->{sip}, "-s 192.0.2.10", "colon separated src IP was parse
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"udp|out|d=53|d=198.51.100.53",
+    "udp|out|d=53|d=198.51.100.53",
 );
 
 Test::More::is( $err, undef, "valid UDP rule has no err" );
@@ -661,9 +672,9 @@ Test::More::is( $rule->{protocol}, "-p udp", "UDP protocol was parsed" );
 Test::More::is( $rule->{inout}, "out", "output direction was parsed" );
 Test::More::is( $rule->{dport}, "--dport 53", "UDP dest port was parsed" );
 Test::More::is(
-	$rule->{dip},
-	"-d 198.51.100.53",
-	"UDP dest IPv4 addr was parsed",
+    $rule->{dip},
+    "-d 198.51.100.53",
+    "UDP dest IPv4 addr was parsed",
 );
 
 # #
@@ -674,7 +685,7 @@ Test::More::is(
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"icmp|in|d=8|s=192.0.2.10",
+    "icmp|in|d=8|s=192.0.2.10",
 );
 
 Test::More::is( $err, undef, "valid ICMP rule has no err" );
@@ -689,14 +700,14 @@ Test::More::is( $rule->{dport}, "--icmp-type 8", "ICMP type was parsed" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=80,443|s=192.0.2.10",
+    "tcp|in|d=80,443|s=192.0.2.10",
 );
 
 Test::More::is( $err, undef, "valid multiport rule has no err" );
 Test::More::is(
-	$rule->{dport},
-	"-m multiport --dport 80,443",
-	"dest multiport expression was parsed",
+    $rule->{dport},
+    "-m multiport --dport 80,443",
+    "dest multiport expression was parsed",
 );
 
 # #
@@ -707,19 +718,19 @@ Test::More::is(
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|s=1024:65535|d=198.51.100.20",
+    "tcp|out|s=1024:65535|d=198.51.100.20",
 );
 
 Test::More::is( $err, undef, "valid src port rule has no err" );
 Test::More::is(
-	$rule->{sport},
-	"--sport 1024:65535",
-	"src port range was parsed",
+    $rule->{sport},
+    "--sport 1024:65535",
+    "src port range was parsed",
 );
 Test::More::is(
-	$rule->{dip},
-	"-d 198.51.100.20",
-	"dest IP following a src port was parsed",
+    $rule->{dip},
+    "-d 198.51.100.20",
+    "dest IP following a src port was parsed",
 );
 
 # #
@@ -730,7 +741,7 @@ Test::More::is(
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=443|s=2001:db8::10",
+    "tcp|in|d=443|s=2001:db8::10",
 );
 
 Test::More::is( $err, undef, "valid ipv6 rule has no err" );
@@ -745,7 +756,7 @@ Test::More::is( $rule->{sip}, "-s 2001:db8::10", "src ipv6 addr was parsed" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=443|s=not-an-ip",
+    "tcp|in|d=443|s=not-an-ip",
 );
 
 Test::More::is( $rule, undef, "invalid src IP returns no parsed rule" );
@@ -759,7 +770,7 @@ Test::More::is( $err, "src ip", "invalid src IP reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||u=",
+    "tcp|out|d=22||u=",
 );
 
 Test::More::is( $rule, undef, "empty UID owner returns no parsed rule" );
@@ -773,7 +784,7 @@ Test::More::is( $err, "owner", "empty UID owner reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22||g=",
+    "tcp|out|d=22||g=",
 );
 
 Test::More::is( $rule, undef, "empty GID owner returns no parsed rule" );
@@ -787,14 +798,14 @@ Test::More::is( $err, "owner", "empty GID owner reports its field" );
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|out|d=22|d=not-an-ip|u=root;test",
+    "tcp|out|d=22|d=not-an-ip|u=root;test",
 );
 
 Test::More::is( $rule, undef, "rule with invalid IP and owner was rejected" );
 Test::More::is(
-	$err,
-	"owner",
-	"invalid owner was reported before the unused invalid IP",
+    $err,
+    "owner",
+    "invalid owner was reported before the unused invalid IP",
 );
 
 # #
@@ -805,7 +816,7 @@ Test::More::is(
 # #
 
 ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-	"tcp|in|d=443|s=192.0.2.10",
+    "tcp|in|d=443|s=192.0.2.10",
 );
 
 Test::More::is( $err, undef, "rule after owner tests has no err" );
@@ -832,20 +843,45 @@ Test::More::is( $rule->{gid}, undef, "GID state did not leak from an earlier rul
 
 my $tests_i = Test::More->builder->current_test;
 
-print STDERR "\n\n";
-print STDERR " $C{orangel}Test Summary$C{end}\n";
-print STDERR "   $C{greyl}Tests Run:                    " .
-    "$C{greenl}$tests_i$C{end}\n";
-print STDERR "   $C{greyl}Platform:                     " .
-    "$C{greenl}$^O$C{end}\n";
-print STDERR "   $C{greyl}Process ID:                   " .
-    "$C{greenl}" . $$ . "$C{end}\n";
-print STDERR "   $C{greyl}Instance:                     " .
-    "$C{greenl}$runtime$C{end}\n";
-print STDERR "   $C{greyl}Instance Path:                " .
-    "$C{greenl}$module_path_full$C{end}\n";
-print STDERR "   $C{greyl}DEBUG Level:                  " .
-    "$C{greenl}" . TESTS_DEBUG_LEVEL . "$C{end}\n";
-print STDERR "\n";
+# #
+#   LineFilter.t › Core › Text Colors
+#   
+#   Windows does not use the same terminal text colors as Linux, and
+#   on windows, these can screw up.
+# #
+
+my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
+my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
+my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
+my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $clr_end     = $C{end};
+
+my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
+    "   $clr_grey" . "Tests Run:                    " .
+    "$clr_green$tests_i$clr_end\n" .
+    "   $clr_grey" . "Platform:                     " .
+    "$clr_green$^O$clr_end\n" .
+    "   $clr_grey" . "Process ID:                   " .
+    "$clr_green" . $$ . "$clr_end\n" .
+    "   $clr_grey" . "Instance:                     " .
+    "$clr_green$runtime$clr_end\n" .
+    "   $clr_grey" . "Instance Path:                " .
+    "$clr_green$module_path_full$clr_end\n" .
+    "   $clr_grey" . "Debug Level:                  " .
+    "$clr_green" . TESTS_DEBUG_LEVEL . "$clr_end\n\n" .
+    "   $clr_grey" . "Module File:                  " .
+    "$clr_blue" . RUNTIME_MODULE() . "$clr_end\n" .
+    "   $clr_grey" . "Perl Package:                 " .
+    "$clr_blue" . RUNTIME_PACKAGE() . "$clr_end\n" .
+    "   $clr_grey" . "Test Source:                  " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=source prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n" .
+    "   $clr_grey" . "Test Installed:               " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=installed prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n";
+
+note( $summary );
 
 Test::More::done_testing( );

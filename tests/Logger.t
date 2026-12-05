@@ -11,7 +11,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            10.27.2026
+#   @updated            12.04.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -32,20 +32,6 @@
 #   
 #   Development notes and usage summary on using this module.
 #   
-#   COMMANDS:
-#       -   Load module directly:
-#           sudo perl -I. ConfigServer/Logger.pm
-#   
-#       -   Check module for syntax errors:
-#           sudo perl -I. -c ConfigServer/Logger.pm
-#   
-#       -   Module docs:
-#           perldoc -T ConfigServer/Logger.pm
-#   
-#       -   Run test suite:
-#           sudo prove -I. -v tests/Logger.t
-#   
-#   
 #   INSTALL:
 #       Save this file in the git repo:
 #           ./tests/Logger.t
@@ -54,11 +40,18 @@
 #   
 #   
 #   USAGE:
-#       -   Windows
-#           prove -Isrc -v tests/Logger.t
+#       -   Load module directly:
+#           sudo perl -I. ConfigServer/Logger.pm
 #   
-#       -   Linux
-#           sudo prove -I. -v tests/Logger.t
+#       -   Check module for syntax errors:
+#           sudo perl -I. -c ConfigServer/Logger.pm
+#   
+#       -   Run test suite:
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/Logger.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/Logger.t
+#   
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/Logger.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/Logger.t
 #   
 #   
 #   MODULES:
@@ -118,44 +111,6 @@ package main;
 use strict;
 use warnings;
 use utf8;
-use Cwd         ( );
-use Encode      ( );
-use FindBin     ( );
-use Fcntl       ( );
-use File::Path  ( );
-use File::Spec  ( );
-use File::Temp  ( );
-use Test::More;
-
-# #
-#   Logger.t › Core › Manually Load Modules
-#   
-#   These are commented out because I opted to change the loading 
-#   order below, and load local copies first.
-# #
-
-# use ConfigServer::Secrets ( );
-# use ConfigServer::Logger ( );
-# use ConfigServer::Config;
-
-# #
-#   Logger.t › Core › Module Search Path
-#   
-#   Add project root to the front of Perl's module search path before
-#   loading each CSF module.
-#   
-#   This makes sure tests use local copies of the modules instead of
-#   matching the modules installed in /usr/local/csf/lib
-# #
-
-use lib "$FindBin::Bin/..";
-use ConfigServer::Config ( );
-
-use lib "$FindBin::Bin/..";
-use ConfigServer::Secrets ( );
-
-use lib "$FindBin::Bin/..";
-use ConfigServer::Logger ( );
 
 # #
 #   Define › Constants
@@ -184,12 +139,6 @@ use ConfigServer::Logger ( );
 #   TESTS_CONFIG_FAKE_DEBUG
 #       Defines the fake config DEBUG level to use for tests.
 #   
-#   TESTS_CONFIG_WINDOWS_DEBUG
-#       Uses Logger.pm constant DEBUG_LEVEL_MAX as the expected DEBUG
-#       level when running this test suite in Windows with fake
-#       config disabled.
-#           TESTS_CONFIG_FAKE => 0
-#   
 #   TESTS_TAG
 #       Simple string that just shows within the log
 #           Eg:     [TEST] This is a log example
@@ -217,60 +166,321 @@ use ConfigServer::Logger ( );
 #   TESTS_LOG_TARGET_NORMAL
 #       Target used for 'normal' messages.
 #       All 'normal' logs sent to:      /var/log/lfd.log
+#   
+#   TESTS_DEBUG_LEVEL
+#       Enables detailed STDERR outputs for tests.
+#       DEBUG constant accepts value from 0 to 5:
+#           0       Normal logs
+#           1       Normal debug logs
+#           2       Verbose debug logs
+#           3       Trace debug logs
+#           4       Prolix debug logs
+#           5       Specialized logs
+#   
+#   RUNTIME_ENV
+#       Env var used to select which CSF modules are tested:
+#           source, src, local      Test modules from the repo ./src dir
+#           installed, install      Test modules from /usr/local/csf/lib
+#   
+#   RUNTIME_MODULE
+#       Module path used for file Perl loaded from %INC.
+#   
+#   RUNTIME_PACKAGE
+#       Perl package name used for fully qualified subroutine name.
+#   
+#   RUNTIME_TEST
+#       Perl file to run tests.
 # #
 
 use constant
 {
-	TESTS_KEEP_LOGS             => 0,
+    TESTS_KEEP_LOGS             => 0,
     TESTS_CONFIG_FAKE           => 1,
     TESTS_CONFIG_FAKE_DEBUG     => 2,
-    TESTS_CONFIG_WINDOWS_DEBUG  => ConfigServer::Logger::DEBUG_LEVEL_MAX( ),
-	TESTS_TAG                   => "TEST",
+    TESTS_TAG                   => "TEST",
     TESTS_LOG_STATUS_INFO       => "info",
     TESTS_LOG_STATUS_WARN       => "warn",
     TESTS_LOG_STATUS_OK         => "ok",
     TESTS_LOG_TARGET_ALL        => "all",
     TESTS_LOG_TARGET_ROOT       => "root",
-    TESTS_LOG_TARGET_NORMAL     => "normal"
+    TESTS_LOG_TARGET_NORMAL     => "normal",
+    TESTS_DEBUG_LEVEL           => 0,
+    RUNTIME_ENV                 => "CSF_SOURCE",
+    RUNTIME_MODULE              => "ConfigServer/Logger.pm",
+    RUNTIME_PACKAGE             => "ConfigServer::Logger",
+    RUNTIME_TEST                => "Logger.t"
+};
+
+BEGIN
+{
+    $ENV{DEBUG} = TESTS_DEBUG_LEVEL
+        if !$ENV{CSF_TEST_CHILD};
+}
+
+# #
+#   Logger.t › Modules › List
+#   
+#   Add project root to the front of Perl's module search path before
+#   loading the CSF module.
+#   
+#   This makes sure tests use local copies of the modules instead of
+#   matching the modules installed in /usr/local/csf/lib
+# #
+
+use FindBin ( );
+# use lib "$FindBin::Bin/../src";
+use lib "$FindBin::Bin/..";
+
+use constant TEST_MODULES => qw(
+    Cwd
+    Encode
+    Fcntl
+    File::Path
+    File::Spec
+    File::Temp
+    ConfigServer::Config
+    ConfigServer::Secrets
+    ConfigServer::Logger
+);
+
+BEGIN
+{
+    my $runtime = $ENV{ +RUNTIME_ENV() } // "source";
+    if ( $runtime =~ /\A(?:source|src|local)\z/ )
+    {
+        $runtime = "source";
+    }
+    elsif ( $runtime =~ /\A(?:installed|install)\z/ )
+    {
+        $runtime = "installed";
+    }
+    else
+    {
+        die "Invalid " . RUNTIME_MODULE() . " runtime [ $runtime ]\n";
+    }
+
+    $ENV{ +RUNTIME_ENV() } = $runtime;
+
+    my $module_dir = $runtime eq "installed"
+        ? "/usr/local/csf/lib"
+        : "$FindBin::Bin/../src";
+
+    die "ConfigServer module directory does not exist [ $module_dir ]\n"
+        if !-d "$module_dir/ConfigServer";
+
+    unshift @INC, $module_dir;
+}
+
+# #
+#   Logger.t › Modules › Load
+#   
+#   Load and verify all required Perl modules.
+#   Abort testing if any required module cannot be loaded.
+# #
+
+BEGIN
+{
+    return
+        if $ENV{CSF_TEST_CHILD};
+
+    my $test_more_avail = eval
+    {
+        require Test::More;
+        Test::More->import( );
+        1;
+    };
+
+    my $test_more_err = $@;
+    die "Test::More module is required: $test_more_err"
+        if !$test_more_avail;
+
+    ok( 1, 'Test::More module is available' );
+
+    my @mod_errs;
+    for my $mod ( TEST_MODULES )
+    {
+        my $mod_file    = $mod;
+        $mod_file       =~ s{::}{/}g;
+        $mod_file       .= '.pm';
+
+        my $mod_ok = eval
+        {
+            require $mod_file;
+            1;
+        };
+        my $mod_err = $@;
+
+        if ( $mod_ok )
+        {
+            pass( "$mod module is available" );
+        }
+        else
+        {
+            fail( "$mod module is missing" );
+        }
+
+        push @mod_errs, "$mod: $mod_err"
+            if !$mod_ok;
+    }
+
+    BAIL_OUT( "Required Perl modules for these tests are unavailable:\n" . join( '', @mod_errs ) )
+        if @mod_errs;
+}
+
+# #
+#   Define › Constants
+#   
+#   TESTS_CONFIG_WINDOWS_DEBUG
+#       Uses Logger.pm constant DEBUG_LEVEL_MAX as the expected DEBUG
+#       level when running this test suite in Windows with fake
+#       config disabled.
+#           TESTS_CONFIG_FAKE => 0
+# #
+
+use constant
+{
+    TESTS_CONFIG_WINDOWS_DEBUG  => ConfigServer::Logger::DEBUG_LEVEL_MAX( ),
 };
 
 # #
-#   Define › Colors
+#   Logger.t › Core › Manually Load Modules
 #   
-#   @ref            https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
+#   These are commented out because I opted to change the loading 
+#   order below, and load local copies first.
+# #
+
+# use ConfigServer::Secrets ( );
+# use ConfigServer::Logger ( );
+# use ConfigServer::Config;
+
+# #
+#   Logger.t › Core › Colors
+#   
+#   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
 
 my %C =
 (
-    reset               => "\e[0m",
+    end                 => "\e[0m",
     bold                => "\e[1m",
     dim                 => "\e[2m",
-	white               => "\e[97m",
-	greyl               => "\e[38;5;245m",
-	greym               => "\e[90m",
-	greyd               => "\e[38;5;236m",
-	redl                => "\e[38;5;210m",
-	redm   		        => "\e[38;5;203m",
-	redd                => "\e[31m",
-	purplel             => "\e[38;5;177m",
-	purplem  	        => "\e[38;5;201m",
-	purpled             => "\e[38;5;90m",
-	bluel               => "\e[38;5;75m",
-	bluem               => "\e[38;5;33m",
-	blued               => "\e[38;5;25m",
+    white               => "\e[97m",
+    greyl               => "\e[38;5;245m",
+    greym               => "\e[90m",
+    greyd               => "\e[38;5;236m",
+    redl                => "\e[38;5;210m",
+    redm   		        => "\e[38;5;203m",
+    redd                => "\e[31m",
+    purplel             => "\e[38;5;177m",
+    purplem  	        => "\e[38;5;201m",
+    purpled             => "\e[38;5;90m",
+    bluel               => "\e[38;5;75m",
+    bluem               => "\e[38;5;33m",
+    blued               => "\e[38;5;25m",
     fucsial             => "\e[38;5;198m",
     fucsiam             => "\e[38;5;197m",
     fucsiad             => "\e[38;5;161m",
-	orangel   	        => "\e[38;5;214m",
-	orangem   	        => "\e[38;5;208m",
-	oranged   	        => "\e[38;5;166m",
-	yellowl   	        => "\e[38;5;229m",
-	yellowm   	        => "\e[38;5;226m",
-	yellowd   	        => "\e[38;5;220m",
-	greenl              => "\e[38;5;120m",
-	greenm		        => "\e[32m",
-	greend   	        => "\e[38;5;22m"
+    orangel   	        => "\e[38;5;214m",
+    orangem   	        => "\e[38;5;208m",
+    oranged   	        => "\e[38;5;166m",
+    yellowl   	        => "\e[38;5;229m",
+    yellowm   	        => "\e[38;5;226m",
+    yellowd   	        => "\e[38;5;220m",
+    greenl              => "\e[38;5;120m",
+    greenm		        => "\e[32m",
+    greend   	        => "\e[38;5;22m"
 );
+
+# #
+#   Logger.t › Helpers › Note Field
+#   
+#   Formats the text that will show details about each test being ran.
+#   Adds indentations relative to main test job.
+#   
+#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
+#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   
+#   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
+#                   Input:    550e8400-e29b-41d4-a716-446655440000
+#                   Result:   [REDACTED] 
+#   
+#   @params     name            scalar      Field name
+#               value           scalar      Field value
+#   @return                     str         Formatted note field
+# #
+
+sub _note_field
+{
+    my ( $name, $value ) = @_;
+
+    $value      = defined( $value ) ? "$value" : 'undef';
+    $value      =~ s/\r\n?/\n/g;
+    $value      =~ s/\n\z//;
+
+    my $prefix  = sprintf( '         %-12s', "$name:" );
+    my $indent  = ' ' x length( $prefix );
+
+    $value      =~ s/\n/\n$indent/g;
+
+    return $prefix . $value;
+}
+
+# #
+#   Logger.t › Helpers › Parsed Field
+#   
+#   Return a parsed field as text for test notes.
+#   
+#   @params     parsed          hashref     Parsed result
+#               field           str         Field name
+#   @return     value           str         Field value or undef label
+# #
+
+sub _parsed_field
+{
+    my ( $parsed, $field ) = @_;
+
+    return 'undef'
+        if ref( $parsed ) ne 'HASH' or !defined( $parsed->{$field} );
+
+    return "$parsed->{$field}";
+}
+
+# #
+#   Logger.t › Helpers › Run Sub
+#   
+#   Run callback; get results, err, and warning.
+#   
+#   @params     cb              coderef     Test callback
+#   @return     res             scalar      Callback result
+#               err             str         Exception text
+#               warn            str         Warning text
+# #
+
+sub _runsub
+{
+    my ( $cb ) = @_;
+
+    my $res;
+    my $err = '';
+    my $warn = '';
+
+    {
+        local $@;
+        local $SIG{__WARN__} = sub
+        {
+            $warn .= $_[0];
+        };
+
+        $res = eval
+        {
+            $cb->( );
+        };
+
+        $err = $@;
+    }
+
+    return ( $res, $err, $warn );
+}
 
 # #
 #   Define › Log Paths
@@ -346,40 +556,6 @@ my %STATUS_CLR =
 my $registry_entries_max = ConfigServer::Secrets::REGISTRY_ENTRY_MAXIMUM( );
 
 # #
-#   Logger.t › Helpers › Note Field
-#   
-#   Formats the text that will show details about each test being ran.
-#   Adds indentations relative to main test job.
-#   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
-#   
-#   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
-#                   Input:    550e8400-e29b-41d4-a716-446655440000
-#                   Result:   [REDACTED] 
-#   
-#   @params     name            scalar      Field name
-#               value           scalar      Field value
-#   @return                     str         Formatted note field
-# #
-
-sub _note_field
-{
-    my ( $name, $value ) = @_;
-
-    $value      = defined( $value ) ? "$value" : 'undef';
-    $value      =~ s/\r\n?/\n/g;
-    $value      =~ s/\n\z//;
-
-    my $prefix  = sprintf( '         %-10s', "$name:" );
-    my $indent  = ' ' x length( $prefix );
-
-    $value      =~ s/\n/\n$indent/g;
-
-    return $prefix . $value;
-}
-
-# #
 #   Logger.t › Core › Local Logs
 #   
 #   Specify log path depending on Windows vs Linux
@@ -389,7 +565,7 @@ sub _note_field
 # #
 
 File::Path::make_path( "$FindBin::Bin/var/log" )
-	if $^O eq "MSWin32" and !-d "$FindBin::Bin/var/log";
+    if $^O eq "MSWin32" and !-d "$FindBin::Bin/var/log";
 
 # #
 #   Logger.t › Core › Silent Warnings
@@ -401,17 +577,17 @@ no warnings 'redefine';
 
 local *ConfigServer::Logger::_normal_log_path = sub
 {
-	return $tests_log_normal;
+    return $tests_log_normal;
 };
 
 local *ConfigServer::Logger::_root_log_path = sub
 {
-	return $tests_log_root;
+    return $tests_log_root;
 };
 
 local *ConfigServer::Logger::_msngr_log_path = sub
 {
-	return $tests_log_msngr;
+    return $tests_log_msngr;
 };
 
 # #
@@ -472,6 +648,28 @@ print STDERR "\n";
 print STDERR "\n";
 print STDERR "  ", $C{greyd}, '-' x 140, "\n";
 
+my $runtime             = $ENV{ +RUNTIME_ENV() } // "source";
+my $module_path         = $INC{ +RUNTIME_MODULE() };
+my $module_path_full    = defined( $module_path )
+                            ? Cwd::abs_path( $module_path )
+                            : undef;
+
+$module_path_full = $module_path
+    if !defined( $module_path_full ) and defined( $module_path );
+
+$module_path_full = "not loaded"
+    if !defined( $module_path_full );
+
+diag(
+    "$C{fucsial} [Runtime] " .
+    "$C{yellowm}Running tests on $C{greenl} [ $runtime ] $C{yellowm} instance$C{end}"
+);
+
+diag(
+    "$C{fucsial} [Module Path] " .
+    "$C{bluem}$module_path_full$C{end}"
+);
+
 my @modules_csf = sort grep
 {
     /\AConfigServer\//
@@ -488,7 +686,80 @@ for my $module ( @modules_csf )
     diag(
         "$C{fucsial} [Module] " .
         "$C{yellowm}$module$C{greyl} => " .
-        "$C{bluem}$path_full$C{reset}"
+        "$C{bluem}$path_full$C{end}"
+    );
+}
+
+# #
+#   Logger.t › Module › API
+#   
+#   Make sure module has all the subs and constants we need for
+#   tests.
+# #
+
+for my $sub_name (
+    qw(
+        _config_load
+        _log_add
+        _msngr_is_line_valid
+        _msngr_log_append
+        _msngr_log_path
+        _msngr_log_setup
+        _msngr_path_validate
+        _normal_log_path
+        _root_log_path
+        logfile
+    )
+)
+{
+    my $sub_ref             = ConfigServer::Logger->can( $sub_name );
+    my $sub_available       = defined( $sub_ref ) ? 'Yes' : 'No';
+    my $sub_ref_type        = ref( $sub_ref ) ne '' ? ref( $sub_ref ) : 'None';
+
+    ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
+
+    note(
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
+        _note_field(
+            'Available',
+            "Expect:    Yes\nActual:    $sub_available",
+        ) . "\n" .
+        _note_field(
+            'Reference',
+            "Expect:    CODE\nActual:    $sub_ref_type",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+for my $constant_name (
+    qw(
+        DEBUG_LEVEL_MAX
+        FILE_PERMS_MODE_MASK
+        LOG_OWNER_ID_MAX
+        MESSENGER_LOG_MODE
+    )
+)
+{
+    my $const_ref           = ConfigServer::Logger->can( $constant_name );
+    my $const_available     = defined( $const_ref ) ? 'Yes' : 'No';
+    my $const_ref_type      = ref( $const_ref ) ne '' ? ref( $const_ref ) : 'None';
+
+    ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
+
+    note(
+        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _note_field( 'Constant', $constant_name ) . "\n" .
+        _note_field(
+            'Available',
+            "Expect:    Yes\nActual:    $const_available",
+        ) . "\n" .
+        _note_field(
+            'Reference',
+            "Expect:    CODE\nActual:    $const_ref_type",
+        ) . "\n" .
+        " \n\n"
     );
 }
 
@@ -798,12 +1069,12 @@ for my $status ( qw( fail ok warn abort info ) )
 
     like(
         $res->{line},
-        qr/\[\Q$status\E\]/,
+        qr/\[ ?\Q$status\E ?\]/,
         "Status '$status' is written to the log line",
     );
 
     note(
-        _note_field( 'Expected', "contains [$status]" ) . "\n" .
+        _note_field( 'Expected', "contains [ $status ]" ) . "\n" .
         _note_field(
             'Result',
             defined( $res ) && defined( $res->{line} )
@@ -1185,9 +1456,9 @@ ConfigServer::Secrets::registry_clear( );
 my $sponsor_license_private = ConfigServer::Secrets::is_config_secret( "SPONSOR_LICENSE" );
 
 is(
-	$sponsor_license_private,
-	1,
-	"[Secrets] SPONSOR_LICENSE is a secret csf.conf setting"
+    $sponsor_license_private,
+    1,
+    "[Secrets] SPONSOR_LICENSE is a secret csf.conf setting"
 );
 
 note(
@@ -1210,9 +1481,9 @@ note(
 my $ui_password_private = ConfigServer::Secrets::is_config_secret( "UI_PASS" );
 
 is(
-	$ui_password_private,
-	1,
-	"[Secrets] UI_PASS is a secret csf.conf setting"
+    $ui_password_private,
+    1,
+    "[Secrets] UI_PASS is a secret csf.conf setting"
 );
 
 note(
@@ -1235,9 +1506,9 @@ note(
 my $license_url_remove = ConfigServer::Secrets::redact_obj_url( 'https://configserver.dev?licensekey=XXXX-XXX-XXX' );
 
 is(
-	$license_url_remove,
-	'https://configserver.dev',
-	"[Secrets] Sanitize licensekey param with Removal"
+    $license_url_remove,
+    'https://configserver.dev',
+    "[Secrets] Sanitize licensekey param with Removal"
 );
 
 note(
@@ -1260,9 +1531,9 @@ note(
 my $license_url_replace = ConfigServer::Secrets::redact_obj_url_replace( 'https://configserver.dev?licensekey=XXXX-XXX-XXX' );
 
 is(
-	$license_url_replace,
-	'https://configserver.dev?licensekey=[REDACTED]',
-	"[Secrets] Sanitize ?licensekey param with Redaction"
+    $license_url_replace,
+    'https://configserver.dev?licensekey=[REDACTED]',
+    "[Secrets] Sanitize ?licensekey param with Redaction"
 );
 
 note(
@@ -1516,9 +1787,9 @@ note(
 my $redacted_query_url = ConfigServer::Secrets::redact_obj_url_replace( 'https://operator:password@configserver.dev/check?token=url-secret&mode=test#fragment-secret' );
 
 is(
-	$redacted_query_url,
-	'https://[REDACTED]@configserver.dev/check?token=[REDACTED]&mode=test',
-	"[Secrets] Protect url credentials: replace"
+    $redacted_query_url,
+    'https://[REDACTED]@configserver.dev/check?token=[REDACTED]&mode=test',
+    "[Secrets] Protect url credentials: replace"
 );
 
 note(
@@ -1545,9 +1816,9 @@ note(
 my $query_url_removed = ConfigServer::Secrets::redact_obj_url( 'https://operator:password@configserver.dev/check?token=url-secret&mode=test#fragment-secret' );
 
 is(
-	$query_url_removed,
-	'https://[REDACTED]@configserver.dev/check',
-	"[Secrets] Protect url credentials: remove"
+    $query_url_removed,
+    'https://[REDACTED]@configserver.dev/check',
+    "[Secrets] Protect url credentials: remove"
 );
 
 note(
@@ -1577,9 +1848,9 @@ note(
 my $query_url_replaced = ConfigServer::Secrets::redact_obj_url_replace( 'https://operator:password@configserver.dev/check?token=url-secret&mode=test#fragment-secret' );
 
 is(
-	$query_url_replaced,
-	'https://[REDACTED]@configserver.dev/check?token=[REDACTED]&mode=test',
-	"[Secrets] Protect url credentials: replace"
+    $query_url_replaced,
+    'https://[REDACTED]@configserver.dev/check?token=[REDACTED]&mode=test',
+    "[Secrets] Protect url credentials: replace"
 );
 
 note(
@@ -1600,9 +1871,9 @@ note(
 my $encoded_param_url = ConfigServer::Secrets::redact_obj_url_replace( 'https://configserver.dev/check?%74oken=url-secret&mode=test' );
 
 is(
-	$encoded_param_url,
-	'https://configserver.dev/check?%74oken=[REDACTED]&mode=test',
-	"[Secrets] Detect url encoded secret query names"
+    $encoded_param_url,
+    'https://configserver.dev/check?%74oken=[REDACTED]&mode=test',
+    "[Secrets] Detect url encoded secret query names"
 );
 
 note(
@@ -1623,14 +1894,14 @@ note(
 #   Result:     test [REDACTED PRIVATE KEY MATERIAL] 
 # #
 
-my $private_key_message = ConfigServer::Secrets::redact_obj_log(
+my $private_key_headers = ConfigServer::Secrets::redact_obj_log(
     "test -----BEGIN RSA PRIVATE KEY-----\n" .
     "fake-private-material\n" .
     "-----END RSA PRIVATE KEY-----"
 );
 
 unlike(
-    $private_key_message,
+    $private_key_headers,
     qr/fake-private-material/,
     "[Secrets] Private-key contents are removed"
 );
@@ -1638,7 +1909,7 @@ unlike(
 note(
     _note_field(
         'Result',
-        ( defined( $private_key_message ) ? $private_key_message : "undef" ),
+        ( defined( $private_key_headers ) ? $private_key_headers : "undef" ),
     ) .
     " \n\n"
 );
@@ -1654,7 +1925,7 @@ note(
 # #
 
 like(
-    $private_key_message,
+    $private_key_headers,
     qr/\[REDACTED PRIVATE KEY MATERIAL\]/,
     "[Secrets] Private-key replacement is identified in diagnostics"
 );
@@ -1662,7 +1933,7 @@ like(
 note(
     _note_field(
         'Result',
-        ( defined( $private_key_message ) ? $private_key_message : "undef" ),
+        ( defined( $private_key_headers ) ? $private_key_headers : "undef" ),
     ) .
     " \n\n"
 );
@@ -1852,9 +2123,9 @@ note(
 my $cf_cfapikey = ConfigServer::Secrets::is_config_secret( "CFAPIKEY" );
 
 is(
-	$cf_cfapikey,
-	1,
-	"[Secrets] Cloudflare API-key field is classified as private"
+    $cf_cfapikey,
+    1,
+    "[Secrets] Cloudflare API-key field is classified as private"
 );
 
 note(
@@ -1870,15 +2141,15 @@ note(
 # #
 
 my $cf_record = ConfigServer::Secrets::redact_obj_log(
-	"DOMAIN:any:USER:test:CFACCOUNT:test\@example.com:" .
-	"CFAPIKEY:12345abcdef6789"
+    "DOMAIN:any:USER:test:CFACCOUNT:test\@example.com:" .
+    "CFAPIKEY:12345abcdef6789"
 );
 
 is(
-	$cf_record,
-	"DOMAIN:any:USER:test:CFACCOUNT:test\@example.com:" .
-	"CFAPIKEY:[REDACTED]",
-	"[Secrets] Cloudflare API key is removed from a colon delimited record"
+    $cf_record,
+    "DOMAIN:any:USER:test:CFACCOUNT:test\@example.com:" .
+    "CFAPIKEY:[REDACTED]",
+    "[Secrets] Cloudflare API key is removed from a colon delimited record"
 );
 
 note(
@@ -1907,8 +2178,8 @@ note(
 
 subtest "Protected file tests" => sub
 {
-	plan skip_all => "Protected file tests require O_NOFOLLOW"
-		if $^O eq "MSWin32";
+    plan skip_all => "Protected file tests require O_NOFOLLOW"
+        if $^O eq "MSWin32";
 
     # #
     #   Define $path for temp file.
@@ -1916,58 +2187,58 @@ subtest "Protected file tests" => sub
     #   This will be used for several tests to follow
     # #
 
-	my ( $handle, $path ) = File::Temp::tempfile(
-		"secrets-lines-XXXXXX",
-		DIR         => File::Spec->tmpdir(),
-		UNLINK      => 1,
-	);
+    my ( $handle, $path ) = File::Temp::tempfile(
+        "secrets-lines-XXXXXX",
+        DIR         => File::Spec->tmpdir(),
+        UNLINK      => 1,
+    );
 
-	binmode( $handle, ":raw" );
+    binmode( $handle, ":raw" );
 
-	print { $handle }
-		"LF\n" .
-		"CRLF\r\n" .
-		"CR\r" .
-		"VT\x0B" .
-		"FF\f" .
-		"NEL\x85" .
-		"UTF8-NEL\xC2\x85" .
-		"LS\xE2\x80\xA8" .
-		"PS\xE2\x80\xA9" .
-		"END";
+    print { $handle }
+        "LF\n" .
+        "CRLF\r\n" .
+        "CR\r" .
+        "VT\x0B" .
+        "FF\f" .
+        "NEL\x85" .
+        "UTF8-NEL\xC2\x85" .
+        "LS\xE2\x80\xA8" .
+        "PS\xE2\x80\xA9" .
+        "END";
 
-	close( $handle );
+    close( $handle );
 
-	my @lines       = ConfigServer::Secrets::read_lines( $path );
-	my $line_res    = "[" . join( "] [", @lines ) . "]";
+    my @lines       = ConfigServer::Secrets::read_lines( $path );
+    my $line_res    = "[" . join( "] [", @lines ) . "]";
 
-	is_deeply(
-		\@lines,
-		[
-			"LF",
-			"CRLF",
-			"CR",
-			"VT",
-			"FF",
-			"NEL",
-			"UTF8-NEL",
-			"LS",
-			"PS",
-			"END",
-		],
-		"[Secrets] Supported line endings are recognized"
-	);
+    is_deeply(
+        \@lines,
+        [
+            "LF",
+            "CRLF",
+            "CR",
+            "VT",
+            "FF",
+            "NEL",
+            "UTF8-NEL",
+            "LS",
+            "PS",
+            "END",
+        ],
+        "[Secrets] Supported line endings are recognized"
+    );
 
-	note(
-		_note_field( 'Result', defined( $line_res ) ? $line_res : "undef" ) . " \n\n"
-	);
+    note(
+        _note_field( 'Result', defined( $line_res ) ? $line_res : "undef" ) . " \n\n"
+    );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Line Limit
-	#   
+    #   
     #   Read the same file with 3 line limit. Verify additional 
     #   lines cause the operation to stop and throw an error.
-	# #
+    # #
 
     my $lines_found = scalar( @lines );
     my $lines_max   = 3;
@@ -1989,9 +2260,9 @@ subtest "Protected file tests" => sub
     note( _note_field( 'Max allowed', "$lines_max" ) );
     note( _note_field( 'Result', ( $lines_err ne "" ? $lines_err : "no error" ) ) . " \n" );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Byte Limit
-	#   
+    #   
     #   Read the file with a byte limit smaller than its contents
     #   and confirm the reader rejects it before loading the file.
     #   
@@ -2002,36 +2273,36 @@ subtest "Protected file tests" => sub
     #   
     #   Result:     File is rejected with:
     #               "Secret file was found to be unsafe"
-	# #
+    # #
 
-	my $byte_limit_err = "";
+    my $byte_limit_err = "";
 
-	eval
+    eval
     {
-		ConfigServer::Secrets::read_file(
-			$path,
-			max_bytes => 8,
-		);
-		1;
-	} or $byte_limit_err = $@;
+        ConfigServer::Secrets::read_file(
+            $path,
+            max_bytes => 8,
+        );
+        1;
+    } or $byte_limit_err = $@;
 
-	like(
-		$byte_limit_err,
-		qr/Secret file was found to be unsafe/,
-		"[Secrets] Protected file byte limit is enforced"
-	);
+    like(
+        $byte_limit_err,
+        qr/Secret file was found to be unsafe/,
+        "[Secrets] Protected file byte limit is enforced"
+    );
 
-	note(
-	    _note_field(
-	        'Result',
-	        ( $byte_limit_err ne "" ? $byte_limit_err : "no error" ),
-	    ) .
-	    " \n"
-	);
+    note(
+        _note_field(
+            'Result',
+            ( $byte_limit_err ne "" ? $byte_limit_err : "no error" ),
+        ) .
+        " \n"
+    );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Perms
-	#   
+    #   
     #   Change the perms on a protected file so that other users can
     #   read it.
     #   
@@ -2048,14 +2319,14 @@ subtest "Protected file tests" => sub
     #   Result:     File is rejected with:
     #                   "Secret file was found to be unsafe"
     #                   File perms are restored to 0600.
-	# #
+    # #
 
     chmod( 0644, $path )
         or die "Unable to change protected test file perms: $!";
 
     my $perm_found      = sprintf( "%04o", ( stat( $path ) )[ 2 ] & 07777 );
     my $perm_expect     = "0600";
-    my $perm_err      = "";
+    my $perm_err        = "";
 
     eval
     {
@@ -2082,10 +2353,10 @@ subtest "Protected file tests" => sub
         " \n"
     );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Symlink
-	#   
-	#   Point a symlink at the valid protected temp file and confirm
+    #   
+    #   Point a symlink at the valid protected temp file and confirm
     #   read_file( ) / O_NOFOLLOW prevents the protected reader
     #   from opening the link.
     #   
@@ -2096,39 +2367,39 @@ subtest "Protected file tests" => sub
     #               "Secret file could not be opened and read:
     #               Too many levels of symbolic links"
     #               Test symlink is removed
-	# #
+    # #
 
-	my $symlink_path = "$path-link";
-	unlink( $symlink_path );
+    my $symlink_path = "$path-link";
+    unlink( $symlink_path );
 
-	symlink( $path, $symlink_path )
-		or die "Unable to create protected file test symlink: $!";
+    symlink( $path, $symlink_path )
+        or die "Unable to create protected file test symlink: $!";
 
-	my $symlink_err = "";
+    my $symlink_err = "";
 
-	eval
+    eval
     {
-		ConfigServer::Secrets::read_file( $symlink_path );
-		1;
-	} or $symlink_err = $@;
+        ConfigServer::Secrets::read_file( $symlink_path );
+        1;
+    } or $symlink_err = $@;
 
-	unlink( $symlink_path );
+    unlink( $symlink_path );
 
-	like(
-		$symlink_err,
-		qr/Secret file could not be opened and read/,
-		"[Secrets] Protected files reject symlinks"
-	);
+    like(
+        $symlink_err,
+        qr/Secret file could not be opened and read/,
+        "[Secrets] Protected files reject symlinks"
+    );
 
-	note(
-	    _note_field(
-	        'Result',
-	        ( $symlink_err ne "" ? $symlink_err : "no error" ),
-	    ) .
-	    " \n"
-	);
+    note(
+        _note_field(
+            'Result',
+            ( $symlink_err ne "" ? $symlink_err : "no error" ),
+        ) .
+        " \n"
+    );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Owner
     #   
     #   Specify an owner that is different from the file's real owner.
@@ -2140,26 +2411,26 @@ subtest "Protected file tests" => sub
     #   
     #   Result:     File is rejected with:
     #               "Secret file was found to be unsafe"
-	# #
+    # #
 
     # return 0 for test
-	my $owner_actual    = ( stat( $path ) )[ 4 ];
+    my $owner_actual    = ( stat( $path ) )[ 4 ];
 
     # return 1
-	my $owner_wrong     = $owner_actual == 4_294_967_294 ? $owner_actual - 1 : $owner_actual + 1;
-	my $owner_err       = "";
+    my $owner_wrong     = $owner_actual == 4_294_967_294 ? $owner_actual - 1 : $owner_actual + 1;
+    my $owner_err       = "";
 
-	eval
+    eval
     {
-		ConfigServer::Secrets::read_file( $path, owner => $owner_wrong );
-		1;
-	} or $owner_err = $@;
+        ConfigServer::Secrets::read_file( $path, owner => $owner_wrong );
+        1;
+    } or $owner_err = $@;
 
-	like(
-		$owner_err,
-		qr/Secret file was found to be unsafe/,
-		"[Secrets] Protected files reject an unexpected owner"
-	);
+    like(
+        $owner_err,
+        qr/Secret file was found to be unsafe/,
+        "[Secrets] Protected files reject an unexpected owner"
+    );
 
     note( _note_field( 'Owner passed', "$owner_wrong" ) );
     note( _note_field( 'Owner expected', "$owner_actual" ) );
@@ -2219,7 +2490,7 @@ subtest "Protected file tests" => sub
         " \n"
     );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Parent Symlink
     #   
     #   Access protected file through a symlink dir and confirm
@@ -2230,7 +2501,7 @@ subtest "Protected file tests" => sub
     #   
     #   Result:     File is rejected with:
     #               "Secret file parent path is unsafe, aborting for security"
-	# #
+    # #
 
     my $parent_root = File::Temp::tempdir(
         "secrets-parent-XXXXXX",
@@ -2250,15 +2521,15 @@ subtest "Protected file tests" => sub
     my $parent_file = "${real_parent}/secret.conf";
 
     sysopen(
-        my $parent_handle,
+        my $parent_fh,
         $parent_file,
         Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(),
         0600,
     ) or die "Unable to create protected parent test file: $!";
 
-    print { $parent_handle } "UI_PASS=private-value\n";
+    print { $parent_fh } "UI_PASS=private-value\n";
 
-    close( $parent_handle )
+    close( $parent_fh )
         or die "Unable to close protected parent test file: $!";
 
     my $parent_type_found       = -l $link_parent ? "symbolic link" : "real directory";
@@ -2414,15 +2685,15 @@ subtest "Protected file tests" => sub
     #               "Unable to lock protected secret file"
     # #
 
-    my ( $locked_handle, $locked_path ) = File::Temp::tempfile(
+    my ( $locked_fh, $locked_path ) = File::Temp::tempfile(
         "secrets-locked-XXXXXX",
         DIR             => File::Spec->tmpdir(),
         UNLINK          => 1,
     );
 
-    print { $locked_handle } "UI_PASS=private-value\n";
+    print { $locked_fh } "UI_PASS=private-value\n";
 
-    close( $locked_handle )
+    close( $locked_fh )
         or die "Unable to close protected lock test file: $!";
 
     # #
@@ -2456,10 +2727,10 @@ subtest "Protected file tests" => sub
         close( $ready_reader );
         close( $release_writer );
 
-        sysopen( my $child_handle, $locked_path, Fcntl::O_RDONLY() )
+        sysopen( my $child_fh, $locked_path, Fcntl::O_RDONLY() )
             or die "Unable to open protected lock test file: $!";
 
-        flock( $child_handle, Fcntl::LOCK_EX() )
+        flock( $child_fh, Fcntl::LOCK_EX() )
             or die "Unable to lock protected lock test file: $!";
 
         print { $ready_writer } "1";
@@ -2469,7 +2740,7 @@ subtest "Protected file tests" => sub
         sysread( $release_reader, $release_signal, 1 );
         close( $release_reader );
 
-        close( $child_handle );
+        close( $child_fh );
         exit( 0 );
     }
 
@@ -2515,132 +2786,132 @@ subtest "Protected file tests" => sub
         " \n"
     );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Parent Path
-	#   
+    #   
     #   Paths with ".." are rejected, because it moves into parent dir.
     #   
     #   Reject ".." to keep someone from reading files outside the
     #   allowed dir.
-	#   
-	#   Input:      /tmp/safechild/../secret.conf
-	#   Result:     Secret file parent path is unsafe, abort
-	# #
+    #   
+    #   Input:      /tmp/safechild/../secret.conf
+    #   Result:     Secret file parent path is unsafe, abort
+    # #
 
-	my $path_test_root = File::Temp::tempdir(
-		"secrets-parent-path-XXXXXX",
-		DIR     => File::Spec->tmpdir(),
-		CLEANUP => 1,
-	);
+    my $path_test_root = File::Temp::tempdir(
+        "secrets-parent-path-XXXXXX",
+        DIR     => File::Spec->tmpdir(),
+        CLEANUP => 1,
+    );
 
-	my $path_test_child = "${path_test_root}/child";
-	my $path_test_file  = "${path_test_root}/secret.conf";
+    my $path_test_child = "${path_test_root}/child";
+    my $path_test_file  = "${path_test_root}/secret.conf";
 
-	mkdir( $path_test_child, 0700 )
-		or die "Unable to create parent path test directory: $!";
+    mkdir( $path_test_child, 0700 )
+        or die "Unable to create parent path test directory: $!";
 
-	sysopen(
-		my $path_test_handle,
-		$path_test_file,
-		Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(),
-		0600,
-	) or die "Unable to create parent path test file: $!";
+    sysopen(
+        my $path_test_handle,
+        $path_test_file,
+        Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL(),
+        0600,
+    ) or die "Unable to create parent path test file: $!";
 
-	print { $path_test_handle } "UI_PASS=private-value\n";
-	close( $path_test_handle )
-		or die "Unable to close parent path test file: $!";
+    print { $path_test_handle } "UI_PASS=private-value\n";
+    close( $path_test_handle )
+        or die "Unable to close parent path test file: $!";
 
-	my $path_test_input = "${path_test_child}/../secret.conf";
-	my $path_test_err   = "";
+    my $path_test_input = "${path_test_child}/../secret.conf";
+    my $path_test_err   = "";
 
-	eval
+    eval
     {
-		ConfigServer::Secrets::read_file( $path_test_input );
-		1;
-	} or $path_test_err = $@;
+        ConfigServer::Secrets::read_file( $path_test_input );
+        1;
+    } or $path_test_err = $@;
 
-	like(
-		$path_test_err,
-		qr/Secret file parent path is unsafe, aborting for security/,
-		"[Secrets] Protected file paths reject parent path"
-	);
+    like(
+        $path_test_err,
+        qr/Secret file parent path is unsafe, aborting for security/,
+        "[Secrets] Protected file paths reject parent path"
+    );
 
-	note( _note_field( 'Path', "$path_test_input" ) );
-	note(
-	    _note_field(
-	        'Result',
-	        ( $path_test_err ne "" ? $path_test_err : "no error" ),
-	    ) .
-	    " \n"
-	);
+    note( _note_field( 'Path', "$path_test_input" ) );
+    note(
+        _note_field(
+            'Result',
+            ( $path_test_err ne "" ? $path_test_err : "no error" ),
+        ) .
+        " \n"
+    );
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Descriptor Inheritance
-	#   
-	#   Confirm _set_close_on_exec() marks a protected file descriptor
-	#   so another program can't inherit it through exec().
-	#   
-	#   Input:      Open protected file descriptor
-	#   Result:     FD_CLOEXEC is enabled
-	# #
+    #   
+    #   Confirm _set_close_on_exec() marks a protected file descriptor
+    #   so another program can't inherit it through exec().
+    #   
+    #   Input:      Open protected file descriptor
+    #   Result:     FD_CLOEXEC is enabled
+    # #
 
-	my ( $descriptor_handle, $descriptor_path ) = File::Temp::tempfile(
-		"secrets-descriptor-XXXXXX",
-		DIR    => File::Spec->tmpdir(),
-		UNLINK => 1,
-	);
+    my ( $descriptor_handle, $descriptor_path ) = File::Temp::tempfile(
+        "secrets-descriptor-XXXXXX",
+        DIR    => File::Spec->tmpdir(),
+        UNLINK => 1,
+    );
 
-	my $descriptor_protected    = ConfigServer::Secrets::_set_close_on_exec(
+    my $descriptor_protected    = ConfigServer::Secrets::_set_close_on_exec(
                                     $descriptor_handle
                                 );
-	my $descriptor_flags        = fcntl( $descriptor_handle, Fcntl::F_GETFD(), 0 );
-	my $close_on_exec_found     = defined( $descriptor_flags ) &&
+    my $descriptor_flags        = fcntl( $descriptor_handle, Fcntl::F_GETFD(), 0 );
+    my $close_on_exec_found     = defined( $descriptor_flags ) &&
                                     ( $descriptor_flags & Fcntl::FD_CLOEXEC() )
                                     ? 1
                                         : 0;
 
-	ok(
-		$descriptor_protected && $close_on_exec_found,
-		"[Secrets] Protected file descriptors are closed during exec"
-	);
+    ok(
+        $descriptor_protected && $close_on_exec_found,
+        "[Secrets] Protected file descriptors are closed during exec"
+    );
 
-	note(
-		_note_field(
-			'Protection applied',
-			$descriptor_protected ? 1 : 0,
-		) . "\n" .
-		_note_field( 'FD_CLOEXEC found', $close_on_exec_found ) .
-		" \n"
-	);
+    note(
+        _note_field(
+            'Protection applied',
+            $descriptor_protected ? 1 : 0,
+        ) . "\n" .
+        _note_field( 'FD_CLOEXEC found', $close_on_exec_found ) .
+        " \n"
+    );
 
-	close( $descriptor_handle )
-		or die "Unable to close descriptor inheritance test file: $!";
+    close( $descriptor_handle )
+        or die "Unable to close descriptor inheritance test file: $!";
 
-	# #
+    # #
     #   Logger.t › Tests › Secrets › Protected File Change Detection
-	#   
-	#   Inspect a protected file, change its size, and inspect it again.
-	#   Confirm the second inspection detects that the file changed.
-	#   
-	#   Input:      File grows after its first inspection
-	#   Result:     Second inspection returns undef
-	# #
+    #   
+    #   Inspect a protected file, change its size, and inspect it again.
+    #   Confirm the second inspection detects that the file changed.
+    #   
+    #   Input:      File grows after its first inspection
+    #   Result:     Second inspection returns undef
+    # #
 
-	my ( $change_handle, $change_path ) = File::Temp::tempfile(
-		"secrets-change-XXXXXX",
-		DIR    => File::Spec->tmpdir(),
-		UNLINK => 1,
-	);
+    my ( $change_handle, $change_path ) = File::Temp::tempfile(
+        "secrets-change-XXXXXX",
+        DIR    => File::Spec->tmpdir(),
+        UNLINK => 1,
+    );
 
-	print { $change_handle } "UI_PASS=first-value\n";
-	close( $change_handle )
-		or die "Unable to close file change test file: $!";
+    print { $change_handle } "UI_PASS=first-value\n";
+    close( $change_handle )
+        or die "Unable to close file change test file: $!";
 
-	sysopen( my $change_reader, $change_path, Fcntl::O_RDONLY() )
-		or die "Unable to open file change test reader: $!";
+    sysopen( my $change_reader, $change_path, Fcntl::O_RDONLY() )
+        or die "Unable to open file change test reader: $!";
 
-	my $change_owner        = ( stat( $change_reader ) )[ 4 ];
-	my $initial_file_state  = ConfigServer::Secrets::_validate_secret_file(
+    my $change_owner        = ( stat( $change_reader ) )[ 4 ];
+    my $initial_file_state  = ConfigServer::Secrets::_validate_secret_file(
                                 $change_reader,
                                 $change_path,
                                 $change_owner,
@@ -2648,14 +2919,14 @@ subtest "Protected file tests" => sub
                                 undef,
                             );
 
-	sysopen( my $change_writer, $change_path, Fcntl::O_WRONLY() | Fcntl::O_APPEND() )
-		or die "Unable to open file change test writer: $!";
+    sysopen( my $change_writer, $change_path, Fcntl::O_WRONLY() | Fcntl::O_APPEND() )
+        or die "Unable to open file change test writer: $!";
 
-	print { $change_writer } "UI_PASS=second-value\n";
-	close( $change_writer )
-		or die "Unable to close file change test writer: $!";
+    print { $change_writer } "UI_PASS=second-value\n";
+    close( $change_writer )
+        or die "Unable to close file change test writer: $!";
 
-	my $final_file_state    = ConfigServer::Secrets::_validate_secret_file(
+    my $final_file_state    = ConfigServer::Secrets::_validate_secret_file(
                                 $change_reader,
                                 $change_path,
                                 $change_owner,
@@ -2663,27 +2934,27 @@ subtest "Protected file tests" => sub
                                 $initial_file_state,
                             );
 
-	ok(
-		defined( $initial_file_state ) && !defined( $final_file_state ),
-		"[Secrets] Protected file changes are detected after opening"
-	);
+    ok(
+        defined( $initial_file_state ) && !defined( $final_file_state ),
+        "[Secrets] Protected file changes are detected after opening"
+    );
 
-	note(
-		_note_field(
-			'Initial inspection',
-			defined( $initial_file_state ) ? "accepted" : "rejected",
-		) . "\n" .
-		_note_field(
-			'Final inspection',
-			defined( $final_file_state ) ? "accepted" : "rejected",
-		) .
-		" \n"
-	);
+    note(
+        _note_field(
+            'Initial inspection',
+            defined( $initial_file_state ) ? "accepted" : "rejected",
+        ) . "\n" .
+        _note_field(
+            'Final inspection',
+            defined( $final_file_state ) ? "accepted" : "rejected",
+        ) .
+        " \n"
+    );
 
-	close( $change_reader )
-		or die "Unable to close file change test reader: $!";
+    close( $change_reader )
+        or die "Unable to close file change test reader: $!";
 
-	done_testing( );
+    done_testing( );
 };
 
 # #
@@ -2695,31 +2966,31 @@ subtest "Protected file tests" => sub
 # #
 
 my @secret_name_res = map {
-	ConfigServer::Secrets::is_config_secret( $_ )
+    ConfigServer::Secrets::is_config_secret( $_ )
 } (
-	"--api-key",
-	"API-Key",
-	"DATABASE_PASSWORD",
-	"MONKEY",
-	"A" x ( $registry_entries_max + 1 ),
+    "--api-key",
+    "API-Key",
+    "DATABASE_PASSWORD",
+    "MONKEY",
+    "A" x ( $registry_entries_max + 1 ),
 );
 
 is_deeply(
-	\@secret_name_res,
-	[ 1, 1, 1, 0, 1 ],
-	"[Secrets] Secret names are normalized and checked safely"
+    \@secret_name_res,
+    [ 1, 1, 1, 0, 1 ],
+    "[Secrets] Secret names are normalized and checked safely"
 );
 
 note(
-	_note_field(
-		'Result',
-		"--api-key=$secret_name_res[ 0 ], " .
-		"API-Key=$secret_name_res[ 1 ], " .
-		"DATABASE_PASSWORD=$secret_name_res[ 2 ], " .
-		"MONKEY=$secret_name_res[ 3 ], " .
-		"oversized=$secret_name_res[ 4 ]",
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "--api-key=$secret_name_res[ 0 ], " .
+        "API-Key=$secret_name_res[ 1 ], " .
+        "DATABASE_PASSWORD=$secret_name_res[ 2 ], " .
+        "MONKEY=$secret_name_res[ 3 ], " .
+        "oversized=$secret_name_res[ 4 ]",
+    ) .
+    " \n\n"
 );
 
 # #
@@ -2730,25 +3001,25 @@ note(
 # #
 
 my $secret_header_res = ConfigServer::Secrets::redact_obj_log(
-	"[api-key: first] " .
-	"[CF-Access-Client-Secret: second] " .
-	"[Cf-Access-Jwt-Assertion: third] " .
-	"[X-Amz-Security-Token: fourth] " .
-	"[x-api-token: fifth] " .
-	"[X-CSRF-Token: sixth] " .
-	"[Status: 200]"
+    "[api-key: first] " .
+    "[CF-Access-Client-Secret: second] " .
+    "[Cf-Access-Jwt-Assertion: third] " .
+    "[X-Amz-Security-Token: fourth] " .
+    "[x-api-token: fifth] " .
+    "[X-CSRF-Token: sixth] " .
+    "[Status: 200]"
 );
 
 is(
-	$secret_header_res,
-	"[api-key: [REDACTED]] " .
-	"[CF-Access-Client-Secret: [REDACTED]] " .
-	"[Cf-Access-Jwt-Assertion: [REDACTED]] " .
-	"[X-Amz-Security-Token: [REDACTED]] " .
-	"[x-api-token: [REDACTED]] " .
-	"[X-CSRF-Token: [REDACTED]] " .
-	"[Status: 200]",
-	"[Secrets] Additional authentication header values are redacted"
+    $secret_header_res,
+    "[api-key: [REDACTED]] " .
+    "[CF-Access-Client-Secret: [REDACTED]] " .
+    "[Cf-Access-Jwt-Assertion: [REDACTED]] " .
+    "[X-Amz-Security-Token: [REDACTED]] " .
+    "[x-api-token: [REDACTED]] " .
+    "[X-CSRF-Token: [REDACTED]] " .
+    "[Status: 200]",
+    "[Secrets] Additional authentication header values are redacted"
 );
 
 note(
@@ -2770,21 +3041,21 @@ note(
 my $exempt_registered = ConfigServer::Secrets::register_secret( "UI_PASS", "changeme" );
 
 my $placeholder_res = ConfigServer::Secrets::redact_obj_log(
-	'Please changeme after installation; UI_PASS="changeme"'
+    'Please changeme after installation; UI_PASS="changeme"'
 );
 
 is_deeply(
-	[ $exempt_registered, $placeholder_res ],
-	[ 0, 'Please changeme after installation; UI_PASS="[REDACTED]"' ],
-	"[Secrets] Exemptions are only redacted in private fields"
+    [ $exempt_registered, $placeholder_res ],
+    [ 0, 'Please changeme after installation; UI_PASS="[REDACTED]"' ],
+    "[Secrets] Exemptions are only redacted in private fields"
 );
 
 note(
-	_note_field(
-		'Result',
-		"registered = $exempt_registered, message = $placeholder_res",
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "registered = $exempt_registered, message = $placeholder_res",
+    ) .
+    " \n\n"
 );
 
 # #
@@ -2795,27 +3066,27 @@ note(
 # #
 
 my @secret_size_res = (
-	ConfigServer::Secrets::register_secret( "API_KEY", "A" x 5 ),
-	ConfigServer::Secrets::register_secret( "API_KEY", "B" x 6 ),
-	ConfigServer::Secrets::register_secret( "API_KEY", "C" x 4_096 ),
-	ConfigServer::Secrets::register_secret( "API_KEY", "D" x 4_097 ),
+    ConfigServer::Secrets::register_secret( "API_KEY", "A" x 5 ),
+    ConfigServer::Secrets::register_secret( "API_KEY", "B" x 6 ),
+    ConfigServer::Secrets::register_secret( "API_KEY", "C" x 4_096 ),
+    ConfigServer::Secrets::register_secret( "API_KEY", "D" x 4_097 ),
 );
 
 is_deeply(
-	\@secret_size_res,
-	[ 0, 1, 1, 0 ],
-	"[Secrets] Registered secret byte limits are enforced"
+    \@secret_size_res,
+    [ 0, 1, 1, 0 ],
+    "[Secrets] Registered secret byte limits are enforced"
 );
 
 note(
-	_note_field(
-		'Result',
-		"5 bytes=$secret_size_res[ 0 ], " .
-		"6 bytes=$secret_size_res[ 1 ], " .
-		"4096 bytes=$secret_size_res[ 2 ], " .
-		"4097 bytes=$secret_size_res[ 3 ]",
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "5 bytes=$secret_size_res[ 0 ], " .
+        "6 bytes=$secret_size_res[ 1 ], " .
+        "4096 bytes=$secret_size_res[ 2 ], " .
+        "4097 bytes=$secret_size_res[ 3 ]",
+    ) .
+    " \n\n"
 );
 
 ConfigServer::Secrets::registry_clear( );
@@ -2837,17 +3108,17 @@ my $multibyte_res           = ConfigServer::Secrets::redact_obj_str(
                             );
 
 is_deeply(
-	[ $multibyte_registered, $multibyte_res ],
-	[ 1, "Value: [REDACTED]" ],
-	"[Secrets] Multibyte registered secrets are redacted"
+    [ $multibyte_registered, $multibyte_res ],
+    [ 1, "Value: [REDACTED]" ],
+    "[Secrets] Multibyte registered secrets are redacted"
 );
 
 note(
-	_note_field(
-		'Result',
-		"registered = $multibyte_registered, message = $multibyte_res",
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "registered = $multibyte_registered, message = $multibyte_res",
+    ) .
+    " \n\n"
 );
 
 ConfigServer::Secrets::registry_clear( );
@@ -2863,13 +3134,13 @@ my $control_secret = "my\tsecret";
 ConfigServer::Secrets::register_secret( "API_KEY", $control_secret );
 
 my $control_secret_res = ConfigServer::Secrets::redact_obj_log(
-	"Value: $control_secret"
+    "Value: $control_secret"
 );
 
 is(
-	$control_secret_res,
-	"Value: [REDACTED]",
-	"[Secrets] Registered secrets containing controls are redacted"
+    $control_secret_res,
+    "Value: [REDACTED]",
+    "[Secrets] Registered secrets containing controls are redacted"
 );
 
 note(
@@ -2894,20 +3165,20 @@ ConfigServer::Secrets::registry_clear( );
 
 for my $secret_number ( 1 .. $registry_entries_max + 1 )
 {
-	ConfigServer::Secrets::register_secret(
-		"API_KEY",
-		sprintf( "registry-secret-%03d", $secret_number ),
-	);
+    ConfigServer::Secrets::register_secret(
+        "API_KEY",
+        sprintf( "registry-secret-%03d", $secret_number ),
+    );
 }
 
 my $registry_limit_res = ConfigServer::Secrets::redact_obj_str(
-	sprintf( "registry-secret-001 registry-secret-%03d", $registry_entries_max + 1 )
+    sprintf( "registry-secret-001 registry-secret-%03d", $registry_entries_max + 1 )
 );
 
 is(
-	$registry_limit_res,
-	"registry-secret-001 [REDACTED]",
-	"[Secrets] Registry limit removes the oldest registered value"
+    $registry_limit_res,
+    "registry-secret-001 [REDACTED]",
+    "[Secrets] Registry limit removes the oldest registered value"
 );
 
 note(
@@ -2942,19 +3213,19 @@ my $registry_cleared        = ConfigServer::Secrets::registry_clear( );
 my $registry_clear_after    = ConfigServer::Secrets::redact_obj_str( "Value: clear-me-csf-123" );
 
 is_deeply(
-	[ $registry_cleared, $registry_clear_before, $registry_clear_after ],
-	[ 1, "Value: [REDACTED]", "Value: clear-me-csf-123" ],
-	"[Secrets] Registered secret values can be cleared"
+    [ $registry_cleared, $registry_clear_before, $registry_clear_after ],
+    [ 1, "Value: [REDACTED]", "Value: clear-me-csf-123" ],
+    "[Secrets] Registered secret values can be cleared"
 );
 
 note(
-	_note_field(
-		'Result',
-		"cleared = $registry_cleared, " .
-		"before = $registry_clear_before, " .
-		"after = $registry_clear_after",
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "cleared = $registry_cleared, " .
+        "before = $registry_clear_before, " .
+        "after = $registry_clear_after",
+    ) .
+    " \n\n"
 );
 
 # #
@@ -2974,12 +3245,12 @@ my $nested_param_url = ConfigServer::Secrets::redact_obj_url_replace(
 );
 
 is_deeply(
-	[ $struct_param_url, $nested_param_url ],
-	[
-		"https://configserver.dev/check?user%5Bpassword%5D=[REDACTED]&mode=test",
-		"https://configserver.dev/check?%2574oken=[REDACTED]&mode=test",
-	],
-	"[Secrets] Encoded structured url secret names are recognized"
+    [ $struct_param_url, $nested_param_url ],
+    [
+        "https://configserver.dev/check?user%5Bpassword%5D=[REDACTED]&mode=test",
+        "https://configserver.dev/check?%2574oken=[REDACTED]&mode=test",
+    ],
+    "[Secrets] Encoded structured url secret names are recognized"
 );
 
 note(
@@ -2999,15 +3270,15 @@ note(
 # #
 
 my $pgp_privatekey_res = ConfigServer::Secrets::redact_obj_log(
-	"Before -----BEGIN PGP PRIVATE KEY BLOCK-----\n" .
-	"fake-pgp-private-material\n" .
-	"-----END PGP PRIVATE KEY BLOCK-----"
+    "Before -----BEGIN PGP PRIVATE KEY BLOCK-----\n" .
+    "fake-pgp-private-material\n" .
+    "-----END PGP PRIVATE KEY BLOCK-----"
 );
 
 is(
-	$pgp_privatekey_res,
-	"Before [REDACTED PRIVATE KEY MATERIAL]",
-	"[Secrets] PGP private key material is redacted"
+    $pgp_privatekey_res,
+    "Before [REDACTED PRIVATE KEY MATERIAL]",
+    "[Secrets] PGP private key material is redacted"
 );
 
 note(
@@ -3028,18 +3299,18 @@ note(
 my $scan_limit_res = ConfigServer::Secrets::redact_obj_str( "A" x 300_000 );
 
 ok(
-	length( $scan_limit_res ) == 262_156 &&
-	$scan_limit_res =~ / \[TRUNCATED\]\z/,
-	"[Secrets] Sanitization scan char limit is enforced"
+    length( $scan_limit_res ) == 262_156 &&
+    $scan_limit_res =~ / \[TRUNCATED\]\z/,
+    "[Secrets] Sanitization scan char limit is enforced"
 );
 
 note(
-	_note_field(
-		'Result',
-		"chars = " . length( $scan_limit_res ) .
-		", ending = " . substr( $scan_limit_res, -20 ),
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "chars = " . length( $scan_limit_res ) .
+        ", ending = " . substr( $scan_limit_res, -20 ),
+    ) .
+    " \n\n"
 );
 
 # #
@@ -3069,11 +3340,11 @@ my $boundary_secret_input   = ( "A" x ( $scan_char_limit - 10 ) ) . $boundary_se
 my $boundary_secret_res     = ConfigServer::Secrets::redact_obj_str( $boundary_secret_input );
 
 ok(
-	$boundary_secret_registered &&
-	index( $boundary_secret_res, $boundary_secret ) < 0 &&
-	index( $boundary_secret_res, substr( $boundary_secret, 0, 10 ) ) < 0 &&
-	$boundary_secret_res =~ / \[TRUNCATED\]\z/,
-	"[Secrets] Truncation cannot expose part of a registered secret"
+    $boundary_secret_registered &&
+    index( $boundary_secret_res, $boundary_secret ) < 0 &&
+    index( $boundary_secret_res, substr( $boundary_secret, 0, 10 ) ) < 0 &&
+    $boundary_secret_res =~ / \[TRUNCATED\]\z/,
+    "[Secrets] Truncation cannot expose part of a registered secret"
 );
 
 note( _note_field( 'Registered', "$boundary_secret_registered" ) );
@@ -3093,23 +3364,23 @@ my $protected_test_path = File::Spec->catfile( File::Spec->tmpdir(), "secrets-un
 my @proctect_opt_err;
 
 for my $protected_test (
-	[ $protected_test_path, unsupported => 1 ],
-	[ "relative-secret-file", max_bytes => 1 ],
-	[ $protected_test_path . "\0suffix" ],
-	[ $protected_test_path . ( "A" x ConfigServer::Secrets::PATH_BYTE_MAXIMUM() ) ],
-	[ $protected_test_path, max_bytes => ConfigServer::Secrets::FILE_BYTE_MAXIMUM() + 1 ],
-	[ $protected_test_path, owner => ConfigServer::Secrets::OWNER_UID_MAXIMUM() + 1 ],
+    [ $protected_test_path, unsupported => 1 ],
+    [ "relative-secret-file", max_bytes => 1 ],
+    [ $protected_test_path . "\0suffix" ],
+    [ $protected_test_path . ( "A" x ConfigServer::Secrets::PATH_BYTE_MAXIMUM() ) ],
+    [ $protected_test_path, max_bytes => ConfigServer::Secrets::FILE_BYTE_MAXIMUM() + 1 ],
+    [ $protected_test_path, owner => ConfigServer::Secrets::OWNER_UID_MAXIMUM() + 1 ],
 )
 {
-	my ( $test_path, @test_options ) = @{$protected_test};
-	my $err = "";
+    my ( $test_path, @test_options ) = @{$protected_test};
+    my $err = "";
 
-	eval {
-		ConfigServer::Secrets::read_file( $test_path, @test_options );
-		1;
-	} or $err = $@;
+    eval {
+        ConfigServer::Secrets::read_file( $test_path, @test_options );
+        1;
+    } or $err = $@;
 
-	push @proctect_opt_err, $err;
+    push @proctect_opt_err, $err;
 }
 
 ok(
@@ -3119,7 +3390,7 @@ ok(
     $proctect_opt_err[ 3 ] =~ /Secret file path exceeds PATH_BYTE_MAXIMUM or contains control chars/ &&
     $proctect_opt_err[ 4 ] =~ /Secret file size limit is not valid/ &&
     $proctect_opt_err[ 5 ] =~ /Secret file owner is not valid/,
-	"[Secrets] Invalid protected file args are rejected"
+    "[Secrets] Invalid protected file args are rejected"
 );
 
 note(
@@ -3146,24 +3417,24 @@ my @line_limit_errs;
 
 for my $line_limit ( 0, 262_145, "invalid", [] )
 {
-	my $line_limit_err = "";
+    my $line_limit_err = "";
 
-	eval {
-		ConfigServer::Secrets::read_lines(
-			$protected_test_path,
-			max_lines => $line_limit,
-		);
-		1;
-	} or $line_limit_err = $@;
+    eval {
+        ConfigServer::Secrets::read_lines(
+            $protected_test_path,
+            max_lines => $line_limit,
+        );
+        1;
+    } or $line_limit_err = $@;
 
-	push @line_limit_errs, $line_limit_err;
+    push @line_limit_errs, $line_limit_err;
 }
 
 ok(
-	!scalar( grep {
-		$_ !~ /Secret file line limit is invalid/
-	} @line_limit_errs ),
-	"[Secrets] Invalid protected file line limits are rejected"
+    !scalar( grep {
+        $_ !~ /Secret file line limit is invalid/
+    } @line_limit_errs ),
+    "[Secrets] Invalid protected file line limits are rejected"
 );
 
 note(
@@ -3185,13 +3456,13 @@ note(
 # #
 
 my $password_escaped = ConfigServer::Secrets::redact_obj_str(
-	"pass\e[31mword=hidden-value"
+    "pass\e[31mword=hidden-value"
 );
 
 is(
-	$password_escaped,
-	"password=[REDACTED]",
-	"[Secrets] Terminal escapes cannot conceal a private field name"
+    $password_escaped,
+    "password=[REDACTED]",
+    "[Secrets] Terminal escapes cannot conceal a private field name"
 );
 
 note(
@@ -3210,13 +3481,13 @@ note(
 # #
 
 my $privatekey_escaped = ConfigServer::Secrets::redact_obj_str(
-	"-----BEGIN \e[31mRSA\e[0m PRIVATE KEY-----\nprivate-material"
+    "-----BEGIN \e[31mRSA\e[0m PRIVATE KEY-----\nprivate-material"
 );
 
 is(
-	$privatekey_escaped,
-	"[REDACTED PRIVATE KEY MATERIAL]",
-	"[Secrets] Terminal escapes cannot conceal a private key marker from redact_obj_str()"
+    $privatekey_escaped,
+    "[REDACTED PRIVATE KEY MATERIAL]",
+    "[Secrets] Terminal escapes cannot conceal a private key marker from redact_obj_str()"
 );
 
 note(
@@ -3240,9 +3511,9 @@ my $encoded_url_deep = ConfigServer::Secrets::redact_obj_url_replace(
 );
 
 is(
-	$encoded_url_deep,
-	"https://configserver.dev/?%252574oken=[REDACTED]&mode=test",
-	"[Secrets] Deep url encoding cannot conceal a private query name"
+    $encoded_url_deep,
+    "https://configserver.dev/?%252574oken=[REDACTED]&mode=test",
+    "[Secrets] Deep url encoding cannot conceal a private query name"
 );
 
 note(
@@ -3263,13 +3534,13 @@ note(
 # #
 
 my $bracketed_header = ConfigServer::Secrets::redact_obj_log(
-	"[Authorization: first]hidden-rest] [Status: 401]"
+    "[Authorization: first]hidden-rest] [Status: 401]"
 );
 
 is(
-	$bracketed_header,
-	"[Authorization: [REDACTED]] [Status: 401]",
-	"[Secrets] A closing bracket cannot expose an authorization value suffix"
+    $bracketed_header,
+    "[Authorization: [REDACTED]] [Status: 401]",
+    "[Secrets] A closing bracket cannot expose an authorization value suffix"
 );
 
 note(
@@ -3294,13 +3565,13 @@ note(
 # #
 
 my $private_url_path = ConfigServer::Secrets::redact_obj_log(
-	"https://configserver.dev/reset/private-token-value"
+    "https://configserver.dev/reset/private-token-value"
 );
 
 is(
-	$private_url_path,
-	"https://configserver.dev/reset/[REDACTED]",
-	"[Secrets] Secret url path segments are redacted"
+    $private_url_path,
+    "https://configserver.dev/reset/[REDACTED]",
+    "[Secrets] Secret url path segments are redacted"
 );
 
 note(
@@ -3321,13 +3592,13 @@ note(
 # #
 
 my $registered_control_secret = ConfigServer::Secrets::register_secret(
-	"API_KEY",
-	"registered\tsecret",
+    "API_KEY",
+    "registered\tsecret",
 );
 
 ok(
-	$registered_control_secret,
-	"[Secrets] A registered secret containing a control character is accepted"
+    $registered_control_secret,
+    "[Secrets] A registered secret containing a control character is accepted"
 );
 
 note(
@@ -3349,13 +3620,13 @@ note(
 # #
 
 my $registered_control_res = ConfigServer::Secrets::redact_obj_log(
-	"value=registered\tsecret"
+    "value=registered\tsecret"
 );
 
 is(
-	$registered_control_res,
-	"value=[REDACTED]",
-	"[Secrets] Registered values are masked before controls are flattened"
+    $registered_control_res,
+    "value=[REDACTED]",
+    "[Secrets] Registered values are masked before controls are flattened"
 );
 
 note(
@@ -3387,39 +3658,39 @@ my @byte_limit_val;
 
 for my $byte_limit_num ( 1 .. 65 )
 {
-	my $byte_value = sprintf( "%04d", $byte_limit_num ) . ( "X" x 4092 );
+    my $byte_value = sprintf( "%04d", $byte_limit_num ) . ( "X" x 4092 );
 
-	push @byte_limit_val, $byte_value;
-	ConfigServer::Secrets::register_secret( "API_KEY", $byte_value );
+    push @byte_limit_val, $byte_value;
+    ConfigServer::Secrets::register_secret( "API_KEY", $byte_value );
 }
 
 my $oldest_large_value = ConfigServer::Secrets::redact_obj_str(
-	$byte_limit_val[ 0 ]
+    $byte_limit_val[ 0 ]
 );
 
 is(
-	$oldest_large_value,
-	$byte_limit_val[ 0 ],
-	"[Secrets] Registry byte limit removes the oldest registered value"
+    $oldest_large_value,
+    $byte_limit_val[ 0 ],
+    "[Secrets] Registry byte limit removes the oldest registered value"
 );
 
 note(
-	_note_field(
-		'Result',
-		"oldest value retained in output = " .
-		( $oldest_large_value eq $byte_limit_val[ 0 ] ? "yes" : "no" ),
-	) .
-	" \n\n"
+    _note_field(
+        'Result',
+        "oldest value retained in output = " .
+        ( $oldest_large_value eq $byte_limit_val[ 0 ] ? "yes" : "no" ),
+    ) .
+    " \n\n"
 );
 
 my $newest_large_value = ConfigServer::Secrets::redact_obj_str(
-	$byte_limit_val[ -1 ]
+    $byte_limit_val[ -1 ]
 );
 
 is(
-	$newest_large_value,
-	"[REDACTED]",
-	"[Secrets] Registry byte limit keeps the newest registered value"
+    $newest_large_value,
+    "[REDACTED]",
+    "[Secrets] Registry byte limit keeps the newest registered value"
 );
 
 note(
@@ -3457,28 +3728,28 @@ ConfigServer::Secrets::registry_clear( );
 
 my @invalid_secret_res = (
 
-	# report failure using 0
-	ConfigServer::Secrets::is_config_secret( undef ),
-	ConfigServer::Secrets::is_config_secret( [] ),
-	ConfigServer::Secrets::register_secret( "API_KEY", undef ),
-	ConfigServer::Secrets::register_secret( "API_KEY", [] ),
+    # report failure using 0
+    ConfigServer::Secrets::is_config_secret( undef ),
+    ConfigServer::Secrets::is_config_secret( [] ),
+    ConfigServer::Secrets::register_secret( "API_KEY", undef ),
+    ConfigServer::Secrets::register_secret( "API_KEY", [] ),
 
     # register_secrets() requires a hashref, not an array
-	ConfigServer::Secrets::register_secrets( [] ),
+    ConfigServer::Secrets::register_secrets( [] ),
 
-	# reject invalid input using an empty string
-	ConfigServer::Secrets::redact_obj_url( undef ),
-	ConfigServer::Secrets::redact_obj_url( [] ),
-	ConfigServer::Secrets::redact_obj_url_replace( undef ),
-	ConfigServer::Secrets::redact_obj_url_replace( [] ),
-	ConfigServer::Secrets::redact_obj_str( [] ),
-	ConfigServer::Secrets::redact_obj_cfg_line( [] ),
+    # reject invalid input using an empty string
+    ConfigServer::Secrets::redact_obj_url( undef ),
+    ConfigServer::Secrets::redact_obj_url( [] ),
+    ConfigServer::Secrets::redact_obj_url_replace( undef ),
+    ConfigServer::Secrets::redact_obj_url_replace( [] ),
+    ConfigServer::Secrets::redact_obj_str( [] ),
+    ConfigServer::Secrets::redact_obj_cfg_line( [] ),
 );
 
 is_deeply(
-	\@invalid_secret_res,
-	[ 0, 0, 0, 0, 0, "", "", "", "", "", "" ],
-	"[Secrets] Invalid public inputs are rejected safely"
+    \@invalid_secret_res,
+    [ 0, 0, 0, 0, 0, "", "", "", "", "", "" ],
+    "[Secrets] Invalid public inputs are rejected safely"
 );
 
 note( _note_field( 'Failure results',"Five returned 0" ) );
@@ -3514,19 +3785,19 @@ note(
 
 my %csf_setting_res = map
 {
-	$_ => ConfigServer::Secrets::is_config_secret( $_ )
+    $_ => ConfigServer::Secrets::is_config_secret( $_ )
 } qw(
-	AT_PASSWD
-	CFAPIKEY
-	CLUSTER_KEY
-	MM_LICENSE_KEY
-	SPONSOR_LICENSE
-	RECAPTCHA_SECRET
-	ST_MYSQL_PASS
-	UI_PASS
-	MESSENGER_HTTPS_KEY
-	PORTS_HTPASSWD
-	RECAPTCHA_SITEKEY
+    AT_PASSWD
+    CFAPIKEY
+    CLUSTER_KEY
+    MM_LICENSE_KEY
+    SPONSOR_LICENSE
+    RECAPTCHA_SECRET
+    ST_MYSQL_PASS
+    UI_PASS
+    MESSENGER_HTTPS_KEY
+    PORTS_HTPASSWD
+    RECAPTCHA_SITEKEY
 );
 
 # #
@@ -3534,31 +3805,31 @@ my %csf_setting_res = map
 # #
 
 is_deeply(
-	\%csf_setting_res,
-	{
-		AT_PASSWD           => 1,
-		CFAPIKEY            => 1,
-		CLUSTER_KEY         => 1,
-		MM_LICENSE_KEY      => 1,
-		SPONSOR_LICENSE     => 1,
-		RECAPTCHA_SECRET    => 1,
-		ST_MYSQL_PASS       => 1,
-		UI_PASS             => 1,
-		MESSENGER_HTTPS_KEY => 0,
-		PORTS_HTPASSWD      => 0,
-		RECAPTCHA_SITEKEY   => 0,
-	},
-	"[Secrets] Explicit CSF secret and public setting rules remain complete"
+    \%csf_setting_res,
+    {
+        AT_PASSWD           => 1,
+        CFAPIKEY            => 1,
+        CLUSTER_KEY         => 1,
+        MM_LICENSE_KEY      => 1,
+        SPONSOR_LICENSE     => 1,
+        RECAPTCHA_SECRET    => 1,
+        ST_MYSQL_PASS       => 1,
+        UI_PASS             => 1,
+        MESSENGER_HTTPS_KEY => 0,
+        PORTS_HTPASSWD      => 0,
+        RECAPTCHA_SITEKEY   => 0,
+    },
+    "[Secrets] Explicit CSF secret and public setting rules remain complete"
 );
 
 my @settings_secret = sort grep
 {
-	$csf_setting_res{$_}
+    $csf_setting_res{$_}
 } keys %csf_setting_res;
 
 my @settings_public = sort grep
 {
-	!$csf_setting_res{$_}
+    !$csf_setting_res{$_}
 } keys %csf_setting_res;
 
 note(
@@ -3594,86 +3865,86 @@ note(
 # #
 
 my @suffix_names = qw(
-	SERVICE_LICENSE_KEY
-	DATABASE_ACCESS_KEY
-	LOGIN_REFRESH_TOKEN
-	OIDC_ID_TOKEN
-	APP_CLIENT_SECRET
-	TLS_PRIVATE_KEY
-	REQUEST_AUTH_KEY
-	USER_PASSPHRASE
-	REQUEST_SIGNATURE
-	FORM_CSRF_TOKEN
-	FORM_G_RECAPTCHA_RESPONSE
-	API_KEY
-	APIKEY
-	LICENSE
-	LICENSE_KEY
-	LICENSEKEY
-	ACCESS_KEY
-	ACCESSKEY
-	ACCESS_TOKEN
-	ACCESSTOKEN
-	REFRESH_TOKEN
-	REFRESHTOKEN
-	ID_TOKEN
-	IDTOKEN
-	CLIENT_SECRET
-	CLIENTSECRET
-	PRIVATE_KEY
-	PRIVATEKEY
-	AUTH
-	AUTHORIZATION
-	AUTH_KEY
-	CREDENTIAL
-	PASSWORD
-	PASSWD
-	PASSPHRASE
-	PWD
-	TOKEN
-	SECRET
-	SECRETS
-	KEY
-	SIGNATURE
-	AWSACCESSKEYID
-	X_AMZ_SIGNATURE
-	X_AMZ_CREDENTIAL
-	SESSION
-	SESSION_ID
-	SESSIONID
-	SESS_ID
-	SESSID
-	COOKIE
-	CSRF_TOKEN
-	G_RECAPTCHA_RESPONSE
+    SERVICE_LICENSE_KEY
+    DATABASE_ACCESS_KEY
+    LOGIN_REFRESH_TOKEN
+    OIDC_ID_TOKEN
+    APP_CLIENT_SECRET
+    TLS_PRIVATE_KEY
+    REQUEST_AUTH_KEY
+    USER_PASSPHRASE
+    REQUEST_SIGNATURE
+    FORM_CSRF_TOKEN
+    FORM_G_RECAPTCHA_RESPONSE
+    API_KEY
+    APIKEY
+    LICENSE
+    LICENSE_KEY
+    LICENSEKEY
+    ACCESS_KEY
+    ACCESSKEY
+    ACCESS_TOKEN
+    ACCESSTOKEN
+    REFRESH_TOKEN
+    REFRESHTOKEN
+    ID_TOKEN
+    IDTOKEN
+    CLIENT_SECRET
+    CLIENTSECRET
+    PRIVATE_KEY
+    PRIVATEKEY
+    AUTH
+    AUTHORIZATION
+    AUTH_KEY
+    CREDENTIAL
+    PASSWORD
+    PASSWD
+    PASSPHRASE
+    PWD
+    TOKEN
+    SECRET
+    SECRETS
+    KEY
+    SIGNATURE
+    AWSACCESSKEYID
+    X_AMZ_SIGNATURE
+    X_AMZ_CREDENTIAL
+    SESSION
+    SESSION_ID
+    SESSIONID
+    SESS_ID
+    SESSID
+    COOKIE
+    CSRF_TOKEN
+    G_RECAPTCHA_RESPONSE
 );
 
 my %suffix_res = map
 {
-	$_ => ConfigServer::Secrets::is_config_secret( $_ )
+    $_ => ConfigServer::Secrets::is_config_secret( $_ )
 } @suffix_names;
 
 my %suffix_expected = map
 {
-	$_ => 1
+    $_ => 1
 } @suffix_names;
 
 is_deeply(
-	\%suffix_res,
-	\%suffix_expected,
-	"[Secrets] Suffix settings are classified as secret"
+    \%suffix_res,
+    \%suffix_expected,
+    "[Secrets] Suffix settings are classified as secret"
 );
 
 for my $suffix_name ( @suffix_names )
 {
-	note(
-		_note_field(
-			$suffix_name,
-			defined( $suffix_res{$suffix_name} )
-				? $suffix_res{$suffix_name}
-				: "undef",
-		)
-	);
+    note(
+        _note_field(
+            $suffix_name,
+            defined( $suffix_res{$suffix_name} )
+                ? $suffix_res{$suffix_name}
+                : "undef",
+        )
+    );
 }
 
 note( "" );
@@ -3700,25 +3971,25 @@ note( "" );
 # #
 
 my $regex_secret_registered = ConfigServer::Secrets::register_secret(
-	"API_KEY",
-	"a.b[c](d)+?*",
+    "API_KEY",
+    "a.b[c](d)+?*",
 );
 
 my $regex_secret_exact = ConfigServer::Secrets::redact_obj_str( "value=a.b[c](d)+?*" );
 my $regex_secret_near  = ConfigServer::Secrets::redact_obj_str( "value=axb[c](d)+?*" );
 
 is_deeply(
-	[
-		$regex_secret_registered,
-		$regex_secret_exact,
-		$regex_secret_near,
-	],
-	[
-		1,
-		"value=[REDACTED]",
-		"value=axb[c](d)+?*",
-	],
-	"[Secrets] Registered values containing regex chars match literally"
+    [
+        $regex_secret_registered,
+        $regex_secret_exact,
+        $regex_secret_near,
+    ],
+    [
+        1,
+        "value=[REDACTED]",
+        "value=axb[c](d)+?*",
+    ],
+    "[Secrets] Registered values containing regex chars match literally"
 );
 
 note( _note_field( 'Registered', "$regex_secret_registered" ) );
@@ -3762,17 +4033,17 @@ my $secret_overlap = ConfigServer::Secrets::redact_obj_str(
 );
 
 is_deeply(
-	[
-		$secret_reg_short,
-		$secret_reg_long,
-		$secret_overlap,
-	],
-	[
-		1,
-		1,
-		"[REDACTED]",
-	],
-	"[Secrets] Overlapping values are registered and the longest is fully redacted"
+    [
+        $secret_reg_short,
+        $secret_reg_long,
+        $secret_overlap,
+    ],
+    [
+        1,
+        1,
+        "[REDACTED]",
+    ],
+    "[Secrets] Overlapping values are registered and the longest is fully redacted"
 );
 
 note( _note_field( 'Short value registered', "$secret_reg_short" ) );
@@ -3810,9 +4081,9 @@ my $assignment_res = ConfigServer::Secrets::redact_obj_log(
 );
 
 is(
-	$assignment_res,
-	q{password => '[REDACTED]'; token:[REDACTED]; public=value},
-	"[Secrets] Alternate secret assignment formats are redacted"
+    $assignment_res,
+    q{password => '[REDACTED]'; token:[REDACTED]; public=value},
+    "[Secrets] Alternate secret assignment formats are redacted"
 );
 
 note( _note_field( 'Input', "$assignment_input" ) );
@@ -3849,9 +4120,9 @@ my $cmd_option_res = ConfigServer::Secrets::redact_obj_log(
 );
 
 is(
-	$cmd_option_res,
-	q{--api-key="[REDACTED]" --mode=public},
-	"[Secrets] Secret command option stops before the following public option"
+    $cmd_option_res,
+    q{--api-key="[REDACTED]" --mode=public},
+    "[Secrets] Secret command option stops before the following public option"
 );
 
 note( _note_field( 'Input', "$cmd_option_input" ) );
@@ -3883,9 +4154,9 @@ my $frag_url_res = ConfigServer::Secrets::redact_obj_url_replace(
 );
 
 is(
-	$frag_url_res,
-	"https://configserver.dev/docs",
-	"[Secrets] URL fragments are always removed"
+    $frag_url_res,
+    "https://configserver.dev/docs",
+    "[Secrets] URL fragments are always removed"
 );
 
 note( _note_field( 'Input', "$frag_url_input" ) );
@@ -3911,9 +4182,9 @@ my $query_separator_input   = "https://configserver.dev/check?token=one;mode=ok&
 my $query_separator_res     = ConfigServer::Secrets::redact_obj_url_replace( $query_separator_input );
 
 is(
-	$query_separator_res,
-	"https://configserver.dev/check?token=[REDACTED];mode=ok&api_key=[REDACTED]",
-	"[Secrets] Mixed url query separators are preserved safely"
+    $query_separator_res,
+    "https://configserver.dev/check?token=[REDACTED];mode=ok&api_key=[REDACTED]",
+    "[Secrets] Mixed url query separators are preserved safely"
 );
 
 note( _note_field( 'Input', "$query_separator_input" ) );
@@ -3942,9 +4213,9 @@ my $query_flag_input    = "https://configserver.dev/check?token&mode=ok";
 my $query_flag_res      = ConfigServer::Secrets::redact_obj_url_replace( $query_flag_input );
 
 is(
-	$query_flag_res,
-	"https://configserver.dev/check?token=[REDACTED]&mode=ok",
-	"[Secrets] Private url query flags are redacted"
+    $query_flag_res,
+    "https://configserver.dev/check?token=[REDACTED]&mode=ok",
+    "[Secrets] Private url query flags are redacted"
 );
 
 note( _note_field( 'Input', "$query_flag_input" ) );
@@ -3972,9 +4243,9 @@ my $encoded_route_input = "https://configserver.dev/%52eset/account-code-123";
 my $encoded_route_res   = ConfigServer::Secrets::redact_obj_log( $encoded_route_input );
 
 is(
-	$encoded_route_res,
-	"https://configserver.dev/%52eset/[REDACTED]",
-	"[Secrets] Encoded sensitive URL routes cannot conceal the next segment"
+    $encoded_route_res,
+    "https://configserver.dev/%52eset/[REDACTED]",
+    "[Secrets] Encoded sensitive URL routes cannot conceal the next segment"
 );
 
 note( _note_field( 'Input', "$encoded_route_input" ) );
@@ -3994,39 +4265,39 @@ note( _note_field( 'Result', "$encoded_route_res" ) . " \n\n" );
 # #
 
 my @route_secrets = qw(
-	auth
-	callback
-	credential
-	invite
-	reset
-	secret
-	token
-	verify
-	webhook
+    auth
+    callback
+    credential
+    invite
+    reset
+    secret
+    token
+    verify
+    webhook
 );
 
 my %route_secret_res = map
 {
-	my $route = $_;
-	$route => ConfigServer::Secrets::redact_obj_log( "https://configserver.dev/${route}/account-code-123" )
+    my $route = $_;
+    $route => ConfigServer::Secrets::redact_obj_log( "https://configserver.dev/${route}/account-code-123" )
 } @route_secrets;
 
 my %route_secret_expected = map
 {
-	$_ => "https://configserver.dev/${_}/[REDACTED]"
+    $_ => "https://configserver.dev/${_}/[REDACTED]"
 } @route_secrets;
 
 is_deeply(
-	\%route_secret_res,
-	\%route_secret_expected,
-	"[Secrets] Every sensitive URL route protects its following segment"
+    \%route_secret_res,
+    \%route_secret_expected,
+    "[Secrets] Every sensitive URL route protects its following segment"
 );
 
 for my $route_secret ( @route_secrets )
 {
-	note(
-		_note_field( $route_secret, $route_secret_res{$route_secret} )
-	);
+    note(
+        _note_field( $route_secret, $route_secret_res{$route_secret} )
+    );
 }
 
 note( "" );
@@ -4048,9 +4319,9 @@ my $route_public_input  = "https://configserver.dev/public/ordinary-value";
 my $route_public_res    = ConfigServer::Secrets::redact_obj_log( $route_public_input );
 
 is(
-	$route_public_res,
-	$route_public_input,
-	"[Secrets] Public URL path segments remain visible"
+    $route_public_res,
+    $route_public_input,
+    "[Secrets] Public URL path segments remain visible"
 );
 
 note( _note_field( 'Input', "$route_public_input" ) );
@@ -4100,9 +4371,9 @@ my $secret_headers_expected     = "[Cookie: [REDACTED]] [Proxy-Authorization: [R
                                   "[X-XSRF-Token: [REDACTED]] [Status: 200]";
 
 is(
-	$secret_headers_res,
-	$secret_headers_expected,
-	"[Secrets] Secret headers are redacted independently"
+    $secret_headers_res,
+    $secret_headers_expected,
+    "[Secrets] Secret headers are redacted independently"
 );
 
 # #
@@ -4112,12 +4383,12 @@ is(
 
 for my $header ( split( /(?<=\]) (?=\[)/, $secret_headers_input ) )
 {
-	note( _note_field( 'Input', $header ) );
+    note( _note_field( 'Input', $header ) );
 }
 
 for my $header ( split( /(?<=\]) (?=\[)/, $secret_headers_res ) )
 {
-	note( _note_field( 'Result', $header ) );
+    note( _note_field( 'Result', $header ) );
 }
 
 note( "" );
@@ -4171,15 +4442,15 @@ my $token_bad_input     = "AKIAABCDEFGHIJKLMNO eyJshort.short.short";
 my $token_bad_res       = ConfigServer::Secrets::redact_obj_log( $token_bad_input );
 
 is_deeply(
-	[
-		$token_good_res,
-		$token_bad_res,
-	],
-	[
-		"[REDACTED] [REDACTED]",
-		"AKIAABCDEFGHIJKLMNO eyJshort.short.short",
-	],
-	"[Secrets] Recognizable token rules respect complete token boundaries"
+    [
+        $token_good_res,
+        $token_bad_res,
+    ],
+    [
+        "[REDACTED] [REDACTED]",
+        "AKIAABCDEFGHIJKLMNO eyJshort.short.short",
+    ],
+    "[Secrets] Recognizable token rules respect complete token boundaries"
 );
 
 note( _note_field( 'Recognized input', "$token_good_input" ) );
@@ -4228,9 +4499,9 @@ my $uuid_v4_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_v4_res,
-	"[REDACTED]",
-	"[Secrets] UUID4 tokens are redacted"
+    $uuid_v4_res,
+    "[REDACTED]",
+    "[Secrets] UUID4 tokens are redacted"
 );
 
 note( _note_field( 'Input', "$uuid_v4_input" ) );
@@ -4253,9 +4524,9 @@ my $uuid_v5_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_v5_res,
-	"[REDACTED]",
-	"[Secrets] UUID5 tokens are redacted"
+    $uuid_v5_res,
+    "[REDACTED]",
+    "[Secrets] UUID5 tokens are redacted"
 );
 
 note( _note_field( 'Input', "$uuid_v5_input" ) );
@@ -4278,9 +4549,9 @@ my $uuid_v5_upper_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_v5_upper_res,
-	"[REDACTED]",
-	"[Secrets] Uppercase UUID5 tokens are redacted"
+    $uuid_v5_upper_res,
+    "[REDACTED]",
+    "[Secrets] Uppercase UUID5 tokens are redacted"
 );
 
 note( _note_field( 'Input', "$uuid_v5_upper_input" ) );
@@ -4299,9 +4570,9 @@ my $uuid_v1_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_v1_res,
-	$uuid_v1_input,
-	"[Secrets] UUID1 identifiers remain visible"
+    $uuid_v1_res,
+    $uuid_v1_input,
+    "[Secrets] UUID1 identifiers remain visible"
 );
 
 note( _note_field( 'Input', "$uuid_v1_input" ) );
@@ -4343,9 +4614,9 @@ my $uuid_bad_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_bad_res,
-	$uuid_bad_input,
-	"[Secrets] UUIDs with invalid variants remain visible"
+    $uuid_bad_res,
+    $uuid_bad_input,
+    "[Secrets] UUIDs with invalid variants remain visible"
 );
 
 note( _note_field( 'Input',"$uuid_bad_input" ) );
@@ -4363,9 +4634,9 @@ my $uuid_embedded_res = ConfigServer::Secrets::_redact_tokens_uuid(
 );
 
 is(
-	$uuid_embedded_res,
-	$uuid_embedded_input,
-	"[Secrets] UUID text embedded in identifiers remains visible"
+    $uuid_embedded_res,
+    $uuid_embedded_input,
+    "[Secrets] UUID text embedded in identifiers remains visible"
 );
 
 note( _note_field( 'Input', "$uuid_embedded_input" ) );
@@ -4384,9 +4655,9 @@ my $uuid_log_res = ConfigServer::Secrets::redact_obj_log(
 );
 
 is(
-	$uuid_log_res,
-	"Request [REDACTED] failed",
-	"[Secrets] Log applies uuid token redaction"
+    $uuid_log_res,
+    "Request [REDACTED] failed",
+    "[Secrets] Log applies uuid token redaction"
 );
 
 note( _note_field( 'Input', "$uuid_log_input" ) );
@@ -4412,9 +4683,9 @@ my $public_config_res = ConfigServer::Secrets::redact_obj_cfg_line(
 );
 
 is(
-	$public_config_res,
-	$public_config_input,
-	"[Secrets] Public CSF configuration lines remain visible"
+    $public_config_res,
+    $public_config_input,
+    "[Secrets] Public CSF configuration lines remain visible"
 );
 
 note( _note_field( 'Input', "$public_config_input" ) );
@@ -4456,11 +4727,11 @@ my $is_exact_truncated  = $log_exact_res =~ / \[TRUNCATED\]\z/ ? 1 : 0;
 my $is_over_truncated   = $log_over_res =~ / \[TRUNCATED\]\z/ ? 1 : 0;
 
 ok(
-	$bytes_exact_found == $bytes_max &&
-	!$is_exact_truncated &&
-	$bytes_over_found == $bytes_max &&
-	$is_over_truncated,
-	"[Secrets] Log output enforces the byte limit at its exact boundary"
+    $bytes_exact_found == $bytes_max &&
+    !$is_exact_truncated &&
+    $bytes_over_found == $bytes_max &&
+    $is_over_truncated,
+    "[Secrets] Log output enforces the byte limit at its exact boundary"
 );
 
 note( _note_field( 'Maximum bytes', "$bytes_max" ) );
@@ -4535,9 +4806,9 @@ my $embedded_newlines_valid = ConfigServer::Logger::_msngr_is_line_valid(
                             );
 
 ok(
-	$portable_record_valid &&
-	!$embedded_newlines_valid,
-	"[Messenger] Record validation accepts one line and rejects embedded newlines"
+    $portable_record_valid &&
+    !$embedded_newlines_valid,
+    "[Messenger] Record validation accepts one line and rejects embedded newlines"
 );
 
 note(
@@ -4562,72 +4833,72 @@ note(
 
 SKIP:
 {
-	skip( "[Messenger] File test is only required on Windows \n", 2 ) if $^O ne "MSWin32";
+    skip( "[Messenger] File test is only required on Windows \n", 2 ) if $^O ne "MSWin32";
 
-	# #
+    # #
     #   Logger.t › Tests › Messenger › Windows › Write
-	#   
-	#   Write a sanitized Messenger record to the local Windows test log.
-	#   
-	#   Input:      [TEST] Messenger password=[REDACTED]
-	#   Result:     Record written successfully
-	# #
+    #   
+    #   Write a sanitized Messenger record to the local Windows test log.
+    #   
+    #   Input:      [TEST] Messenger password=[REDACTED]
+    #   Result:     Record written successfully
+    # #
 
-	unlink( $tests_log_msngr );
+    unlink( $tests_log_msngr );
 
-	my ( $msngr_written, $msngr_write_err ) =
-		ConfigServer::Logger::_log_add(
-			$tests_log_msngr,
-			$msngr_portable_record,
-		);
+    my ( $msngr_written, $msngr_write_err ) =
+        ConfigServer::Logger::_log_add(
+            $tests_log_msngr,
+            $msngr_portable_record,
+        );
 
-	ok(
-		$msngr_written,
-		"[Messenger] Test record written to local log"
-	);
+    ok(
+        $msngr_written,
+        "[Messenger] Test record written to local log"
+    );
 
-	note(
-	    _note_field(
-	        'Result',
-	        "written = " . ( defined( $msngr_written ) ? $msngr_written : "undef" ) . ", error = " . ( defined( $msngr_write_err ) ? $msngr_write_err : "undef" ),
-	    ) .
-	    " \n\n"
-	);
+    note(
+        _note_field(
+            'Result',
+            "written = " . ( defined( $msngr_written ) ? $msngr_written : "undef" ) . ", error = " . ( defined( $msngr_write_err ) ? $msngr_write_err : "undef" ),
+        ) .
+        " \n\n"
+    );
 
-	# #
+    # #
     #   Logger.t › Tests › Messenger › Windows › Read
-	#   
-	#   Read the Messenger test log back and verify the complete
-	#   sanitized record was saved correctly.
-	#   
-	#   Input:      [TEST] Messenger password=fake-password
-	#   Result:     [TEST] Messenger password=[REDACTED]
-	# #
+    #   
+    #   Read the Messenger test log back and verify the complete
+    #   sanitized record was saved correctly.
+    #   
+    #   Input:      [TEST] Messenger password=fake-password
+    #   Result:     [TEST] Messenger password=[REDACTED]
+    # #
 
-	my $msngr_saved_record = "";
-	if ( open( my $MESSENGER_TEST_LOG, "<", $tests_log_msngr ) )
-	{
-		binmode( $MESSENGER_TEST_LOG, ":raw" );
-		local $/;
+    my $msngr_saved_record = "";
+    if ( open( my $MESSENGER_TEST_LOG, "<", $tests_log_msngr ) )
+    {
+        binmode( $MESSENGER_TEST_LOG, ":raw" );
+        local $/;
 
-		$msngr_saved_record = <$MESSENGER_TEST_LOG> // "";
+        $msngr_saved_record = <$MESSENGER_TEST_LOG> // "";
 
-		close( $MESSENGER_TEST_LOG );
-	}
+        close( $MESSENGER_TEST_LOG );
+    }
 
-	is(
-		$msngr_saved_record,
-		"[" . TESTS_TAG . "] Messenger password=[REDACTED]\n",
-		"[Messenger] Test log contains the sanitized complete record"
-	);
+    is(
+        $msngr_saved_record,
+        "[" . TESTS_TAG . "] Messenger password=[REDACTED]\n",
+        "[Messenger] Test log contains the sanitized complete record"
+    );
 
-	note(
-	    _note_field(
-	        'Result',
-	        ( defined( $msngr_saved_record ) ? $msngr_saved_record : "undef" ),
-	    ) .
-	    " \n\n"
-	);
+    note(
+        _note_field(
+            'Result',
+            ( defined( $msngr_saved_record ) ? $msngr_saved_record : "undef" ),
+        ) .
+        " \n\n"
+    );
 }
 
 # #
@@ -4807,27 +5078,27 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Prepare
+    #   Logger.t › Tests › Messenger › Setup
     #   
-    #   Create / prepare Messenger audit log with the expected
+    #   Create / setup Messenger audit log with the expected
     #   owner, gid/uid, perms, and a single hard link.
     #   
     #   Input:      /var/log/lfd_messenger_test.log
     #   Result:     Regular file owned by UID:GID with mode 0600
     # #
 
-    my ( $prepared, $prepare_err ) = ConfigServer::Logger::_msngr_log_prepare(
+    my ( $setup, $setup_err ) = ConfigServer::Logger::_msngr_log_setup(
         $tests_log_msngr,
         $tests_uid_msngr,
         $tests_gid_msngr,
     );
 
-    ok( $prepared, "[Messenger] Log can be securely prepared" );
+    ok( $setup, "[Messenger] Log can be securely setup" );
 
     note(
         _note_field(
             'Result',
-            ( defined( $prepared ) ? $prepared : "undef" ) . ", error = " . ( defined( $prepare_err ) ? $prepare_err : "undef" ),
+            ( defined( $setup ) ? $setup : "undef" ) . ", error = " . ( defined( $setup_err ) ? $setup_err : "undef" ),
         ) .
         " \n\n"
     );
@@ -4835,10 +5106,10 @@ SKIP:
     # #
     #   Logger.t › Tests › Messenger › Prepare › File Status
     #   
-    #   Verify the prepared Messenger log is a regular file, with 
+    #   Verify the setup Messenger log is a regular file, with 
     #   one hard link, the expected uid/gid, and chmod 0600 perms.
     #   
-    #   Input:      Prepared Messenger log
+    #   Input:      Setup Messenger log
     #   Result:     uid = 65534, gid = 65534, mode = 0600, links = 1
     # #
 
@@ -5061,8 +5332,9 @@ SKIP:
         close( $MESSENGER_LOG_TEST );
     }
 
+    my $msngr_log_status        = TESTS_LOG_STATUS_INFO;
     my $msngr_log_data_valid    = $msngr_log_data =~ /\Q$tests_msg_msngr\E\n\z/ &&
-                                $msngr_log_data =~ /\[info\]/ &&
+                                $msngr_log_data =~ /\[ ?\Q$msngr_log_status\E ?\]/ &&
                                 $msngr_log_data =~ /lfd\[\s*\d+\s*\]/;
 
     ok(
@@ -5097,14 +5369,14 @@ SKIP:
 
         if ( symlink( $tests_link_msngr, $tests_symlink_msngr ) )
         {
-            my ( $symlink_prepared, $prepare_err ) = ConfigServer::Logger::_msngr_log_prepare(
+            my ( $setup_symlink, $setup_err ) = ConfigServer::Logger::_msngr_log_setup(
                 $tests_symlink_msngr,
                 $tests_uid_msngr,
                 $tests_gid_msngr,
             );
 
-            $symlink_rejected   = !$symlink_prepared;
-            $symlink_err      = $prepare_err;
+            $symlink_rejected   = !$setup_symlink;
+            $symlink_err        = $setup_err;
         }
     }
 
@@ -5142,42 +5414,100 @@ SKIP:
 
 my $tests_i = Test::More->builder->current_test;
 
-print STDERR "\n\n";
-print STDERR " $C{orangel}Test Summary$C{reset}\n";
-print STDERR "   $C{greyl}Tests Run:                    $C{greenl}$tests_i$C{reset}\n";
-print STDERR "   $C{greyl}Platform:                     $C{greenl}$^O$C{reset}\n";
-print STDERR "   $C{greyl}Process ID:                   $C{greenl}" . $$ . "$C{reset}\n";
-print STDERR "   $C{greyl}Keep Test Logs:               " .
-    ( TESTS_KEEP_LOGS ? "$C{greenl}Yes" : "$C{redl}No" ) .
-    "$C{reset}\n";
+# #
+#   Logger.t › Core › Text Colors
+#   
+#   Windows does not use the same terminal text colors as Linux, and
+#   on windows, these can screw up.
+# #
 
-print STDERR "\n";
-print STDERR " $C{orangel}Log Retention$C{reset}\n";
+my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
+my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
+my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
+my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $clr_end     = $C{end};
+
+my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
+    "   $clr_grey" . "Tests Run:                    " .
+    "$clr_green$tests_i$clr_end\n" .
+    "   $clr_grey" . "Platform:                     " .
+    "$clr_green$^O$clr_end\n" .
+    "   $clr_grey" . "Process ID:                   " .
+    "$clr_green" . $$ . "$clr_end\n" .
+    "   $clr_grey" . "Instance:                     " .
+    "$clr_green$runtime$clr_end\n" .
+    "   $clr_grey" . "Instance Path:                " .
+    "$clr_green$module_path_full$clr_end\n" .
+    "   $clr_grey" . "Keep Test Logs:               " .
+    "$clr_blue" . ( TESTS_KEEP_LOGS ? "$C{greenl}Yes" : "$C{redl}No" ) . "$clr_end\n" .
+    "   $clr_grey" . "Debug Level:                  " .
+    "$clr_green" . TESTS_DEBUG_LEVEL . "$clr_end\n\n" .
+    "   $clr_grey" . "Module File:                  " .
+    "$clr_blue" . RUNTIME_MODULE() . "$clr_end\n" .
+    "   $clr_grey" . "Perl Package:                 " .
+    "$clr_blue" . RUNTIME_PACKAGE() . "$clr_end\n" .
+    "   $clr_grey" . "Test Source:                  " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=source prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n" .
+    "   $clr_grey" . "Test Installed:               " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=installed prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n";
+
+note( $summary );
+
+# #
+#   Logger.t › Core › Log Retention
+# #
+
+my $out_retention = "$clr_orange" . "Log Retention$clr_end\n";
 if ( !TESTS_KEEP_LOGS )
 {
     my $normal_deleted      = !-e $tests_log_normal     || unlink( $tests_log_normal );
     my $root_deleted        = !-e $tests_log_root       || unlink( $tests_log_root );
-    my $messenger_deleted   = !-e $tests_log_msngr  || unlink( $tests_log_msngr );
+    my $messenger_deleted   = !-e $tests_log_msngr      || unlink( $tests_log_msngr );
 
-    print STDERR "   $C{orangel}Normal$C{greyl} test log:              " .
-        ( $normal_deleted ? "$C{redl}Deleted" : "$C{redl}Delete Failed" ) .
-        "$C{greyl} [$tests_log_normal]$C{reset}\n";
+    $out_retention .= "   $clr_orange" . "Normal$clr_grey test log:              " .
+        ( $normal_deleted
+            ? "$clr_red" . "Deleted"
+            : "$clr_red" . "Delete Failed"
+        ) .
+        "$clr_grey [$tests_log_normal]$clr_end\n";
 
-    print STDERR "   $C{orangel}Root$C{greyl} test log:                " .
-        ( $root_deleted ? "$C{redl}Deleted" : "$C{redl}Delete Failed" ) .
-        "$C{greyl} [$tests_log_root]$C{reset}\n";
+    $out_retention .= "   $clr_orange" . "Root$clr_grey test log:                " .
+        ( $root_deleted
+            ? "$clr_red" . "Deleted"
+            : "$clr_red" . "Delete Failed"
+        ) .
+        "$clr_grey [$tests_log_root]$clr_end\n";
 
-    print STDERR "   $C{orangel}Messenger$C{greyl} test log:           " .
-        ( $messenger_deleted ? "$C{redl}Deleted" : "$C{redl}Delete Failed" ) .
-        "$C{greyl} [$tests_log_msngr]$C{reset}\n";
+    $out_retention .= "   $clr_orange" .
+        "Messenger$clr_grey test log:           " .
+        ( $messenger_deleted
+            ? "$clr_red" . "Deleted"
+            : "$clr_red" . "Delete Failed"
+        ) .
+        "$clr_grey [$tests_log_msngr]$clr_end\n";
 }
 else
 {
-    print STDERR "   $C{yellowm}Normal$C{greyl} test log:              $C{greenl}Retained$C{greyl} [$tests_log_normal]$C{reset}\n";
-    print STDERR "   $C{yellowm}Root$C{greyl} test log:                $C{greenl}Retained$C{greyl} [$tests_log_root]$C{reset}\n";
-    print STDERR "   $C{yellowm}Messenger$C{greyl} test log:           $C{greenl}Retained$C{greyl} [$tests_log_msngr]$C{reset}\n";
+    $out_retention .= "   $clr_yellow" .
+        "Normal$clr_grey test log:              " .
+        "$clr_green" . "Retained" .
+        "$clr_grey [$tests_log_normal]$clr_end\n";
+
+    $out_retention .= "   $clr_yellow" .
+        "Root$clr_grey test log:                " .
+        "$clr_green" . "Retained" .
+        "$clr_grey [$tests_log_root]$clr_end\n";
+
+    $out_retention .= "   $clr_yellow" .
+        "Messenger$clr_grey test log:           " .
+        "$clr_green" . "Retained" .
+        "$clr_grey [$tests_log_msngr]$clr_end\n";
 }
 
-print STDERR "\n";
+note( $out_retention );
 
-done_testing( );
+Test::More::done_testing( );

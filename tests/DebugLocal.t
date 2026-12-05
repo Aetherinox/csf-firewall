@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.27.2026
+#   @updated            12.04.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -31,20 +31,6 @@
 #   
 #   Development notes and usage summary on using this module.
 #   
-#   COMMANDS:
-#       -   Load module directly:
-#           sudo perl -I. ConfigServer/DebugLocal.pm
-#   
-#       -   Check module for syntax errors:
-#           sudo perl -I. -c ConfigServer/DebugLocal.pm
-#   
-#       -   Module docs:
-#           perldoc -T ConfigServer/DebugLocal.pm
-#   
-#       -   Run test suite:
-#           sudo prove -I. -v tests/DebugLocal.t
-#   
-#   
 #   INSTALL:
 #       Save this file in the git repo:
 #           ./tests/DebugLocal.t
@@ -53,15 +39,18 @@
 #   
 #   
 #   USAGE:
-#       -   Windows source:
-#           set CSF_SOURCE=source
-#           prove --color -v tests/DebugLocal.t
+#       -   Load module directly:
+#           sudo perl -I. ConfigServer/DebugLocal.pm
 #   
-#       -   Linux source:
-#           sudo env CSF_SOURCE=source prove --color -v tests/DebugLocal.t
+#       -   Check module for syntax errors:
+#           sudo perl -I. -c ConfigServer/DebugLocal.pm
 #   
-#       -   Linux installed:
-#           sudo env CSF_SOURCE=installed prove --color -v tests/DebugLocal.t
+#       -   Run test suite:
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/DebugLocal.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/DebugLocal.t
+#   
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/DebugLocal.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/DebugLocal.t
 #   
 #   
 #   MODULES:
@@ -141,18 +130,26 @@ use utf8;
 #   
 #   RUNTIME_MODULE
 #       Module path used for file Perl loaded from %INC.
+#   
+#   RUNTIME_PACKAGE
+#       Perl package name used for fully qualified subroutine name.
+#   
+#   RUNTIME_TEST
+#       Perl file to run tests.
 # #
 
 use constant
 {
-    TESTS_OUT_CHAR_MAX  => 16 * 1024,
-    TESTS_ITEM_MAX      => 256,
-    TESTS_SECRET        => 'debuglocal-test-secret-974',
-    TESTS_TMP_FILE      => 'csf-debuglocal-',
-    TESTS_TMP_DELETE    => 1,
-    TESTS_DEBUG_LEVEL   => 2,
-    RUNTIME_ENV         => "CSF_SOURCE",
-    RUNTIME_MODULE      => "ConfigServer/DebugLocal.pm"
+    TESTS_OUT_CHAR_MAX      => 16 * 1024,
+    TESTS_ITEM_MAX          => 256,
+    TESTS_SECRET            => 'debuglocal-test-secret-974',
+    TESTS_TMP_FILE          => 'csf-debuglocal-',
+    TESTS_TMP_DELETE        => 1,
+    TESTS_DEBUG_LEVEL       => 2,
+    RUNTIME_ENV             => "CSF_SOURCE",
+    RUNTIME_MODULE          => "ConfigServer/DebugLocal.pm",
+    RUNTIME_PACKAGE         => "ConfigServer::DebugLocal",
+    RUNTIME_TEST            => "DebugLocal.t"
 };
 
 BEGIN
@@ -437,12 +434,69 @@ sub _note_field
     $value      =~ s/\r\n?/\n/g;
     $value      =~ s/\n\z//;
 
-    my $prefix  = sprintf( '         %-10s', "$name:" );
+    my $prefix  = sprintf( '         %-12s', "$name:" );
     my $indent  = ' ' x length( $prefix );
 
     $value      =~ s/\n/\n$indent/g;
 
     return $prefix . $value;
+}
+
+# #
+#   DebugLocal.t › Helpers › Parsed Field
+#   
+#   Return a parsed field as text for test notes.
+#   
+#   @params     parsed          hashref     Parsed result
+#               field           str         Field name
+#   @return     value           str         Field value or undef label
+# #
+
+sub _parsed_field
+{
+    my ( $parsed, $field ) = @_;
+
+    return 'undef'
+        if ref( $parsed ) ne 'HASH' or !defined( $parsed->{$field} );
+
+    return "$parsed->{$field}";
+}
+
+# #
+#   DebugLocal.t › Helpers › Run Sub
+#   
+#   Run callback; get results, err, and warning.
+#   
+#   @params     cb              coderef     Test callback
+#   @return     res             scalar      Callback result
+#               err             str         Exception text
+#               warn            str         Warning text
+# #
+
+sub _runsub
+{
+    my ( $cb ) = @_;
+
+    my $res;
+    my $err = '';
+    my $warn = '';
+
+    {
+        local $@;
+        local $SIG{__WARN__} = sub
+        {
+            $warn .= $_[0];
+        };
+
+        $res = eval
+        {
+            $cb->( );
+        };
+
+        $err = $@;
+    }
+
+    return ( $res, $err, $warn );
 }
 
 # #
@@ -504,11 +558,11 @@ sub _run_debug_level
     );
 
     # #
-    #   @vars       $output_handle      GLOB
+    #   @vars       $output_fh          GLOB
     #               $output_path        /tmp/csf-debuglocal-level-aKlQpM.log
     # #
 
-    my ( $output_handle, $output_path ) = File::Temp::tempfile(
+    my ( $output_fh, $output_path ) = File::Temp::tempfile(
         TESTS_TMP_FILE . 'level-XXXXXX',
         SUFFIX  => '.log',
         TMPDIR  => 1,
@@ -517,19 +571,19 @@ sub _run_debug_level
 
   # warn( "[DebugLocal.t] \$output_path: $output_path \n" );
 
-    close( $output_handle );
+    close( $output_fh );
 
     # #
     #   @vars       $ENV{DEBUG}         4
     #   @consts     TESTS_SECRET        debug-test-secret-974
     # #
 
-    local %ENV                              = %ENV;
-    $ENV{DEBUG}                             = $level;
-    $ENV{CSF_TEST_CHILD}                    = 1;
-    $ENV{CSF_DEBUG_TEST_ROOT}               = $test_root;
-    $ENV{CSF_DEBUG_TEST_OUTPUT}             = $output_path;
-    $ENV{CSF_DEBUG_TEST_SECRET}             = TESTS_SECRET;
+    local %ENV                          = %ENV;
+    $ENV{DEBUG}                         = $level;
+    $ENV{CSF_TEST_CHILD}                = 1;
+    $ENV{CSF_DEBUG_TEST_ROOT}           = $test_root;
+    $ENV{CSF_DEBUG_TEST_OUTPUT}         = $output_path;
+    $ENV{CSF_DEBUG_TEST_SECRET}         = TESTS_SECRET;
 
     # #
     #   @vars       $^X                 /usr/bin/perl
@@ -543,17 +597,17 @@ sub _run_debug_level
     # warn( "[DebugLocal.t] \$ch_exit_status: $ch_exit_status \n" );
 
     # #
-    #   @vars       $read_handle        GLOB
+    #   @vars       $read_fh            GLOB
     #               $out                [5]BEGIN:104 [info] => DEBUG_LEVEL_OUTPUT_5
     # #
 
-    open( my $read_handle, '<', $output_path )
+    open( my $read_fh, '<', $output_path )
         or die "Unable to read child debug output: $!\n";
 
     local $/;
-    my $out = <$read_handle> // '';
+    my $out = <$read_fh> // '';
 
-    close( $read_handle );
+    close( $read_fh );
 
     unlink( $output_path )
         if TESTS_TMP_DELETE;
@@ -635,7 +689,6 @@ ok( $secret_is_registered, 'Successfully registered secret for debug tests' );
 #               $path_full          /tmp/csf/ConfigServer/Secrets.pm
 #               $module             ConfigServer/Secrets.pm
 # #
-
 
 print STDERR "\n";
 print STDERR "\n";
@@ -1265,8 +1318,8 @@ for my $status ( qw( fail ok warn abort info ) )
     $actual = "not found"
         if !defined( $actual );
 
-    $expected =~ s/\e/\\e/g;
-    $actual   =~ s/\e/\\e/g;
+    $expected   =~ s/\e/\\e/g;
+    $actual     =~ s/\e/\\e/g;
 
     note(
         _note_field( 'Log', $log ) . "\n" .
@@ -2728,20 +2781,45 @@ is_deeply(
 
 my $tests_i = Test::More->builder->current_test;
 
-print STDERR "\n\n";
-print STDERR " $C{orangel}Test Summary$C{end}\n";
-print STDERR "   $C{greyl}Tests Run:                    " .
-    "$C{greenl}$tests_i$C{end}\n";
-print STDERR "   $C{greyl}Platform:                     " .
-    "$C{greenl}$^O$C{end}\n";
-print STDERR "   $C{greyl}Process ID:                   " .
-    "$C{greenl}" . $$ . "$C{end}\n";
-print STDERR "   $C{greyl}Instance:                     " .
-    "$C{greenl}$runtime$C{end}\n";
-print STDERR "   $C{greyl}Instance Path:                " .
-    "$C{greenl}$module_path_full$C{end}\n";
-print STDERR "   $C{greyl}DEBUG Level:                  " .
-    "$C{greenl}" . TESTS_DEBUG_LEVEL . "$C{end}\n";
-print STDERR "\n";
+# #
+#   DebugLocal.t › Core › Text Colors
+#   
+#   Windows does not use the same terminal text colors as Linux, and
+#   on windows, these can screw up.
+# #
+
+my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
+my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
+my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
+my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $clr_end     = $C{end};
+
+my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
+    "   $clr_grey" . "Tests Run:                    " .
+    "$clr_green$tests_i$clr_end\n" .
+    "   $clr_grey" . "Platform:                     " .
+    "$clr_green$^O$clr_end\n" .
+    "   $clr_grey" . "Process ID:                   " .
+    "$clr_green" . $$ . "$clr_end\n" .
+    "   $clr_grey" . "Instance:                     " .
+    "$clr_green$runtime$clr_end\n" .
+    "   $clr_grey" . "Instance Path:                " .
+    "$clr_green$module_path_full$clr_end\n" .
+    "   $clr_grey" . "Debug Level:                  " .
+    "$clr_green" . TESTS_DEBUG_LEVEL . "$clr_end\n\n" .
+    "   $clr_grey" . "Module File:                  " .
+    "$clr_blue" . RUNTIME_MODULE() . "$clr_end\n" .
+    "   $clr_grey" . "Perl Package:                 " .
+    "$clr_blue" . RUNTIME_PACKAGE() . "$clr_end\n" .
+    "   $clr_grey" . "Test Source:                  " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=source prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n" .
+    "   $clr_grey" . "Test Installed:               " .
+    "$clr_blue" .
+    "sudo env CSF_SOURCE=installed prove --color -v tests/" . RUNTIME_TEST() . "$clr_end\n";
+
+note( $summary );
 
 Test::More::done_testing( );
