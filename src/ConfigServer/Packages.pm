@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.02.2026
+#   @updated            12.05.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -39,13 +39,13 @@ use ConfigServer::Config;
 #   Packages.pm › Declare › Version
 # #
 
-our $VERSION 	= 15.10;
+our $VERSION 	= '16.00';
 
 # #
 #   Packages.pm › Declare › Config
 # #
 
-my $config_obj  = ConfigServer::Config->loadconfig();
+my $config      = ConfigServer::Config->loadconfig();
 my %config      = $config_obj->config();
 
 # #

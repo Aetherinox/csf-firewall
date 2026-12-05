@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.20.2026
+#   @updated            12.04.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -269,6 +269,9 @@ use constant
 #   Decode utf8 bytes, check text already decoded.
 #   Return error instead of accepting bad input.
 #   
+#   @test       Note:           Test valid text, invalid utf8, and ref
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'sub test { my ($name,$val,$expected) = @_; my (undef,$err) = ConfigServer::Validate::_text_decode($val); my $res = defined($err) ? 0 : 1; my $result = $res ? q{Valid} : q{Invalid}; my $status = $res == $expected ? q{OK} : q{FAILED}; printf "%-12s => %-8s %s\n",$name,$result,$status; die qq{Failed: $name\n} if $status eq q{FAILED}; } test(q{text},q{text},1); test(q{utf8},pack(q{C*},0xE2,0x82,0xAC),1); test(q{unicode},pack(q{U},0x20AC),1); test(q{invalid},pack(q{C},0xFF),0); test(q{ref},[],0);'
+#   
 #   @params     value           str         Text or utf8 bytes
 #   @return     text            str|undef   Decoded text / undef on error
 #               error           str|undef   Error message / undef on success
@@ -330,6 +333,9 @@ sub _text_decode
 #                   tcp, udp, udplite, dccp and sctp.
 #   
 #               Ref:            https://man7.org/linux/man-pages/man8/iptables-extensions.8.html
+#   
+#   @test       Note:           Bunch of port values to test
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $max = ConfigServer::Validate::PORT_VALUE_MAX(); my $over = $max + 1; for my $test ([q{80},1],[q{22,80,443},1],[q{1000:2000},1],[q{1000_2000},1],[q{53/udp},1],[q{ssh},1],[q{sshd},1],[q{0},1],[$max,1],[$over,0],[q{22,}.$over,0],[q{1000:}.$over,0],[q{000065535},1],[q{000065536},0],[q{22,,80},0],[q{},0],[q{22;test},0],[undef,0],[[q{80}],0]) { my ($port,$expected) = @{$test}; my $label = !defined($port) ? q{<undef>} : ref($port) ? q{<}.ref($port).q{>} : $port eq q{} ? q{<empty>} : $port; my $res = ConfigServer::Validate::validate_port($port); my $result = $res ? q{Valid} : q{Invalid}; my $status = $res == $expected ? q{OK} : q{FAILED}; printf "%-16s => %-8s %s\n",$label,$result,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed port validation tests failed\n} if $failed;'
 #   
 #   @params     port            str         Port field
 #   @return     is_valid        int         Validate result
@@ -394,6 +400,9 @@ sub validate_port
 #   Check if $id is valid numeric uid or gid.
 #   Does not actually check if uid or gid exists on the server.
 #   
+#   @test       Note:           Test owner ids
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $digit_max = ConfigServer::Validate::OWNER_ID_DIGIT_MAX(); my $value_max = ConfigServer::Validate::OWNER_ID_VALUE_MAX(); my $value_over = $value_max + 1; for my $test ([q{zero},q{0},1],[q{normal UID},q{1000},1],[q{normal GID},q{974},1],[q{maximum value},"$value_max",1],[q{above maximum},"$value_over",0],[q{maximum digits lower},q{1} x $digit_max,1],[q{maximum digits higher},q{9} x $digit_max,0],[q{too many digits},q{1} x ($digit_max + 1),0],[q{leading zeroes},q{0} x $digit_max,1],[q{empty},q{},0],[q{negative},q{-1},0],[q{positive sign},q{+1},0],[q{decimal},q{1.5},0],[q{letters},q{user},0],[q{mixed},q{1000user},0],[q{leading space},q{ 1000},0],[q{trailing space},q{1000 },0],[q{undefined},undef,0],[q{array ref},[q{1000}],0],[q{hash ref},{id => 1000},0]) { my ($label,$id,$expected) = @{$test}; my $actual = ConfigServer::Validate::_owner_id_valid($id); my $id_text = !defined($id) ? q{<undef>} : ref($id) ? q{<}.ref($id).q{>} : $id eq q{} ? q{<empty>} : $id; my $result = $actual ? q{Valid} : q{Invalid}; my $status = $actual == $expected ? q{OK} : q{FAILED}; printf "%-24s %-16s => %-8s %s\n",$label,$id_text,$result,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed owner ID validation tests failed\n} if $failed;'
+#   
 #   @params     id              scalar      Numeric uid or gid
 #   @return     is_valid        int         Validation result
 #                                               1           Valid
@@ -436,6 +445,9 @@ sub _owner_id_valid
 #               Ref:    https://github.com/shadow-maint/shadow/blob/master/lib/chkname.c
 #                       https://wiki.debian.org/UserAccountsPhilosophy
 #   
+#   @test       Note:           Bunch of uid/gid/account name tests
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $field_max = ConfigServer::Validate::OWNER_LENGTH_MAX(); my $digit_max = ConfigServer::Validate::OWNER_ID_DIGIT_MAX(); my $id_max = ConfigServer::Validate::OWNER_ID_VALUE_MAX(); my $id_over = $id_max + 1; for my $test ([q{root},1],[q{1000},1],[q{www-data},1],[q{user.name},1],[q{_service},1],[q{machine$},1],[q{$machine},0],[q{machine$$},0],[q{machine$user},0],[q{0},1],[q{.},0],[q{..},0],[$id_max,1],[$id_over,0],[(q{9} x ($digit_max + 1)),0],[(q{a} x $field_max),1],[(q{a} x ($field_max + 1)),0],[q{},0],[q{-root},0],[q{user name},0],[q{user:group},0],[q{root;id},0],[undef,0],[[q{root}],0]) { my ($owner,$expected) = @{$test}; my $label = !defined($owner) ? q{<undef>} : ref($owner) ? q{<}.ref($owner).q{>} : !length($owner) ? q{<empty>} : length($owner) > 40 ? length($owner)." chars" : $owner; my $res = ConfigServer::Validate::validate_owner($owner); my $result = $res ? q{Valid} : q{Invalid}; my $status = $res == $expected ? q{OK} : q{FAILED}; printf "%-16s => %-8s %s\n",$label,$result,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed owner validation tests failed\n} if $failed;'
+#   
 #   @params     owner           str         Owner field
 #   @return     is_valid        int         Validate result
 #                                               1           Valid
@@ -477,6 +489,9 @@ sub validate_owner
 #   
 #   Check if input is valid string username.
 #   Does not validate if username exists on system as account.
+#   
+#   @test       Note:           Test username str (dont validate if accounts actually real)
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $max = ConfigServer::Validate::USERNAME_LENGTH_MAX(); for my $test ([q{root},1],[q{www-data},1],[q{user.name},1],[q{_service},1],[q{machine$},1],[q{$machine},0],[q{machine$$},0],[q{machine$user},0],[q{_},1],[q{user-},1],[q{user;id},0],[(q{a} x $max),1],[(q{a} x ($max + 1)),0]) { my ($uname,$expected) = @{$test}; my $label = length($uname) > 40 ? length($uname)." chars" : $uname; my $res = ConfigServer::Validate::validate_username($uname); my $is_valid = defined($res) ? 1 : 0; my $result = $is_valid ? q{Valid} : q{Invalid}; my $status = $is_valid == $expected && (!$is_valid or $res eq $uname) ? q{OK} : q{FAILED}; printf "%-16s => %-8s %s\n",$label,$result,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed username validation tests failed\n} if $failed;'
 #   
 #   @note       Account name regex based on:
 #               Ref:    https://github.com/shadow-maint/shadow/blob/master/lib/chkname.c
@@ -524,8 +539,33 @@ sub validate_username
 #   $findcb     optional    callback can replace getpwnam() with
 #                           custom username lookup sub.
 #   
+#   Eg:         resolve_username( 'root' )              # return "root"
+#               resolve_username( 'bad;user' )          # return undef
+#               my $cb_lookup = sub
+#               {
+#                   my ( $name ) = @_;
+#                   return $name eq 'csfuser'
+#                       ? ( $name, 'x', 1000, 1000 )
+#                       : ();
+#               };
+#   
+#               resolve_username( 'csfuser', $cb_lookup )   # return "csfuser"
+#               resolve_username( 'baduser', $cb_lookup )   # return undef
+#   
 #   @note       Account name regex based on:
 #               https://github.com/shadow-maint/shadow/blob/master/lib/chkname.c
+#   
+#   @test       Note:           Test accounts / ids
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $max = ConfigServer::Validate::OWNER_ID_VALUE_MAX(); my $findcb = sub { my ($name) = @_; return ($name,q{x},1000,1000) if $name eq q{testuser}; return ($name,q{x},$max,$max) if $name eq q{maxid}; return (q{other},q{x},1000,1000) if $name eq q{mismatch}; return ($name,q{x},q{bad},1000) if $name eq q{baduid}; return ($name,q{x},1000,q{bad}) if $name eq q{badgid}; return ($name,q{x},$max + 1,1000) if $name eq q{overuid}; return ($name,q{x},1000,$max + 1) if $name eq q{overgid}; return; }; my @tests = ([q{testuser (uid=1000)},q{testuser},q{testuser},$findcb],[q{maxid (uid/gid=max)},q{maxid},q{maxid},$findcb],[q{missing (no account)},q{missing},undef,$findcb],[q{bad;name (invalid username)},q{bad;name},undef,$findcb],[q{mismatch (returned name=other)},q{mismatch},undef,$findcb],[q{baduid (uid=bad)},q{baduid},undef,$findcb],[q{badgid (gid=bad)},q{badgid},undef,$findcb],[q{overuid (uid=} . ($max + 1) . q{)},q{overuid},undef,$findcb],[q{overgid (gid=} . ($max + 1) . q{)},q{overgid},undef,$findcb]); for my $uname (qw(root daemon nobody www-data csf)) { my ($found) = getpwnam($uname); push @tests,[$uname . q{ (system lookup)},$uname,defined($found) ? $uname : undef,undef]; } for my $test (@tests) { my ($label,$uname,$expected,$lookup) = @{$test}; my $res = defined($lookup) ? ConfigServer::Validate::resolve_username($uname,$lookup) : ConfigServer::Validate::resolve_username($uname); my $result = defined($res) ? q{EXISTS} : q{NOT EXISTS}; my $matches = defined($expected) ? defined($res) && $res eq $expected : !defined($res); my $status = $matches ? q{OK} : q{FAILED}; printf "%-36s => %-16s %s\n",$label,$result,$status; $failed++ if !$matches; } die qq{$failed username resolution tests failed\n} if $failed;'
+#   
+#               Note:           Test real vs fake user
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'for my $test ([q{csf},q{csf}],[q{csf_missing_account_987654321},q{undef}]) { my $uname = $test->[0]; my $res = ConfigServer::Validate::resolve_username($uname); my $got = defined($res) ? $res : q{undef}; die qq{Failed: $uname => $got, Expected: $test->[1]\n} if $got ne $test->[1]; printf "%-30s => %s\n", $uname, $got; }'
+#               Result:         csf                            => csf
+#                               csf_missing_account_987654321  => undef
+#   
+#               Note:           Single sys user validate
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $res = ConfigServer::Validate::resolve_username(q{csf}); print defined($res) ? qq{$res\n} : qq{undef\n};'
+#               Result:         csf
 #   
 #   @params     user            str             Valid existing workstation user
 #               findcb          coderef|undef   (Optional) callback to replace username lookup getpwnam()
@@ -588,6 +628,9 @@ sub resolve_username
 #   @note       Allow Chars:        A-Z a-z 0-9 _ , . : | = / -
 #               Disallow Chars:     No spaces, No semicolons
 #   
+#   @test       Note:           Test a bunch of rule strings
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; for my $test ([undef,1],[q{tcp|in|d=80|s=},1],[q{tcp|out|d=443|d=},1],[q{udp|in|d=53|s=},1],[q{},0],[q{tcp in d=80},0],[q{tcp|in|d=80;id},0],[q{tcp|in|d=80&},0]) { my ($filter,$expected) = @{$test}; my $label = !defined($filter) ? q{<undef>} : !length($filter) ? q{<empty>} : $filter; my $res = ConfigServer::Validate::validate_filter_chars($filter); my $result = $res ? q{Valid} : q{Invalid}; my $status = $res == $expected ? q{OK} : q{FAILED}; printf "%-20s => %-8s %s\n",$label,$result,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed filter validation tests failed\n} if $failed;'
+#   
 #   @params     prefix          str|undef       Rule
 #               opts            hash            (Optional) Additional options
 #                   required                        Reject undefined rule
@@ -643,6 +686,12 @@ sub validate_filter_chars
 #   @note       Disallow Chars:     ';', '|', '\n\t\f\r', etc.
 #               Optionally reject leading '#' with $opts{no_leading_hash} => 1
 #   
+#   @test       Note:           Used for example comment above:
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $bytes_limit_max = ConfigServer::Validate::COMMENT_BYTES_MAX(); for my $test ([q{CSF comment test},q{CSF comment test},undef,1],[q{Bad\ncomment},"Bad\ncomment",undef,0],[q{Bad;comment},q{Bad;comment},undef,0],[q{Bad|comment},q{Bad|comment},undef,0],[q{12345678901},q{12345678901},10,0],[q{bytes_max=}.$bytes_limit_max,q{Test comment},$bytes_limit_max,1],[q{bytes_max=}.($bytes_limit_max + 1),q{Test comment},$bytes_limit_max + 1,0]) { my ($label,$input,$bytes_max,$expected) = @{$test}; my @opts = defined($bytes_max) ? (bytes_max => $bytes_max) : (); my ($comment,$error) = ConfigServer::Validate::validate_client_comment($input,@opts); my $returned = defined($comment) ? $comment : q{undef}; my $message = defined($error) ? $error : q{undef}; my $accepted = defined($comment) && !defined($error) ? 1 : 0; my $status = $accepted == $expected ? q{OK} : q{FAILED}; printf "%-18s => %-35s %-50s %s\n",$label,qq{comment="$returned"},qq{error="$message"},$status; $failed++ if $status eq q{FAILED}; } die qq{$failed comment validation tests failed\n} if $failed;'
+#               
+#               Note:           Full suite
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $bytes_limit_max = ConfigServer::Validate::COMMENT_BYTES_MAX(); my $valid_utf8 = Encode::encode("UTF-8","Caf\x{00E9}",Encode::FB_CROAK() | Encode::LEAVE_SRC()); my $invalid_utf8 = pack(q{C*},195,40); my $details_max_err = q{Comment byte limit must be from 1 to }.$bytes_limit_max; my %expected_allowed = map { $_ => 1 } (q{allowed: plain text},q{allowed: normal unicode},q{leading hash: option off},q{hash after text},q{required: option off},q{required: explicitly off},q{required: valid comment},q{ascii_only: explicitly off},q{ascii_only: ASCII allowed},q{details: valid comment},q{comment size: exact limit},q{bytes_max: max allowed}); my @tests = ([q{allowed: plain text},q{"CSF comment test"},q{CSF comment test},{}],[q{allowed: normal unicode},q{UTF-8 bytes for "Caf\x{00E9}"},$valid_utf8,{}],[q{invalid utf8},q{pack("C*", 195, 40)},$invalid_utf8,{}],[q{control char: null},q{"Bad\0comment"},"Bad\0comment",{}],[q{control char: delete},q{"Bad\x{007F}comment"},"Bad\x{007F}comment",{}],[q{control char: C1},q{"Bad\x{0085}comment"},"Bad\x{0085}comment",{}],[q{tab},q{"Bad\tcomment"},"Bad\tcomment",{}],[q{line break: LF},q{"Bad\ncomment"},"Bad\ncomment",{}],[q{line break: CR},q{"Bad\rcomment"},"Bad\rcomment",{}],[q{unicode format: zero-width},q{"Bad\x{200B}comment"},"Bad\x{200B}comment",{}],[q{unicode format: bidi},q{"Bad\x{202E}comment"},"Bad\x{202E}comment",{}],[q{unicode line separator},q{"Bad\x{2028}comment"},"Bad\x{2028}comment",{}],[q{unicode paragraph separator},q{"Bad\x{2029}comment"},"Bad\x{2029}comment",{}],[q{reserved delimiter: semicolon},q{"Bad;comment"},q{Bad;comment},{}],[q{reserved delimiter: bar},q{"Bad|comment"},q{Bad|comment},{}],[q{leading hash: option off},q{"#comment"},q{#comment},{}],[q{leading hash: option on},q{"#comment", no_leading_hash => 1},q{#comment},{no_leading_hash => 1}],[q{leading hash: after spaces},q{"   #comment", no_leading_hash => 1},q{   #comment},{no_leading_hash => 1}],[q{hash after text},q{"Good #comment", no_leading_hash => 1},q{Good #comment},{no_leading_hash => 1}],[q{required: option off},q{""},q{},{}],[q{required: explicitly off},q{"", required => 0},q{},{required => 0}],[q{required: valid comment},q{"Required comment", required => 1},q{Required comment},{required => 1}],[q{required: empty comment},q{"", required => 1},q{},{required => 1}],[q{required: spaces only},q{"   ", required => 1},q{   },{required => 1}],[q{required: undefined},q{undef, required => 1},undef,{required => 1}],[q{ascii_only: explicitly off},q{UTF-8 cafe, ascii_only => 0},$valid_utf8,{ascii_only => 0}],[q{ascii_only: ASCII allowed},q{"ASCII comment", ascii_only => 1},q{ASCII comment},{ascii_only => 1}],[q{ascii_only: unicode rejected},q{UTF-8 cafe, ascii_only => 1},$valid_utf8,{ascii_only => 1}],[q{details: valid comment},q{"Test", details => 1},q{Test},{details => 1}],[q{details: size off},q{"12345678901", bytes_max => 10, details => 0},q{12345678901},{bytes_max => 10,details => 0},q{Comment bytes oversized}],[q{details: size on},q{"12345678901", bytes_max => 10, details => 1},q{12345678901},{bytes_max => 10,details => 1},q{Comment is 11 bytes, maximum is 10 bytes}],[q{unknown option rejected},q{"Test", typo_option => 1},q{Test},{typo_option => 1},q{Comment has unknown option}],[q{details: unknown option},q{"Test", details => 1, typo_option => 1},q{Test},{details => 1,typo_option => 1},q{Comment has unknown option: typo_option}],[q{comment size: exact limit},q{"1234567890", bytes_max => 10},q{1234567890},{bytes_max => 10}],[q{comment size: over limit},q{"12345678901", bytes_max => 10},q{12345678901},{bytes_max => 10},q{Comment bytes oversized}],[q{bytes_max: max allowed},q{"Test", bytes_max => COMMENT_BYTES_MAX},q{Test},{bytes_max => $bytes_limit_max}],[q{bytes_max: above max},q{"Test", bytes_max => COMMENT_BYTES_MAX + 1},q{Test},{bytes_max => $bytes_limit_max + 1},q{Comment has invalid byte size limit}],[q{details: bytes_max above},q{"Test", bytes_max => COMMENT_BYTES_MAX + 1, details => 1},q{Test},{bytes_max => $bytes_limit_max + 1,details => 1},$details_max_err],[q{bytes_max: zero},q{"Test", bytes_max => 0},q{Test},{bytes_max => 0}],[q{bytes_max: nonnumeric},q{"Test", bytes_max => "bad"},q{Test},{bytes_max => q{bad}}]); for my $test (@tests) { my ($desc,$shown,$input,$opts,$expected_err) = @{$test}; my ($comment,$err) = ConfigServer::Validate::validate_client_comment($input,%{$opts}); my $returned = defined($comment) ? $comment : q{undef}; my $message = defined($err) ? $err : q{undef}; my $accepted = defined($comment) && !defined($err) ? 1 : 0; my $expected = $expected_allowed{$desc} ? 1 : 0; my $error_ok = !defined($expected_err) || (defined($err) && $err eq $expected_err); my $status = $accepted == $expected && $error_ok ? q{OK} : q{FAILED}; my $comment_display = qq{comment="$returned"}; my $err_display = qq{err="$message"}; printf "%-31s => %-45s => %-30s %-60s %-6s\n",$desc,$shown,$comment_display,$err_display,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed validation tests failed\n} if $failed;'
+#               
 #   @params     comment         str|undef       Client/user comment
 #               opts            hash            (Optional) Additional options
 #                   ascii_only                      Reject non ascii chars
@@ -752,6 +801,16 @@ sub validate_client_comment
 #               normalize_text_fragment( "Bad;val" )                    # return "Bad val"
 #               normalize_text_fragment( "abcdef", bytes_max => 4 )     # return "abcd [...]"
 #               normalize_text_fragment( undef )                        # return "Unavailable"
+#   
+#   @test       Note:           Test invalid chars
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $failed = 0; my $marker = ConfigServer::Validate::TEXT_FRAG_TRUNC_MARKER(); my $invalid_utf8 = pack(q{C*},195,40); for my $t ([q{Server address},q{Server address},undef,q{Server address}],[q{Bad#value},q{Bad#value},undef,q{Bad value}],[q{Bad;value},q{Bad;value},undef,q{Bad value}],[q{Bad|value},q{Bad|value},undef,q{Bad value}],[q{many   spaces},q{many   spaces},undef,q{many spaces}],[q{One\tTwo\nThree},"One\tTwo\nThree",undef,q{One Two Three}],[q{One<U+061C>Two},q{One}.chr(1564).q{Two},undef,q{One Two}],[q{One<U+200B>Two},q{One}.chr(8203).q{Two},undef,q{One Two}],[q{One<U+200D>Two},q{One}.chr(8205).q{Two},undef,q{One Two}],[q{One<U+202E>Two},q{One}.chr(8238).q{Two},undef,q{One Two}],[q{One<U+2066>Two},q{One}.chr(8294).q{Two},undef,q{One Two}],[q{One<U+FEFF>Two},q{One}.chr(65279).q{Two},undef,q{One Two}],[q{<empty>},q{},undef,q{Unavailable}],[q{<undef>},undef,undef,q{Unavailable}],[q{<array ref>},[q{text}],undef,q{Unavailable}],[q{<invalid utf8>},$invalid_utf8,undef,q{Unavailable}],[q{limit 12},q{abcdefghijklmnop},12,q{abcdefghijkl }.$marker],[q{limit 4},q{abcdef},4,q{abcd }.$marker]) { my @opts = defined($t->[2]) ? (bytes_max => $t->[2]) : (); my $got = ConfigServer::Validate::normalize_text_fragment($t->[1],@opts); my $status = $got eq $t->[3] ? q{OK} : q{FAILED}; printf "%-24s => %-40s %s\n",$t->[0],$got,$status; $failed++ if $status eq q{FAILED}; } die qq{$failed text normalization tests failed\n} if $failed;'
+#   
+#               Note:           Test truncation
+#               Comment:        sudo env DEBUG=4 perl -I. -MConfigServer::Validate -e 'my $text = q{This is a csf command testing truncation limit}; my $limit = 20; my $res = ConfigServer::Validate::normalize_text_fragment($text, bytes_max => $limit); print qq{Original: $text\nLimit:    $limit bytes\nResult:   $res\nBytes:    }.length($res).qq{\n};'
+#               Result:         Original: This is a csf command testing truncation limit
+#                               Limit:    20 bytes
+#                               Result:   This is a csf comman [...]
+#                               Bytes:    26
 #   
 #   @params     text            scalar|undef    Text fragment
 #               opts            hash            (Optional) Additional options

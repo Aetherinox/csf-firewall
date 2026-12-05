@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            08.07.2026
+#   @updated            12.05.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -40,7 +40,7 @@ use ConfigServer::Logger;
 #	URLGet.pm › Declare › Version
 # #
 
-our $VERSION 	= 15.10;
+our $VERSION 	= '16.00';
 
 # #
 #	URLGet.pm › Declare › Config
@@ -100,19 +100,19 @@ my $GET_TIMEOUT_ALARM	= 600;
 
 sub _url_sanitize
 {
-	my ( $url ) = @_;
-	return '' unless defined $url && $url ne '';
+    my ( $url ) = @_;
+    return '' unless defined $url && $url ne '';
 
-	my $safe = $url;
+    my $safe = $url;
 
-	$safe =~ s{
-		([?&#])
-		(key|license|secret|secrets|token|access_token|refresh_token|apikey|api_key|auth|authorization|password|passwd|pwd)
-		=
-		([^&#]*)
-	}{$1$2=REDACTED}gix;
+    $safe =~ s{
+        ([?&#])
+        (key|license|secret|secrets|token|access_token|refresh_token|apikey|api_key|auth|authorization|password|passwd|pwd)
+        =
+        ([^&#]*)
+    }{$1$2=REDACTED}gix;
 
-	return $safe;
+    return $safe;
 }
 
 # #
@@ -121,108 +121,108 @@ sub _url_sanitize
 
 sub _method_tiny
 {
-	my $url 		= shift;
-	my $file 		= shift;
-	my $quiet 		= shift;
-	my $status		= 0;
-	my $timeout		= $GET_TIMEOUT_ALARM;
+    my $url 		= shift;
+    my $file 		= shift;
+    my $quiet 		= shift;
+    my $status		= 0;
+    my $timeout		= $GET_TIMEOUT_ALARM;
 
-	if ( $GET_PROXY eq "" ) { undef $GET_PROXY }
+    if ( $GET_PROXY eq "" ) { undef $GET_PROXY }
 
-	my $ua = HTTP::Tiny->new(
-		'agent' 	=> $GET_AGENT,
-		'timeout' 	=> $GET_TIMEOUT_CONNECT,
-		'proxy' 	=> $GET_PROXY
-	);
-	
-	my $res;
-	my $text;
+    my $ua = HTTP::Tiny->new(
+        'agent' 	=> $GET_AGENT,
+        'timeout' 	=> $GET_TIMEOUT_CONNECT,
+        'proxy' 	=> $GET_PROXY
+    );
+    
+    my $res;
+    my $text;
 
-	( $status, $text ) = eval
-	{
-		local $SIG{__DIE__} 	= undef;
-		local $SIG{'ALRM'} 		= sub { die "Download timeout after $timeout seconds" };
-	
-		alarm( $timeout );
+    ( $status, $text ) = eval
+    {
+        local $SIG{__DIE__} 	= undef;
+        local $SIG{'ALRM'} 		= sub { die "Download timeout after $timeout seconds" };
+    
+        alarm( $timeout );
 
-		if ( $file )
-		{
-			local $|=1;
-			my $expected_length;
-			my $bytes_received 	= 0;
-			my $per 			= 0;
-			my $oldper 			= 0;
-	
-			open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
-			flock ( $OUT, LOCK_EX );
-			binmode ( $OUT );
+        if ( $file )
+        {
+            local $|=1;
+            my $expected_length;
+            my $bytes_received 	= 0;
+            my $per 			= 0;
+            my $oldper 			= 0;
+    
+            open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
+            flock ( $OUT, LOCK_EX );
+            binmode ( $OUT );
 
-			$res = $ua->request( 'GET', $url,
-			{
-				data_callback => sub
-				{
-					my( $chunk, $res ) = @_;
-					$bytes_received += length( $chunk );
-	
-					if ( !defined $expected_length )
-					{
-						$expected_length = $res->{headers}->{ 'content-length' } or 0;
-					}
-	
-					if ( $expected_length )
-					{
-						my $per = int( 100 * $bytes_received / $expected_length );
-						if ( ( int( $per / 5 ) == $per / 5 ) and ( $per != $oldper ) and !$quiet )
-						{
-							print "...$per\%\n";
-							$oldper = $per;
-						}
-					}
-					else
-					{
-						if ( ! $quiet ) { print "." }
-					}
-	
-					print $OUT $chunk;
-				}
-			});
+            $res = $ua->request( 'GET', $url,
+            {
+                data_callback => sub
+                {
+                    my( $chunk, $res ) = @_;
+                    $bytes_received += length( $chunk );
+    
+                    if ( !defined $expected_length )
+                    {
+                        $expected_length = $res->{headers}->{ 'content-length' } or 0;
+                    }
+    
+                    if ( $expected_length )
+                    {
+                        my $per = int( 100 * $bytes_received / $expected_length );
+                        if ( ( int( $per / 5 ) == $per / 5 ) and ( $per != $oldper ) and !$quiet )
+                        {
+                            print "...$per\%\n";
+                            $oldper = $per;
+                        }
+                    }
+                    else
+                    {
+                        if ( ! $quiet ) { print "." }
+                    }
+    
+                    print $OUT $chunk;
+                }
+            });
 
-			close ( $OUT );
-			if ( ! $quiet ) { print "\n" }
-		}
-		else
-		{
-			$res = $ua->request( 'GET', $url );
-		}
+            close ( $OUT );
+            if ( ! $quiet ) { print "\n" }
+        }
+        else
+        {
+            $res = $ua->request( 'GET', $url );
+        }
 
-		alarm( 0 );
+        alarm( 0 );
 
-		if ( $res->{success} )
-		{
-			if ( $file )
-			{
-				rename ( "$file\.tmp","$file" ) or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
-				return ( 0, $file );
-			}
-			else
-			{
-				return ( 0, $res->{content} );
-			}
-		}
-		else
-		{
-			my $reason 						= $res->{reason};
-			if ( $res->{status} == 599 )	{ $reason = $res->{content} }
-			( $status, $text ) 				= _method_curlwget( $url, $file, $quiet, $reason );
+        if ( $res->{success} )
+        {
+            if ( $file )
+            {
+                rename ( "$file\.tmp","$file" ) or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
+                return ( 0, $file );
+            }
+            else
+            {
+                return ( 0, $res->{content} );
+            }
+        }
+        else
+        {
+            my $reason 						= $res->{reason};
+            if ( $res->{status} == 599 )	{ $reason = $res->{content} }
+            ( $status, $text ) 				= _method_curlwget( $url, $file, $quiet, $reason );
 
-			return ( $status, $text );
-		}
-	};
+            return ( $status, $text );
+        }
+    };
 
-	alarm( 0 );
+    alarm( 0 );
 
-	if ( $@ ) { return ( 1, $@ ) }
-	return ( $status, $text );
+    if ( $@ ) { return ( 1, $@ ) }
+    return ( $status, $text );
 }
 
 # #
@@ -231,119 +231,119 @@ sub _method_tiny
 
 sub _method_lwp
 {
-	my $url 		= shift;
-	my $file 		= shift;
-	my $quiet 		= shift;
-	my $status 		= 0;
-	my $timeout		= $GET_TIMEOUT_ALARM;
-	my $ua 			= LWP::UserAgent->new;
+    my $url 		= shift;
+    my $file 		= shift;
+    my $quiet 		= shift;
+    my $status 		= 0;
+    my $timeout		= $GET_TIMEOUT_ALARM;
+    my $ua 			= LWP::UserAgent->new;
 
-	$ua->agent( $GET_AGENT );
-	$ua->timeout( $GET_TIMEOUT_CONNECT );
+    $ua->agent( $GET_AGENT );
+    $ua->timeout( $GET_TIMEOUT_CONNECT );
 
-	if ( $GET_PROXY ne "" ) { $ua->proxy( [ 'http', 'https' ], $GET_PROXY ) }
+    if ( $GET_PROXY ne "" ) { $ua->proxy( [ 'http', 'https' ], $GET_PROXY ) }
 
-	# #
-	#	use LWP::ConnCache;
-	#	my $cache = LWP::ConnCache->new;
-	#	$cache->total_capacity([1]);
-	#	$ua->conn_cache($cache);
-	# #
+    # #
+    #	use LWP::ConnCache;
+    #	my $cache = LWP::ConnCache->new;
+    #	$cache->total_capacity([1]);
+    #	$ua->conn_cache($cache);
+    # #
 
-	my $req = HTTP::Request->new( GET => $url );
-	my $res;
-	my $text;
+    my $req = HTTP::Request->new( GET => $url );
+    my $res;
+    my $text;
 
-	( $status, $text ) = eval
-	{
-		local $SIG{ __DIE__ } 	= undef;
-		local $SIG{'ALRM'} 		= sub { die "Download timeout after $timeout seconds" };
-	
-		alarm( $timeout );
-	
-		if ( $file )
-		{
-			local $|=1;
-			my $expected_length;
-			my $bytes_received 	= 0;
-			my $per 			= 0;
-			my $oldper 			= 0;
-	
-			open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
-			flock ( $OUT, LOCK_EX );
-			binmode ( $OUT );
+    ( $status, $text ) = eval
+    {
+        local $SIG{ __DIE__ } 	= undef;
+        local $SIG{'ALRM'} 		= sub { die "Download timeout after $timeout seconds" };
+    
+        alarm( $timeout );
+    
+        if ( $file )
+        {
+            local $|=1;
+            my $expected_length;
+            my $bytes_received 	= 0;
+            my $per 			= 0;
+            my $oldper 			= 0;
+    
+            open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
+            flock ( $OUT, LOCK_EX );
+            binmode ( $OUT );
 
-			$res = $ua->request( $req,
-				sub {
-				my( $chunk, $res ) = @_;
-				$bytes_received += length( $chunk );
+            $res = $ua->request( $req,
+                sub {
+                my( $chunk, $res ) = @_;
+                $bytes_received += length( $chunk );
 
-				if ( !defined $expected_length )
-				{
-					$expected_length = $res->content_length or 0
-				}
+                if ( !defined $expected_length )
+                {
+                    $expected_length = $res->content_length or 0
+                }
 
-				if ( $expected_length )
-				{
-					my $per = int( 100 * $bytes_received / $expected_length );
-					if ( ( int( $per / 5 ) == $per / 5 ) and ( $per != $oldper ) and !$quiet )
-					{
-						print "...$per\%\n";
-						$oldper = $per;
-					}
-				}
-				else
-				{
-					if ( ! $quiet ) { print "." }
-				}
+                if ( $expected_length )
+                {
+                    my $per = int( 100 * $bytes_received / $expected_length );
+                    if ( ( int( $per / 5 ) == $per / 5 ) and ( $per != $oldper ) and !$quiet )
+                    {
+                        print "...$per\%\n";
+                        $oldper = $per;
+                    }
+                }
+                else
+                {
+                    if ( ! $quiet ) { print "." }
+                }
 
-				print $OUT $chunk;
-			});
+                print $OUT $chunk;
+            });
 
-			close ( $OUT );
+            close ( $OUT );
 
-			if ( ! $quiet ) { print "\n" }
-		}
-		else
-		{
-			$res = $ua->request( $req );
-		}
+            if ( ! $quiet ) { print "\n" }
+        }
+        else
+        {
+            $res = $ua->request( $req );
+        }
 
-		alarm( 0 );
+        alarm( 0 );
 
-		if ( $res->is_success )
-		{
-			if ( $file )
-			{
-				rename ( "$file\.tmp","$file" ) or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
-				return ( 0, $file );
-			}
-			else
-			{
-				return ( 0, $res->content );
-			}
-		}
-		else
-		{
-			( $status, $text ) = _method_curlwget( $url, $file, $quiet, $res->message );
-			return ( $status, $text );
-		}
-	};
+        if ( $res->is_success )
+        {
+            if ( $file )
+            {
+                rename ( "$file\.tmp","$file" ) or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
+                return ( 0, $file );
+            }
+            else
+            {
+                return ( 0, $res->content );
+            }
+        }
+        else
+        {
+            ( $status, $text ) = _method_curlwget( $url, $file, $quiet, $res->message );
+            return ( $status, $text );
+        }
+    };
 
-	alarm( 0 );
+    alarm( 0 );
 
-	if ( $@ )
-	{
-		return ( 1, $@ );
-	}
-	if ( $text )
-	{
-		return ( $status, $text );
-	}
-	else
-	{
-		return ( 1, "Download timeout after $timeout seconds" );
-	}
+    if ( $@ )
+    {
+        return ( 1, $@ );
+    }
+    if ( $text )
+    {
+        return ( $status, $text );
+    }
+    else
+    {
+        return ( 1, "Download timeout after $timeout seconds" );
+    }
 }
 
 # #
@@ -352,121 +352,121 @@ sub _method_lwp
 
 sub _method_curlwget
 {
-	my $url 		= shift;
-	my $file 		= shift;
-	my $quiet 		= shift;
-	my $errormsg 	= shift;
-	my @cmd;
-	my $cmd_label;
+    my $url 		= shift;
+    my $file 		= shift;
+    my $quiet 		= shift;
+    my $errormsg 	= shift;
+    my @cmd;
+    my $cmd_label;
 
-	# #
-	#	@note		v15.10		Build argv as list, not a shell string.
-	#							open3(@argv) execs directly and skips /bin/sh, so URLs/paths
-	#							with spaces or shell metacharacters cannot inject commands.
-	# #
+    # #
+    #	@note		v15.10		Build argv as list, not a shell string.
+    #							open3(@argv) execs directly and skips /bin/sh, so URLs/paths
+    #							with spaces or shell metacharacters cannot inject commands.
+    # #
 
-	if ( -e $config{CURL} )
-	{
-		$cmd_label = $config{CURL};
+    if ( -e $config{CURL} )
+    {
+        $cmd_label = $config{CURL};
 
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
 
-		@cmd = $file
-			? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", $url )
-			: ( $config{CURL}, '-skLf', '-m', '120', $url );
-	}
-	elsif ( -e $config{WGET} )
-	{
-		$cmd_label = $config{WGET};
+        @cmd = $file
+            ? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", $url )
+            : ( $config{CURL}, '-skLf', '-m', '120', $url );
+    }
+    elsif ( -e $config{WGET} )
+    {
+        $cmd_label = $config{WGET};
 
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
 
-		@cmd = $file
-			? ( $config{WGET}, '-T', '120', '-O', "$file.tmp", $url )
-			: ( $config{WGET}, '-qT', '120', '-O-', $url );
-	}
+        @cmd = $file
+            ? ( $config{WGET}, '-T', '120', '-O', "$file.tmp", $url )
+            : ( $config{WGET}, '-qT', '120', '-O-', $url );
+    }
 
-	if ( @cmd )
-	{
-		ConfigServer::Logger::logfile(
-			__PACKAGE__ . " :: CMD [" . join( ' ', map { _url_sanitize( $_ ) } @cmd ) . "]"
-		) if $config{DEBUG};
+    if ( @cmd )
+    {
+        ConfigServer::Logger::logfile(
+            __PACKAGE__ . " :: CMD [" . join( ' ', map { _url_sanitize( $_ ) } @cmd ) . "]"
+        ) if $config{DEBUG};
 
-		my ( $childin, $childout );
-		my $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
-		close( $childin ) if defined $childin;
+        my ( $childin, $childout );
+        my $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
+        close( $childin ) if defined $childin;
 
-		my @output = <$childout>;
-		close( $childout ) if defined $childout;
-		waitpid( $cmdpid, 0 );
-		my $exit = ( $? == -1 ) ? -1 : ( $? >> 8 );
+        my @output = <$childout>;
+        close( $childout ) if defined $childout;
+        waitpid( $cmdpid, 0 );
+        my $exit = ( $? == -1 ) ? -1 : ( $? >> 8 );
 
 
-		ConfigServer::Logger::logfile(
-			__PACKAGE__ . " :: exit=$exit bytes=" . length( join( '', @output ) )
-			. " file_exists=" . ( ( $file && -e "$file.tmp" ) ? 1 : 0 )
-			. " out=[" . _url_sanitize( join( '', @output ) ) . "]"
-		) if $config{DEBUG};
+        ConfigServer::Logger::logfile(
+            __PACKAGE__ . " :: exit=$exit bytes=" . length( join( '', @output ) )
+            . " file_exists=" . ( ( $file && -e "$file.tmp" ) ? 1 : 0 )
+            . " out=[" . _url_sanitize( join( '', @output ) ) . "]"
+        ) if $config{DEBUG};
 
-		if ( $file )
-		{
-			if ( !( $quiet and $GET_METHOD != 3 ) )
-			{
-				print "Using fallback [$cmd_label]\n";
-				print @output;
-			}
+        if ( $file )
+        {
+            if ( !( $quiet and $GET_METHOD != 3 ) )
+            {
+                print "Using fallback [$cmd_label]\n";
+                print @output;
+            }
 
-			if ( -e "$file.tmp" )
-			{
-				rename ( "$file.tmp", "$file" ) or return ( 1, "Unable to rename $file.tmp to $file: $!" );
-				return ( 0, $file );
-			}
-			else
-			{
-				if ( $GET_METHOD == 3 )
-				{
-					return (
-						1,
-						"Unable to download: ["
-						. join( ' ', map { _url_sanitize($_) } @cmd )
-						. "]"
-						. _url_sanitize( join( "", @output ) )
-					);
-				}
-				else
-				{
-					return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
-				}
-			}
-		}
-		else
-		{
-			if ( scalar @output > 0 )
-			{
-				return ( 0, join( "", @output ) );
-			}
-			else
-			{
-				if ( $GET_METHOD == 3 )
-				{
-					return (
-						1,
-						"Unable to download: ["
-						. join( ' ', map { _url_sanitize($_) } @cmd )
-						. "]"
-						. _url_sanitize( join( "", @output ) )
-					);
-				}
-				else
-				{
-					return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
-				}
-			}
-		}
-	}
+            if ( -e "$file.tmp" )
+            {
+                rename ( "$file.tmp", "$file" ) or return ( 1, "Unable to rename $file.tmp to $file: $!" );
+                return ( 0, $file );
+            }
+            else
+            {
+                if ( $GET_METHOD == 3 )
+                {
+                    return (
+                        1,
+                        "Unable to download: ["
+                        . join( ' ', map { _url_sanitize($_) } @cmd )
+                        . "]"
+                        . _url_sanitize( join( "", @output ) )
+                    );
+                }
+                else
+                {
+                    return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
+                }
+            }
+        }
+        else
+        {
+            if ( scalar @output > 0 )
+            {
+                return ( 0, join( "", @output ) );
+            }
+            else
+            {
+                if ( $GET_METHOD == 3 )
+                {
+                    return (
+                        1,
+                        "Unable to download: ["
+                        . join( ' ', map { _url_sanitize($_) } @cmd )
+                        . "]"
+                        . _url_sanitize( join( "", @output ) )
+                    );
+                }
+                else
+                {
+                    return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
+                }
+            }
+        }
+    }
 
-	my $detail = $GET_METHOD == 3 ? "" : ": " . _url_sanitize( $errormsg );
-	return ( 1, "Unable to download (CURL/WGET also not present, see csf.conf) $detail" );
+    my $detail = $GET_METHOD == 3 ? "" : ": " . _url_sanitize( $errormsg );
+    return ( 1, "Unable to download (CURL/WGET also not present, see csf.conf) $detail" );
 }
 
 # #
@@ -475,33 +475,33 @@ sub _method_curlwget
 
 sub new
 {
-	my $class 	= shift;
-	$GET_METHOD	= shift;
-	$GET_AGENT	= shift;
-	$GET_PROXY	= shift;
-	my $self 	= {};
+    my $class 	= shift;
+    $GET_METHOD	= shift;
+    $GET_AGENT	= shift;
+    $GET_PROXY	= shift;
+    my $self 	= {};
 
-	bless $self, $class;
+    bless $self, $class;
 
-	if ( $GET_METHOD == 3 )
-	{
-		return $self;
-	}
-	elsif ( $GET_METHOD ==  2)
-	{
-		eval ( 'use LWP::UserAgent;' ); ##no critic
-		if ( $@ ) { return undef }
-	}
-	else
-	{
-		eval
-		{
-			local $SIG{__DIE__} = undef;
-			eval ( 'use HTTP::Tiny;' ); ##no critic
-		};
-	}
+    if ( $GET_METHOD == 3 )
+    {
+        return $self;
+    }
+    elsif ( $GET_METHOD ==  2)
+    {
+        eval ( 'use LWP::UserAgent;' ); ##no critic
+        if ( $@ ) { return undef }
+    }
+    else
+    {
+        eval
+        {
+            local $SIG{__DIE__} = undef;
+            eval ( 'use HTTP::Tiny;' ); ##no critic
+        };
+    }
 
-	return $self;
+    return $self;
 }
 
 # #
@@ -520,25 +520,25 @@ sub new
 
 sub _route_url
 {
-	my ( $url, $file, $quiet ) = @_;
-	$file //= '';
-	my $url_sanitized = _url_sanitize( $url );
+    my ( $url, $file, $quiet ) = @_;
+    $file //= '';
+    my $url_sanitized = _url_sanitize( $url );
 
-	if ( $GET_METHOD == 3 )
-	{
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method curl/wget ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
-		return _method_curlwget( $url, $file, $quiet );
-	}
-	elsif ( $GET_METHOD == 2 )
-	{
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method LWP::UserAgent ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
-		return _method_lwp( $url, $file, $quiet );
-	}
-	else
-	{
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method HTTP::Tiny ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
-		return _method_tiny( $url, $file, $quiet );
-	}
+    if ( $GET_METHOD == 3 )
+    {
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method curl/wget ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        return _method_curlwget( $url, $file, $quiet );
+    }
+    elsif ( $GET_METHOD == 2 )
+    {
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method LWP::UserAgent ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        return _method_lwp( $url, $file, $quiet );
+    }
+    else
+    {
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method HTTP::Tiny ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        return _method_tiny( $url, $file, $quiet );
+    }
 }
 
 # #
@@ -552,51 +552,51 @@ sub _route_url
 
 sub _with_alarm_timeout
 {
-	my ( $timeout, $code, $url ) = @_;  		# $url is optional third argument; only used for logging
-	my $url_sanitized = _url_sanitize( $url );
+    my ( $timeout, $code, $url ) = @_;  		# $url is optional third argument; only used for logging
+    my $url_sanitized = _url_sanitize( $url );
 
-	# No timeout; legacy behavior
-	if ( !defined $timeout or $timeout !~ /^\d+$/ or $timeout <= 0 )
-	{
-		ConfigServer::Logger::logfile( __PACKAGE__ . " :: No valid timeout provided; execute using default behavior without alarm protection or timeout." ) if $config{DEBUG};
-		return $code->();
-	}
+    # No timeout; legacy behavior
+    if ( !defined $timeout or $timeout !~ /^\d+$/ or $timeout <= 0 )
+    {
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: No valid timeout provided; execute using default behavior without alarm protection or timeout." ) if $config{DEBUG};
+        return $code->();
+    }
 
-	my ( $status, $text );
+    my ( $status, $text );
 
-	eval
-	{
-		local $SIG{ALRM} = sub { die "timeout\n" };
-		alarm( $timeout );
+    eval
+    {
+        local $SIG{ALRM} = sub { die "timeout\n" };
+        alarm( $timeout );
 
-		( $status, $text ) = $code->();
-		alarm( 0 );
-		1;
-	}
-	or do
-	{
-		my $err = $@ || 'unknown error';
-		alarm( 0 );
+        ( $status, $text ) = $code->();
+        alarm( 0 );
+        1;
+    }
+    or do
+    {
+        my $err = $@ || 'unknown error';
+        alarm( 0 );
 
-		if ( $err eq "timeout\n" )
-		{
-			ConfigServer::Logger::logfile(
-				__PACKAGE__ . " :: TIMEOUT after $timeout seconds for URL $url_sanitized"
-			) if $config{DEBUG};
-		}
-		else
-		{
-			ConfigServer::Logger::logfile(
-				__PACKAGE__ . " :: ERROR fetching URL $url_sanitized :: $err"
-			) if $config{DEBUG};
-		}
+        if ( $err eq "timeout\n" )
+        {
+            ConfigServer::Logger::logfile(
+                __PACKAGE__ . " :: TIMEOUT after $timeout seconds for URL $url_sanitized"
+            ) if $config{DEBUG};
+        }
+        else
+        {
+            ConfigServer::Logger::logfile(
+                __PACKAGE__ . " :: ERROR fetching URL $url_sanitized :: $err"
+            ) if $config{DEBUG};
+        }
 
-		return ( 1, "Request failed or timed out: " . _url_sanitize( $err ) );
-	};
+        return ( 1, "Request failed or timed out: " . _url_sanitize( $err ) );
+    };
 
-	ConfigServer::Logger::logfile( __PACKAGE__ . " :: Completed Request for URL $url_sanitized in under $timeout seconds" ) if $config{DEBUG};
+    ConfigServer::Logger::logfile( __PACKAGE__ . " :: Completed Request for URL $url_sanitized in under $timeout seconds" ) if $config{DEBUG};
 
-	return ( $status, $text );
+    return ( $status, $text );
 }
 
 # #
@@ -605,87 +605,87 @@ sub _with_alarm_timeout
 
 sub urlget
 {
-	my $self 	= shift;
-	my $url  	= shift;
+    my $self 	= shift;
+    my $url  	= shift;
 
-	if ( !defined $url )
-	{
-		carp "url not specified";
-		return;
-	}
+    if ( !defined $url )
+    {
+        carp "url not specified";
+        return;
+    }
 
-	# #
-	# 	Reject control chars (ASCII 0-31 and DEL 127).
-	# 	Block crlf/nul injection in URLs before any fetch runs
-	# #
+    # #
+    # 	Reject control chars (ASCII 0-31 and DEL 127).
+    # 	Block crlf/nul injection in URLs before any fetch runs
+    # #
 
-	if ( $url =~ /[\x00-\x1F\x7F]/ )
-	{
-		ConfigServer::Logger::logfile(
-			__PACKAGE__ . " :: Rejected URL containing control characters"
-		) if $config{DEBUG};
+    if ( $url =~ /[\x00-\x1F\x7F]/ )
+    {
+        ConfigServer::Logger::logfile(
+            __PACKAGE__ . " :: Rejected URL containing control characters"
+        ) if $config{DEBUG};
 
-		return ( 1, "Invalid URL: control characters not allowed" );
-	}
+        return ( 1, "Invalid URL: control characters not allowed" );
+    }
 
-	# #
-	#	Restrict URL length
-	# #
+    # #
+    #	Restrict URL length
+    # #
 
-	if ( length( $url ) > $GET_URL_LEN_MAX )
-	{
-		ConfigServer::Logger::logfile(
-			__PACKAGE__ . " :: Rejected URL exceeding maximum length (" . length( $url ) . " > $GET_URL_LEN_MAX)"
-		) if $config{DEBUG};
+    if ( length( $url ) > $GET_URL_LEN_MAX )
+    {
+        ConfigServer::Logger::logfile(
+            __PACKAGE__ . " :: Rejected URL exceeding maximum length (" . length( $url ) . " > $GET_URL_LEN_MAX)"
+        ) if $config{DEBUG};
 
-		return ( 1, "Invalid URL: exceeds maximum length" );
-	}
+        return ( 1, "Invalid URL: exceeds maximum length" );
+    }
 
-	unless ( $url =~ m{^https?://}i )
-	{
-		return ( 1, "Invalid URL: only HTTP and HTTPS URLs are allowed" );
-	}
+    unless ( $url =~ m{^https?://}i )
+    {
+        return ( 1, "Invalid URL: only HTTP and HTTPS URLs are allowed" );
+    }
 
-	my $url_sanitized = _url_sanitize( $url );
+    my $url_sanitized = _url_sanitize( $url );
 
-	my %p;
-	if ( @_ and ref( $_[0] ) eq 'HASH' )
-	{
-		%p = %{ shift() };
-	}
-	else
-	{
-		@p{qw(file quiet timeout)} = @_;
-	}
+    my %p;
+    if ( @_ and ref( $_[0] ) eq 'HASH' )
+    {
+        %p = %{ shift() };
+    }
+    else
+    {
+        @p{qw(file quiet timeout)} = @_;
+    }
 
-	# #
-	#	Reject control chars in local save path
-	# #
+    # #
+    #	Reject control chars in local save path
+    # #
 
-	if ( defined $p{file} and $p{file} ne '' and $p{file} =~ /[\x00-\x1F\x7F]/ )
-	{
-		ConfigServer::Logger::logfile(
-			__PACKAGE__ . " :: Rejected local save path containing control characters"
-		) if $config{DEBUG};
+    if ( defined $p{file} and $p{file} ne '' and $p{file} =~ /[\x00-\x1F\x7F]/ )
+    {
+        ConfigServer::Logger::logfile(
+            __PACKAGE__ . " :: Rejected local save path containing control characters"
+        ) if $config{DEBUG};
 
-		return ( 1, "Invalid file path: control characters not allowed" );
-	}
+        return ( 1, "Invalid file path: control characters not allowed" );
+    }
 
-	ConfigServer::Logger::logfile(
-		__PACKAGE__ . " :: Start Request for url $url_sanitized"
-	) if $config{DEBUG};
+    ConfigServer::Logger::logfile(
+        __PACKAGE__ . " :: Start Request for url $url_sanitized"
+    ) if $config{DEBUG};
 
-	my ( $status, $text ) = _with_alarm_timeout(
-		$p{timeout},
-		sub { _route_url( $url, $p{file}, $p{quiet} ) },
-		$url
-	);
+    my ( $status, $text ) = _with_alarm_timeout(
+        $p{timeout},
+        sub { _route_url( $url, $p{file}, $p{quiet} ) },
+        $url
+    );
 
-	ConfigServer::Logger::logfile(
-		__PACKAGE__ . " :: Completed Request for url $url_sanitized"
-	) if $config{DEBUG};
+    ConfigServer::Logger::logfile(
+        __PACKAGE__ . " :: Completed Request for url $url_sanitized"
+    ) if $config{DEBUG};
 
-	return ( $status, $text );
+    return ( $status, $text );
 }
 
 1;

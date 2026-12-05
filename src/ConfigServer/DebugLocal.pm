@@ -791,6 +791,9 @@ my %STATUS_CLR =
 #   
 #   Bypasses normal Perl cleanup, destructors, and END blocks.
 #   
+#   @test       Note:           Run POSIX exit in child process, verify exit status
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::DebugLocal -e 'require POSIX; my $expected = POSIX::EXIT_FAILURE( ); my $pid = fork( ); die "Cannot fork: $!\n" if !defined( $pid ); if ( $pid == 0 ) { ConfigServer::DebugLocal::diag_posix_exit( ); POSIX::_exit( 125 ); } my $waited = waitpid( $pid, 0 ); die "Cannot wait for child: $!\n" if $waited != $pid; my $actual = $? >> 8; my $status = $actual == $expected ? "OK" : "FAILED"; printf "%-24s | %-70s | %-70s | %s\n", "test", "actual", "expected", "status"; printf "%s\n", "-" x 179; printf "%-24s | %-70s | %-70s | %s\n", "exit_status", $actual, $expected, $status; printf "%-24s | %-70s | %-70s | %s\n", "complete", $status, "OK", $status; exit( $status eq "OK" ? 0 : 1 );'
+#   
 #   @params     void
 #   @return     status          undef       Test could not run
 #               error           str|undef   Failure reason
@@ -842,6 +845,9 @@ sub diag_posix_exit
 #   Return info about all detected modules.
 #   
 #   Modules without a defined $VERSION report "not defined".
+#   
+#   @test       Note:           Report loaded modules, verify DebugLocal entry
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::DebugLocal -e 'my $all_ok = 1; my $show = sub { my ( $name, $actual, $expected ) = @_; my $actual_out = defined( $actual ) ? "$actual" : "undef"; my $expected_out = defined( $expected ) ? "$expected" : "undef"; my $status = $actual_out eq $expected_out ? "OK" : "FAILED"; $all_ok = 0 if $status eq "FAILED"; printf "%-24s | %-70s | %-70s | %s\n", $name, $actual_out, $expected_out, $status; }; my $modules = ConfigServer::DebugLocal::diag_modules_report( ); my ( $debuglocal ) = grep { $_->{module} eq "ConfigServer::DebugLocal" } @{$modules}; printf "%-24s | %-70s | %-70s | %s\n", "test", "actual", "expected", "status"; printf "%s\n", "-" x 179; $show->( "result_type", ref( $modules ), "ARRAY" ); $show->( "module_count", @{$modules} > 0 ? "nonzero" : "zero", "nonzero" ); $show->( "debuglocal_found", defined( $debuglocal ) ? "yes" : "no", "yes" ); $show->( "debuglocal_file", defined( $debuglocal ) ? $debuglocal->{file} : undef, $INC{"ConfigServer/DebugLocal.pm"} ); $show->( "debuglocal_version", defined( $debuglocal ) ? $debuglocal->{version} : undef, "$ConfigServer::DebugLocal::VERSION" ); $show->( "complete", $all_ok ? "OK" : "FAILED", "OK" ); exit( $all_ok ? 0 : 1 );'
 #   
 #   @params     void
 #   @return     modules         arrayref    Loaded module info
