@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.23.2026
+#   @updated            12.06.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -3959,6 +3959,16 @@ sub printcmd
 	while ( <$childout> )
 	{
 		$_ = strip_ansi( $_ );
+
+        # #
+        #   Handle \r like terminal does; keep only text after last \r.
+        #   
+        #   Browsers turn \r into newline, and causes double spaced output
+        # #
+
+        s/\r\n/\n/g;
+        s/^.*\r//s;
+
 		print html_escape( $_ );
 		$text .= $_;
 	}
