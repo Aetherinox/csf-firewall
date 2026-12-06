@@ -120,6 +120,9 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `9999`   | ✅  |     | [Stash](https://github.com/stashapp/stash) |
 | `10000`  | ✅  |     | [Webmin](https://webmin.com/) control panel |
 | `11211`  | ✅  | ✅  | [Memcached](https://memcached.org) |
+| `21115`  | ✅  |     | [RustDesk](https://rustdesk.com/) RDP NAT Type Test |
+| `21116`  | ✅  | ✅  | [RustDesk](https://rustdesk.com/) RDP Device Registration / NAT hole punching |
+| `21117`  | ✅  |     | [RustDesk](https://rustdesk.com/) RDP Relay Traffic |
 | `22067`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
 | `22070`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
 | `22000`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
@@ -127,9 +130,9 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `24441`  | ✅  | ✅  | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) internal services / [Spamassassin](https://spamassassin.apache.org/) Pyzor |
 | `32400`  | ✅  |     | [Plesk](https://plesk.com/) |
 | `34400`  | ✅  |     | [Threadfin](https://github.com/Threadfin/Threadfin) |
-| `50001`  |     | ✅   | [AnyDesk](https://anydesk.com) Discovery - Identify devices on the local network |
-| `50002`  |     | ✅   | [AnyDesk](https://anydesk.com) Discovery - Identify devices on the local network |
-| `50003`  |     | ✅   | [AnyDesk](https://anydesk.com) Discovery - Identify devices on the local network |
+| `50001`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
+| `50002`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
+| `50003`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
 
 <br />
 
