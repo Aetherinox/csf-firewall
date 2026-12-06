@@ -1154,7 +1154,7 @@ foreach my $server ( @downloadservers )
                 #   GET prints to stdout; redirect stdout -> file, stderr -> .error
                 # #
             
-                my $cmdline = "$get_cmd $url > $versions{ $version } 2> $versions{ $version }.error";
+                my $cmdline = "$get_cmd '$url' > $versions{ $version } 2> $versions{ $version }.error";
                 log_dbg( "[INFO]: Download file using [ ${bluel}\"$get_method\"${greym} ] with cmd [ ${bluel}\"$cmdline\"${greym} ]" );
 
                 my $raw     = system( $cmdline );           # Raw return from system()
@@ -1198,7 +1198,7 @@ foreach my $server ( @downloadservers )
 
             else
             {
-                my $cmdline = "$get_cmd $versions{ $version } $url";
+                my $cmdline = "$get_cmd $versions{ $version } '$url'";
                 log_dbg( "[INFO]: Download file using [ ${bluel}\"$get_method\"${greym} ] with cmd [ ${bluel}\"$cmdline\"${greym} ]" );
 
                 my $raw     = system( $cmdline );
