@@ -13,126 +13,208 @@ tags:
 
 The following list of ports can be referenced when setting up CSF firewall with your other applications:
 
-| Port   | TCP | UDP | Description |
-| ------ | --- | --- | ----------- |
-| `20`     | ✅  | ✅  | FTP Data (mostly TCP, rarely UDP) |
-| `21`     | ✅  | ✅  | FTP Control (mostly TCP, rarely UDP) |
-| `22`     | ✅  |     | SSH [^1] / SCP / SFTP |
-| `23`     | ✅  |     | Telnet |
-| `25`     | ✅  |     | SMTP (non-secure email sending) |
-| `26`     | ✅  |     | SMTP (non-secure email sending, alternate when 25 blocked) |
-| `37`     | ✅  | ✅  | Machine-readable time protocol (rdate) |
-| `43`     | ✅  |     | Whois |
-| `53`     | ✅  | ✅  | DNS (Pihole, AdGuard) |
-| `67`     |     | ✅  | DHCP Server  | Pihole  DHCP |
-| `68`     |     | ✅  | DHCP Client |
-| `69`     |     | ✅  | TFTP (Trivial File Transfer Protocol) |
-| `70`     | ✅  |     | Gopher |
-| `71`     | ✅  |     | Genius protocol |
-| `80`     | ✅  | ✅  | HTTP (web traffic) |
-| `88`     | ✅  | ✅  | Kerberos authentication |
-| `110`    | ✅  |     | POP3 (non-secure email retrieval) |
-| `113`    | ✅  | ✅  | Identification Protocol (Ident) (RFC 1413) |
-| `123`    |     | ✅  | NTP (Network Time Protocol) / Pihole |
-| `137`    |     | ✅  | NetBIOS Name Service (Samba name resolution) (NBNS) |
-| `138`    |     | ✅  | NetBIOS Datagram Service (Samba broadcasts) (NBDS) |
-| `139`    | ✅  |     | NetBIOS Session Service (Samba file/printer sharing) (SMB over NetBIOS) |
-| `143`    | ✅  |     | IMAP (non-secure email retrieval) |
-| `443`    | ✅  | ✅  | HTTPS / QUIC / DoH (DNS over HTTPS, HTTP/3) |
-| `445`    | ✅  |     | Microsoft-DS / SMB over TCP/IP (Samba) (Modern Windows SMB) |
-| `458`    |     |      | Apple QuickTime / Real-Time Streaming Protocol (RTSP) |
-| `465`    | ✅  |     | SMTPS (secure SMTP) |
-| `546`    |     | ✅  | DHCPv6 Client | 
-| `547`    |     | ✅  | DHCPv6 Server (Pihole, etc) |
-| `565`    | ✅  | ✅  | Whoami |
-| `566`    | ✅  | ✅  | Streettalk |
-| `587`    | ✅  |     | SMTP submission |
-| `574`    | ✅  | ✅  | FTP Software Agent System |
-| `596`    | ✅  | ✅  | SysMan Station daemon |
-| `783`    | ✅  |     | [Spamassassin](https://spamassassin.apache.org/) Razor Agent | 
-| `853`    | ✅  | ✅  | DNS over TLS (DoT) |
-| `873`    | ✅  |     | Rsync file transfer |
-| `953`    | ✅  |     | Unbound Remote control / statistics (RPC for unbound-control) | 
-| `993`    | ✅  |     | IMAPS (secure IMAP) |
-| `995`    | ✅  |     | POP3S (secure POP3) |
-| `1025`   | ✅  |     | Microsoft Remote Procedure Call |
-| `1194`   | ✅  | ✅ | [OpenVPN](https://openvpn.net/) |
-| `1241`   | ✅  | ✅  | [Nessus](https://www.tenable.com/products/nessus) security scanner |
-| `1311`   | ✅  |     | Dell OpenManage server administrator web GUI (EMC) |
-| `1337`   | ✅  |     | WASTE peer-to-peer encrypted file-sharing Program |
-| `1589`   | ✅  | ✅  | Cisco VLAN Query Protocol (VQP) | 
-| `1701`   | ✅  |     | Layer Two Tunneling Protocol Virtual Private Networking | 
-| `1723`   | ✅  | ✅ | Microsoft PPTP | 
-| `1725`   |     | ✅  | [Steam](https://store.steampowered.com/about/) Client | 
-| `1863`   | ✅  |    | [MSN Live Messenger](https://escargot.chat/download/), Xbox Live 360 | 
-| `1900`   |     | ✅  | Universal Plug and Play (UPnP) | 
-| `2049`   | ✅  | ✅  | Network File Sharing (NFS) | 
-| `2077`   | ✅  |     | [cPanel](https://cpanel.net/) Web Disk (HTTPS) / WebDAV |
-| `2078`   | ✅  |     | Web Disk (HTTP) / WebDAV |
-| `2079`   | ✅  |     | Web Disk (HTTPS) / CalDAV |
-| `2080`   | ✅  |     | Web Disk (HTTP) |
-| `2082`   | ✅  |     | [cPanel](https://cpanel.net/) (HTTP) / [CWP](https://control-webpanel.com/) User Panel (HTTP) |
-| `2083`   | ✅  |     | [cPanel](https://cpanel.net/) (HTTPS) / [CWP](https://control-webpanel.com/) User Panel (HTTPS) |
-| `2086`   | ✅  |     | [WHM](https://cpanel.net/) (HTTP) / [CWP](https://control-webpanel.com/) Admin (HTTP) |
-| `2087`   | ✅  |     | [WHM](https://cpanel.net/) (HTTPS) / [CWP](https://control-webpanel.com/) Admin (HTTPS) / Event Logging Integration (ELI) |
-| `2095`   | ✅  |     | Webmail (HTTP) |
-| `2096`   | ✅  |     | Webmail (HTTPS) |
-| `2089`   | ✅  |     | [cPanel](https://cpanel.net/) Licensing |
-| `2091`   | ✅  |     | ActiveSync | 
-| `2222`   | ✅  |     | [DirectAdmin](https://directadmin.com/) control panel |
-| `2304`   | ✅  |     | [CWP](https://control-webpanel.com/) External API SSL (HTTPS for API access) |
-| `2703`   | ✅  |     | Local [Spamassassin](https://spamassassin.apache.org/) / CSF+LFD  |
-| `3000`   | ✅  |     | [Gogs](https://gogs.io/) 🔹 [Gitea](https://about.gitea.com/) 🔹 [Grafana](https://grafana.com/) 🔹 [Jellyfin Stats ](https://github.com/CyferShepard/Jellystat) 🔹 [Linkwarden](https://linkwarden.app/) 🔹 [Obsidian LiveSync](https://github.com/vrtmrz/obsidian-livesync) 🔹 [Slink](https://github.com/andrii-kryvoviaz/slink) / [Zipline](https://github.com/diced/zipline) |
-| `3001`   | ✅  |     | [Uptime Kuma](https://github.com/louislam/uptime-kuma) / [Obsidian](https://hub.docker.com/r/linuxserver/obsidian) |
-| `3306`   | ✅  |     | [MySQL](https://hub.docker.com/_/mysql) / [MariaDB](https://hub.docker.com/_/mariadb) |
-| `3389`   | ✅  |     | Remote Desktop Protocol (RDP) |
-| `3875`   | ✅  |     | [Duplicacy](https://hub.docker.com/r/saspus/duplicacy-web) |
-| `5001`   | ✅  |     | [Dockge](https://github.com/louislam/dockge) |
-| `5224`   | ✅  |     | [Plesk](https://plesk.com/) license check |
-| `5432`   | ✅  |     | [Postgres](https://hub.docker.com/_/postgres) |
-| `5601`   | ✅  |     | [Kibana](https://elastic.co/kibana) web interface 🔹 visualization/dashboard for [Elastic Search](https://elastic.co/downloads/elasticsearch) (HTTP) |
-| `5938`   | ✅  |     | [Teamviewer](https://teamviewer.com/en-us/download/windows/) |
-| `5984 `  | ✅  |     | [CouchDB](https://hub.docker.com/_/couchdb) Clustered Mode |
-| `6077`   | ✅  |     | [Cabernet](https://github.com/cabernetwork/cabernet) |
-| `6157`   | ✅  |     | [Opengist](https://github.com/thomiceli/opengist) |
-| `6277`   | ✅  | ✅  | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) internal service |
-| `6379`   | ✅  |     | [Redis](https://hub.docker.com/_/redis) |
-| `6568`   | ✅  | ✅  | [AnyDesk](https://anydesk.com) streaming (peer-to-peer connections) |
-| `6881`   | ✅  | ✅  | [qBittorrent](https://hub.docker.com/r/linuxserver/qbittorrent) |
-| `6666`   | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) web interface |
-| `7080`   | ✅  |     | [LiteSpeed WebAdmin Console](https://litespeedtech.com/) | 
-| `8083`   | ✅  |     | [VestaCP](https://vestacp.com/) control panel |
-| `8096`   | ✅  |     | [Jellyfin](https://github.com/jellyfin/jellyfin) |
-| `8200`   | ✅  |     | [Hashicorp](https://github.com/hashicorp/vault) Vault 🔹 [Duplicati](https://github.com/duplicati/duplicati) control panel |
-| `8384`   | ✅  |     | [Syncthing](https://syncthing.net/) |
-| `8443`   | ✅  |     | [Plesk](https://plesk.com/) administrative interface (HTTPS) |
-| `8840`   | ✅  | ✅  | [WatchYourLan](https://github.com/aceberg/WatchYourLAN) |
-| `8880`   | ✅  |     | [Plesk administrative interface (HTTP)](https://plesk.com/) / [Vuetorrent](https://github.com/VueTorrent/VueTorrent) |
-| `8853`   | ✅  | ✅  | [WatchYourPorts](https://github.com/aceberg/WatchYourPorts) |
-| `9000`   | ✅  |     | [Portainer](https://portainer.io/) (HTTP) |
-| `9001`   | ✅  |     | [Portainer agent](https://hub.docker.com/r/portainer/agent) |
-| `9090`   | ✅  |     | [Prometheus](https://prometheus.io/download/) |
-| `9100`   | ✅  |     | [Prometheus](https://prometheus.io/download/) Node Exporter |
-| `9200`   | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) REST API |
-| `9300`   | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) internal cluster communication |
-| `9443`   | ✅  |     | [Portainer](https://portainer.io/) (HTTPS) |
-| `9600`   | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) monitoring API (used by X-Pack/[Elastic Search](https://elastic.co/downloads/elasticsearch) stack monitoring) |
-| `9999`   | ✅  |     | [Stash](https://github.com/stashapp/stash) |
-| `10000`  | ✅  |     | [Webmin](https://webmin.com/) control panel |
-| `11211`  | ✅  | ✅  | [Memcached](https://memcached.org) |
-| `21115`  | ✅  |     | [RustDesk](https://rustdesk.com/) RDP NAT Type Test |
-| `21116`  | ✅  | ✅  | [RustDesk](https://rustdesk.com/) RDP Device Registration / NAT hole punching |
-| `21117`  | ✅  |     | [RustDesk](https://rustdesk.com/) RDP Relay Traffic |
-| `22067`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
-| `22070`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
-| `22000`  | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server |
-| `27017`  | ✅  |     | [MongoDB](https://mongodb.com/try/download/community) |
-| `24441`  | ✅  | ✅  | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) internal services / [Spamassassin](https://spamassassin.apache.org/) Pyzor |
-| `32400`  | ✅  |     | [Plesk](https://plesk.com/) |
-| `34400`  | ✅  |     | [Threadfin](https://github.com/Threadfin/Threadfin) |
-| `50001`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
-| `50002`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
-| `50003`  |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network |
+<br />
+
+??? note "Ports used by multiple services"
+
+    The list below outlines which services commonly use each TCP or UDP port. A port may appear more than once, because multiple services can use the same port.
+
+<br />
+
+| Port      | TCP | UDP | Description                                                                                   |
+| --------- | --- | --- | --------------------------------------------------------------------------------------------- |
+| `20`      | ✅  |     | FTP Data (File Transfer Protocol)                                                             |
+| `21`      | ✅  |     | FTP Control (File Transfer Protocol)                                                          |
+| `22`      | ✅  |     | SSH [^1]                                                                                      |
+| `22`      | ✅  |     | SCP                                                                                           |
+| `22`      | ✅  |     | SFTP                                                                                          |
+| `23`      | ✅  |     | Telnet                                                                                        |
+| `25`      | ✅  |     | SMTP (Simple Mail Transfer Protocol) (Insecure)                                               |
+| `26`      | ✅  |     | SMTP (Simple Mail Transfer Protocol) (Insecure) (alternate when 25 blocked)                   |
+| `37`      | ✅  | ✅  | Machine-readable time protocol (rdate)                                                        |
+| `43`      | ✅  |     | Whois                                                                                         |
+| `53`      | ✅  | ✅  | DNS (Domain Name System)                                                                      |
+| `53`      | ✅  | ✅  | Pihole                                                                                        |
+| `53`      | ✅  | ✅  | AdGuard                                                                                       |
+| `67`      |     | ✅  | DHCP Server                                                                                   |
+| `67`      |     | ✅  | Pihole DHCP                                                                                   |
+| `68`      |     | ✅  | DHCP Client                                                                                   |
+| `69`      |     | ✅  | TFTP (Trivial File Transfer Protocol)                                                         |
+| `70`      | ✅  |     | Gopher                                                                                        |
+| `71`      | ✅  |     | Genius protocol                                                                               |
+| `80`      | ✅  |     | HTTP (Web Traffic)                                                                            |
+| `88`      | ✅  | ✅  | Kerberos Authentication                                                                       |
+| `110`     | ✅  |     | POP3 (Post Office Protocol v3) (Insecure)                                                     |
+| `111`     | ✅  | ✅  | rpcbind NFS (Network File System)                                                             |
+| `113`     | ✅  | ✅  | Identification Protocol (Ident) (RFC 1413)                                                    |
+| `123`     |     | ✅  | NTP (Network Time Protocol)                                                                   |
+| `123`     |     | ✅  | Pihole NTP (Network Time Protocol)                                                            |
+| `137`     |     | ✅  | NBNS (NetBIOS Name Service) Samba Name Resolution                                             |
+| `138`     |     | ✅  | NBDS (NetBIOS Datagram Service) Samba Broadcasts                                              |
+| `139`     | ✅  |     | NBSS (NetBIOS Session Service) Samba File/Printer Sharing (SMB over NetBIOS)                  |
+| `143`     | ✅  |     | IMAP (Internet Message Access Protocol) (Insecure)                                            |
+| `161`     |     | ✅  | SNMP (Simple Network Management Protocol)                                                     |
+| `162`     |     | ✅  | SNMP (Simple Network Management Protocol) Traps                                               |
+| `322`     | ✅  |     | RTSP (Real-Time Streaming Protocol) (RTSP over TLS) `rtsps://` (Secure)                       |
+| `389`     | ✅  |     | LDAP (Lightweight Directory Access Protocol)                                                  |
+| `443`     | ✅  |     | HTTPS (Web Traffic)                                                                           |
+| `443`     |     | ✅  | HTTP/3 (QUIC)                                                                                 |
+| `443`     | ✅  |     | DNS over HTTPS (DoH)                                                                          |
+| `443`     | ✅  |     | RTSP (Real-Time Streaming Protocol) RTSP tunneled over HTTPS (Secure)                         |
+| `445`     | ✅  |     | Microsoft-DS / SMB over TCP/IP (Samba) (Modern Windows SMB)                                   |
+| `458`     | ✅  | ✅  | Apple QuickTime                                                                               |
+| `465`     | ✅  |     | SMTPS (Secure)                                                                                |
+| `500`     |     | ✅  | IPsec (Internet Protocol Security) IKE                                                        |
+| `514`     |     | ✅  | Syslog                                                                                        |
+| `546`     |     | ✅  | DHCPv6 Client                                                                                 | 
+| `547`     |     | ✅  | DHCPv6 Server                                                                                 |
+| `547`     |     | ✅  | Pi-hole DHCPv6                                                                                |
+| `554`     | ✅  | ✅  | RTSP (Real-Time Streaming Protocol) `rtsp://` (Insecure)                                      |
+| `565`     | ✅  | ✅  | Whoami                                                                                        |
+| `566`     | ✅  | ✅  | Streettalk                                                                                    |
+| `574`     | ✅  | ✅  | FTP Software Agent System                                                                     |
+| `587`     | ✅  |     | SMTP Submission                                                                               |
+| `596`     | ✅  | ✅  | SMSD (SysMan Station Daemon)                                                                  |
+| `636`     | ✅  |     | LDAPS (Lightweight Directory Access Protocol) (LDAP over SSL/TLS) (Secure)                    |
+| `783`     | ✅  |     | [SpamAssassin](https://spamassassin.apache.org/) spamd                                        |
+| `853`     | ✅  | ✅  | DNS over TLS (DoT)                                                                            |
+| `873`     | ✅  |     | Rsync file transfer                                                                           |
+| `953`     | ✅  |     | BIND RNDC (Remote Name Daemon Control)                                                        | 
+| `990`     | ✅  |     | FTPS (File Transfer Protocol Secure) (FTP over TLS/SSL)                                       | 
+| `993`     | ✅  |     | IMAPS (secure IMAP)                                                                           |
+| `995`     | ✅  |     | POP3S (secure POP3)                                                                           |
+| `1025`    | ✅  |     | MS-RPC (Microsoft Remote Procedure Call)                                                      |
+| `1194`    | ✅  | ✅  | [OpenVPN](https://openvpn.net/)                                                               |
+| `1241`    | ✅  | ✅  | [Nessus](https://tenable.com/products/nessus) Security Scanner                                |
+| `1311`    | ✅  |     | OMSA (Dell EMC OpenManage Server Administrator) Web Interface                                 |
+| `1337`    | ✅  |     | WASTE peer-to-peer encrypted file-sharing Program                                             |
+| `1433`    | ✅  |     | MSSQL (Microsoft SQL Server)                                                                  |
+| `1589`    | ✅  | ✅  | VQP (Cisco VLAN Query Protocol)                                                               | 
+| `1701`    |     | ✅  | L2TP VPN (Layer Two Tunneling Protocol Virtual Private Networking)                            | 
+| `1723`    | ✅  |     | Microsoft PPTP VPN                                                                            | 
+| `1725`    |     | ✅  | [Steam](https://store.steampowered.com/about/) Client                                         | 
+| `1812`    |     | ✅  | RADIUS (Remote Authentication Dial-In User Service) Authentication                            | 
+| `1813`    |     | ✅  | RADIUS (Remote Authentication Dial-In User Service) Accounting                                | 
+| `1863`    | ✅  |     | [MSN Live Messenger](https://escargot.chat/download/)                                         | 
+| `1863`    | ✅  |     | Xbox Live 360                                                                                 | 
+| `1900`    |     | ✅  | Universal Plug and Play (UPnP)                                                                | 
+| `2030`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTP) Default Port                                | 
+| `2031`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTPS) Default Port                               | 
+| `2049`    | ✅  | ✅  | Network File Sharing (NFS)                                                                    | 
+| `2077`    | ✅  |     | [cPanel](https://cpanel.net/) Web Disk (HTTP)                                                 |
+| `2077`    | ✅  |     | WebDAV (HTTP)                                                                                 |
+| `2078`    | ✅  |     | [cPanel](https://cpanel.net/) Web Disk (HTTPS)                                                |
+| `2078`    | ✅  |     | WebDAV (HTTPS)                                                                                |
+| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV (HTTP)                                                   |
+| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV (HTTP)                                                  |
+| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV (HTTPS)                                                  |
+| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV (HTTPS)                                                 |
+| `2082`    | ✅  |     | [cPanel](https://cpanel.net/) (HTTP)                                                          |
+| `2082`    | ✅  |     | [CWP](https://control-webpanel.com/) User Panel (HTTP)                                        |
+| `2083`    | ✅  |     | [cPanel](https://cpanel.net/) (HTTPS)                                                         |
+| `2083`    | ✅  |     | [CWP](https://control-webpanel.com/) User Panel (HTTPS)                                       |
+| `2086`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTP) Alternative Port                            |
+| `2086`    | ✅  |     | [WHM](https://cpanel.net/) (HTTP)                                                             |
+| `2087`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTPS) Alternative Port                           |
+| `2087`    | ✅  |     | [WHM](https://cpanel.net/) (HTTPS)                                                            |
+| `2089`    | ✅  |     | [cPanel](https://cpanel.net/) Licensing                                                       |
+| `2091`    | ✅  |     | ActiveSync                                                                                    |
+| `2095`    | ✅  |     | [cPanel](https://cpanel.net/) Webmail (HTTP)                                                  |
+| `2096`    | ✅  |     | [cPanel](https://cpanel.net/) Webmail (HTTPS)                                                 |
+| `2222`    | ✅  |     | [DirectAdmin](https://directadmin.com/) Control Panel                                         |
+| `2304`    | ✅  |     | [CWP](https://control-webpanel.com/) External API SSL (HTTPS for API access)                  |
+| `2375`    | ✅  |     | [Docker](https://docs.docker.com/reference/api/engine/) Engine API                            |
+| `2376`    | ✅  |     | [Docker](https://docs.docker.com/reference/api/engine/) Engine API (TLS)                      |
+| `2703`    | ✅  |     | [SpamAssassin Razor](https://spamassassin.apache.org/)                                        |
+| `3000`    | ✅  |     | [Gogs](https://gogs.io/)                                                                      |
+| `3000`    | ✅  |     | [Gitea](https://about.gitea.com/)                                                             |
+| `3000`    | ✅  |     | [Grafana](https://grafana.com/)                                                               |
+| `3000`    | ✅  |     | [Jellystat](https://github.com/CyferShepard/Jellystat)                                        |
+| `3000`    | ✅  |     | [Linkwarden](https://linkwarden.app/)                                                         |
+| `3000`    | ✅  |     | [Obsidian LiveSync](https://github.com/vrtmrz/obsidian-livesync)                              |
+| `3000`    | ✅  |     | [Slink](https://github.com/andrii-kryvoviaz/slink)                                            |
+| `3000`    | ✅  |     | [Zipline](https://github.com/diced/zipline)                                                   |
+| `3001`    | ✅  |     | [Obsidian](https://hub.docker.com/r/linuxserver/obsidian)                                     |
+| `3001`    | ✅  |     | [Uptime Kuma](https://github.com/louislam/uptime-kuma)                                        |
+| `3128`    | ✅  |     | [Squid Proxy](https://squid-cache.org/)                                                       |
+| `3306`    | ✅  |     | [MariaDB](https://hub.docker.com/_/mariadb)                                                   |
+| `3306`    | ✅  |     | [MySQL](https://hub.docker.com/_/mysql)                                                       |
+| `3389`    | ✅  |     | Remote Desktop Protocol (RDP)                                                                 |
+| `3478`    | ✅  | ✅  | STUN (Session Traversal Utilities for NAT)                                                    |
+| `3478`    | ✅  | ✅  | TURN (Traversal Using Relays around NAT)                                                      |
+| `3875`    | ✅  |     | [Duplicacy](https://hub.docker.com/r/saspus/duplicacy-web)                                    |
+| `4190`    | ✅  |     | ManageSieve                                                                                   |
+| `4500`    |     | ✅  | IPsec (Internet Protocol Security) NAT Traversal                                              |
+| `5001`    | ✅  |     | [Dockge](https://github.com/louislam/dockge)                                                  |
+| `5060`    | ✅  | ✅  | SIP (Session Initiation Protocol) Standard Call Signaling                                     |
+| `5061`    | ✅  |     | SIP (Session Initiation Protocol) Encrypted Call Signaling (SIP over TLS)                     |
+| `5224`    | ✅  |     | [Plesk](https://plesk.com/) License Check                                                     |
+| `5353`    |     | ✅  | mDNS (Multicast DNS)                                                                          |
+| `5353`    |     | ✅  | [Bonjour](https://developer.apple.com/bonjour/) (Apple)                                       |
+| `5353`    |     | ✅  | [Avahi](https://avahi.org/)                                                                   |
+| `5432`    | ✅  |     | [Postgres](https://hub.docker.com/_/postgres)                                                 |
+| `5601`    | ✅  |     | [Kibana](https://elastic.co/kibana) Web Interface (visualization/dashboard for [Elastic Search](https://elastic.co/downloads/elasticsearch)) (HTTP) |
+| `5900`    | ✅  |     | [VNC](https://tightvnc.com/) (Virtual Network Computing)                                      |
+| `5938`    | ✅  | ✅  | [Teamviewer](https://teamviewer.com/en-us/download/windows/)                                  |
+| `5984`    | ✅  |     | [CouchDB](https://hub.docker.com/_/couchdb) Clustered Mode                                    |
+| `6077`    | ✅  |     | [Cabernet](https://github.com/cabernetwork/cabernet)                                          |
+| `6157`    | ✅  |     | [Opengist](https://github.com/thomiceli/opengist)                                             |
+| `6277`    |     | ✅  | DCC (Distributed Checksum Clearinghouse)                                                      |
+| `6379`    | ✅  |     | [Redis](https://hub.docker.com/_/redis)                                                       |
+| `6443`    | ✅  |     | [Kubernetes API server](https://kubernetes.io/docs/concepts/overview/kubernetes-api/)         |
+| `6568`    | ✅  |     | [AnyDesk](https://anydesk.com) streaming (peer-to-peer connections) [^2]                      |
+| `6666`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) Web Interface HTTPS (Encrypted)       |
+| `6667`    | ✅  |     | IRC (Internet Relay Chat) HTTP (Insecure)                                                     |
+| `6697`    | ✅  |     | IRC (Internet Relay Chat) HTTPS (Secure)                                                      |
+| `6881`    | ✅  | ✅  | [qBittorrent](https://hub.docker.com/r/linuxserver/qbittorrent)                               |
+| `7080`    | ✅  |     | [LiteSpeed WebAdmin Console](https://litespeedtech.com/)                                      |
+| `8080`    | ✅  |     | HTTP (Web Traffic) Alternate                                                                  |
+| `8083`    | ✅  |     | [VestaCP](https://vestacp.com/) Control Panel                                                 |
+| `8096`    | ✅  |     | [Jellyfin](https://github.com/jellyfin/jellyfin) HTTP (Unencrypted)                           |
+| `8200`    | ✅  |     | [Duplicati](https://github.com/duplicati/duplicati) Control Panel                             |
+| `8200`    | ✅  |     | [Hashicorp](https://github.com/hashicorp/vault) Vault                                         |
+| `8384`    | ✅  |     | [Syncthing](https://syncthing.net/)                                                           |
+| `8443`    | ✅  |     | [Plesk](https://plesk.com/) Admin Interface - HTTPS (Encrypted)                               |
+| `8554`    | ✅  | ✅  | RTSP (Real-Time Streaming Protocol) Alternate Port `rtsp://` (Insecure)                       |
+| `8840`    | ✅  |     | [WatchYourLan](https://github.com/aceberg/WatchYourLAN)                                       |
+| `8853`    | ✅  |     | [WatchYourPorts](https://github.com/aceberg/WatchYourPorts)                                   |
+| `8880`    | ✅  |     | [Plesk Admin UI (HTTP)](https://plesk.com/)                                                   |
+| `8880`    | ✅  |     | [Vuetorrent](https://github.com/VueTorrent/VueTorrent)                                        |
+| `8887`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (HTTPS)             |
+| `8888`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (HTML)              |
+| `8889`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (TEXT)              |
+| `8920`    | ✅  |     | [Jellyfin](https://github.com/jellyfin/jellyfin) HTTPS (Encrypted)                            |
+| `8953`    | ✅  |     | [Unbound](https://nlnetlabs.nl/projects/unbound/download/) Remote Management Interface        |
+| `9000`    | ✅  |     | [Portainer](https://portainer.io/) HTTP (Unencrypted)                                         |
+| `9001`    | ✅  |     | [Portainer agent](https://hub.docker.com/r/portainer/agent)                                   |
+| `9090`    | ✅  |     | [Prometheus](https://prometheus.io/download/)                                                 |
+| `9100`    | ✅  |     | [Prometheus](https://prometheus.io/download/) Node Exporter                                   |
+| `9200`    | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) REST API                         |
+| `9300`    | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) Internal Cluster Communication   |
+| `9418`    | ✅  |     | Git Protocol `git://`                                                                         |
+| `9443`    | ✅  |     | [Portainer](https://portainer.io/) HTTPS (Encrypted)                                          |
+| `9600`    | ✅  |     | [Logstash](https://elastic.co/logstash) monitoring API                                        |
+| `9999`    | ✅  |     | [Stash](https://github.com/stashapp/stash)                                                    |
+| `10000`   | ✅  |     | [Webmin](https://webmin.com/) control panel                                                   |
+| `10050`   | ✅  |     | [Zabbix](https://zabbix.com/download_agents) Agent                                            |
+| `10051`   | ✅  |     | [Zabbix](https://www.zabbix.com/download) Server                                              |
+| `11211`   | ✅  | ✅  | [Memcached](https://memcached.org)                                                            |
+| `21027`   |     | ✅  | [Syncthing](https://syncthing.net/) Local Discovery                                           |
+| `21115`   | ✅  |     | [RustDesk](https://rustdesk.com/) RDP NAT Type Test                                           |
+| `21116`   | ✅  | ✅  | [RustDesk](https://rustdesk.com/) RDP Device Registration / NAT hole punching                 |
+| `21117`   | ✅  |     | [RustDesk](https://rustdesk.com/) RDP Relay Traffic                                           |
+| `22000`   | ✅  | ✅  | [Syncthing](https://syncthing.net/) File Syncing                                              |
+| `22067`   | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server                                              |
+| `22070`   | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server Status                                       |
+| `24441`   |     | ✅  | [Spamassassin](https://spamassassin.apache.org/) Pyzor                                        |
+| `25565`   | ✅  |     | [Minecraft](https://minecraft.net) Server                                                     |
+| `27017`   | ✅  |     | [MongoDB](https://mongodb.com/try/download/community)                                         |
+| `32400`   | ✅  |     | [Plex](https://plex.tv/) Media Server                                                         |
+| `34400`   | ✅  |     | [Threadfin](https://github.com/Threadfin/Threadfin)                                           |
+| `50001`   |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network          |
+| `50002`   |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network          |
+| `50003`   |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network          |
+| `51820`   |     | ✅  | [WireGuard](https://wireguard.com/) Standard Traffic Port                                     |
 
 <br />
 
@@ -186,6 +268,7 @@ The following is a list of questions a user may have regarding updates to CSF, a
     </div>
 
 [^1]: Some sources list UDP for port 22, but officially SSH only uses TCP. UDP is not standard for this service.
+[^2]: https://support.anydesk.com/docs/firewall
 
 <br />
 <br />
