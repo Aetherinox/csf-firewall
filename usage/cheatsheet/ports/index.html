@@ -3925,6 +3925,12 @@
 
 <h1 id="cheatsheet-port-list">Cheatsheet: Port List <!-- omit from toc --><a class="headerlink" data-preview="" href="#cheatsheet-port-list" title="Permanent link">¶</a></h1>
 <p>The following list of ports can be referenced when setting up <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> firewall with your other applications:</p>
+<p><br></p>
+<details class="note">
+<summary>Ports used by multiple <abbr title="In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).">services</abbr></summary>
+<p>The list below outlines which <abbr title="In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).">services</abbr> commonly use each TCP or UDP port. A port may appear more than once, because multiple <abbr title="In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).">services</abbr> can use the same port.</p>
+</details>
+<p><br></p>
 <table>
 <thead>
 <tr>
@@ -3938,20 +3944,32 @@
 <tr>
 <td><code>20</code></td>
 <td>✅</td>
-<td>✅</td>
-<td>FTP Data (mostly TCP, rarely UDP)</td>
+<td></td>
+<td>FTP Data (File Transfer Protocol)</td>
 </tr>
 <tr>
 <td><code>21</code></td>
 <td>✅</td>
-<td>✅</td>
-<td>FTP Control (mostly TCP, rarely UDP)</td>
+<td></td>
+<td>FTP Control (File Transfer Protocol)</td>
 </tr>
 <tr>
 <td><code>22</code></td>
 <td>✅</td>
 <td></td>
-<td>SSH <sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup> / SCP / SFTP</td>
+<td>SSH <sup id="fnref:1"><a class="footnote-ref" href="#fn:1">1</a></sup></td>
+</tr>
+<tr>
+<td><code>22</code></td>
+<td>✅</td>
+<td></td>
+<td>SCP</td>
+</tr>
+<tr>
+<td><code>22</code></td>
+<td>✅</td>
+<td></td>
+<td>SFTP</td>
 </tr>
 <tr>
 <td><code>23</code></td>
@@ -3963,13 +3981,13 @@
 <td><code>25</code></td>
 <td>✅</td>
 <td></td>
-<td>SMTP (non-secure email sending)</td>
+<td>SMTP (Simple Mail Transfer Protocol) (Insecure)</td>
 </tr>
 <tr>
 <td><code>26</code></td>
 <td>✅</td>
 <td></td>
-<td>SMTP (non-secure email sending, alternate when 25 blocked)</td>
+<td>SMTP (Simple Mail Transfer Protocol) (Insecure) (alternate when 25 blocked)</td>
 </tr>
 <tr>
 <td><code>37</code></td>
@@ -3987,13 +4005,31 @@
 <td><code>53</code></td>
 <td>✅</td>
 <td>✅</td>
-<td>DNS (Pihole, AdGuard)</td>
+<td>DNS (Domain Name System)</td>
+</tr>
+<tr>
+<td><code>53</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>Pihole</td>
+</tr>
+<tr>
+<td><code>53</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>AdGuard</td>
 </tr>
 <tr>
 <td><code>67</code></td>
 <td></td>
 <td>✅</td>
 <td>DHCP Server</td>
+</tr>
+<tr>
+<td><code>67</code></td>
+<td></td>
+<td>✅</td>
+<td>Pihole DHCP</td>
 </tr>
 <tr>
 <td><code>68</code></td>
@@ -4022,20 +4058,26 @@
 <tr>
 <td><code>80</code></td>
 <td>✅</td>
-<td>✅</td>
-<td>HTTP (web traffic)</td>
+<td></td>
+<td>HTTP (Web Traffic)</td>
 </tr>
 <tr>
 <td><code>88</code></td>
 <td>✅</td>
 <td>✅</td>
-<td>Kerberos authentication</td>
+<td>Kerberos Authentication</td>
 </tr>
 <tr>
 <td><code>110</code></td>
 <td>✅</td>
 <td></td>
-<td>POP3 (non-secure email retrieval)</td>
+<td>POP3 (Post Office Protocol v3) (Insecure)</td>
+</tr>
+<tr>
+<td><code>111</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>rpcbind NFS (Network File System)</td>
 </tr>
 <tr>
 <td><code>113</code></td>
@@ -4047,37 +4089,85 @@
 <td><code>123</code></td>
 <td></td>
 <td>✅</td>
-<td>NTP (Network Time Protocol) / Pihole</td>
+<td>NTP (Network Time Protocol)</td>
+</tr>
+<tr>
+<td><code>123</code></td>
+<td></td>
+<td>✅</td>
+<td>Pihole NTP (Network Time Protocol)</td>
 </tr>
 <tr>
 <td><code>137</code></td>
 <td></td>
 <td>✅</td>
-<td>NetBIOS Name Service (Samba name resolution) (NBNS)</td>
+<td>NBNS (NetBIOS Name Service) Samba Name Resolution</td>
 </tr>
 <tr>
 <td><code>138</code></td>
 <td></td>
 <td>✅</td>
-<td>NetBIOS Datagram Service (Samba broadcasts) (NBDS)</td>
+<td>NBDS (NetBIOS Datagram Service) Samba Broadcasts</td>
 </tr>
 <tr>
 <td><code>139</code></td>
 <td>✅</td>
 <td></td>
-<td>NetBIOS Session Service (Samba file/printer sharing) (SMB over NetBIOS)</td>
+<td>NBSS (NetBIOS Session Service) Samba File/Printer Sharing (SMB over NetBIOS)</td>
 </tr>
 <tr>
 <td><code>143</code></td>
 <td>✅</td>
 <td></td>
-<td>IMAP (non-secure email retrieval)</td>
+<td>IMAP (Internet Message Access Protocol) (Insecure)</td>
+</tr>
+<tr>
+<td><code>161</code></td>
+<td></td>
+<td>✅</td>
+<td>SNMP (Simple Network Management Protocol)</td>
+</tr>
+<tr>
+<td><code>162</code></td>
+<td></td>
+<td>✅</td>
+<td>SNMP (Simple Network Management Protocol) Traps</td>
+</tr>
+<tr>
+<td><code>322</code></td>
+<td>✅</td>
+<td></td>
+<td>RTSP (Real-Time Streaming Protocol) (RTSP over TLS) <code>rtsps://</code> (Secure)</td>
+</tr>
+<tr>
+<td><code>389</code></td>
+<td>✅</td>
+<td></td>
+<td>LDAP (Lightweight Directory Access Protocol)</td>
 </tr>
 <tr>
 <td><code>443</code></td>
 <td>✅</td>
+<td></td>
+<td>HTTPS (Web Traffic)</td>
+</tr>
+<tr>
+<td><code>443</code></td>
+<td></td>
 <td>✅</td>
-<td>HTTPS / QUIC / DoH (DNS over HTTPS, HTTP/3)</td>
+<td>HTTP/3 (QUIC)</td>
+</tr>
+<tr>
+<td><code>443</code></td>
+<td>✅</td>
+<td></td>
+<td>DNS over HTTPS (DoH)</td>
+</tr>
+<tr>
+<td><code>443</code></td>
+<td>✅</td>
+<td></td>
+<td>RTSP (Real-Time Streaming Protocol) RTSP tunneled over HTTPS (Secure)</td>
 </tr>
 <tr>
 <td><code>445</code></td>
@@ -4087,15 +4177,27 @@
 </tr>
 <tr>
 <td><code>458</code></td>
-<td></td>
-<td></td>
-<td>Apple QuickTime / Real-Time Streaming Protocol (RTSP)</td>
+<td>✅</td>
+<td>✅</td>
+<td>Apple QuickTime</td>
 </tr>
 <tr>
 <td><code>465</code></td>
 <td>✅</td>
 <td></td>
-<td>SMTPS (secure SMTP)</td>
+<td>SMTPS (Secure)</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td></td>
+<td>✅</td>
+<td>IPsec (Internet Protocol Security) IKE</td>
+</tr>
+<tr>
+<td><code>514</code></td>
+<td></td>
+<td>✅</td>
+<td>Syslog</td>
 </tr>
 <tr>
 <td><code>546</code></td>
@@ -4107,7 +4209,19 @@
 <td><code>547</code></td>
 <td></td>
 <td>✅</td>
-<td>DHCPv6 Server (Pihole, etc)</td>
+<td>DHCPv6 Server</td>
+</tr>
+<tr>
+<td><code>547</code></td>
+<td></td>
+<td>✅</td>
+<td>Pi-hole DHCPv6</td>
+</tr>
+<tr>
+<td><code>554</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>RTSP (Real-Time Streaming Protocol) <code>rtsp://</code> (Insecure)</td>
 </tr>
 <tr>
 <td><code>565</code></td>
@@ -4122,28 +4236,34 @@
 <td>Streettalk</td>
 </tr>
 <tr>
-<td><code>587</code></td>
-<td>✅</td>
-<td></td>
-<td>SMTP submission</td>
-</tr>
-<tr>
 <td><code>574</code></td>
 <td>✅</td>
 <td>✅</td>
 <td>FTP Software Agent System</td>
 </tr>
 <tr>
+<td><code>587</code></td>
+<td>✅</td>
+<td></td>
+<td>SMTP Submission</td>
+</tr>
+<tr>
 <td><code>596</code></td>
 <td>✅</td>
 <td>✅</td>
-<td>SysMan Station daemon</td>
+<td>SMSD (SysMan Station Daemon)</td>
+</tr>
+<tr>
+<td><code>636</code></td>
+<td>✅</td>
+<td></td>
+<td>LDAPS (Lightweight Directory Access Protocol) (LDAP over SSL/TLS) (Secure)</td>
 </tr>
 <tr>
 <td><code>783</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://spamassassin.apache.org/">Spamassassin</a> Razor Agent</td>
+<td><a href="https://spamassassin.apache.org/">SpamAssassin</a> spamd</td>
 </tr>
 <tr>
 <td><code>853</code></td>
@@ -4161,7 +4281,13 @@
 <td><code>953</code></td>
 <td>✅</td>
 <td></td>
-<td>Unbound Remote control / statistics (RPC for unbound-control)</td>
+<td>BIND RNDC (Remote Name Daemon Control)</td>
+</tr>
+<tr>
+<td><code>990</code></td>
+<td>✅</td>
+<td></td>
+<td>FTPS (File Transfer Protocol Secure) (FTP over TLS/SSL)</td>
 </tr>
 <tr>
 <td><code>993</code></td>
@@ -4179,7 +4305,7 @@
 <td><code>1025</code></td>
 <td>✅</td>
 <td></td>
-<td>Microsoft Remote Procedure Call</td>
+<td>MS-RPC (Microsoft Remote Procedure Call)</td>
 </tr>
 <tr>
 <td><code>1194</code></td>
@@ -4191,13 +4317,13 @@
 <td><code>1241</code></td>
 <td>✅</td>
 <td>✅</td>
-<td><a href="https://www.tenable.com/products/nessus">Nessus</a> security scanner</td>
+<td><a href="https://tenable.com/products/nessus">Nessus</a> Security Scanner</td>
 </tr>
 <tr>
 <td><code>1311</code></td>
 <td>✅</td>
 <td></td>
-<td>Dell OpenManage server administrator web GUI (EMC)</td>
+<td>OMSA (Dell EMC OpenManage Server Administrator) Web Interface</td>
 </tr>
 <tr>
 <td><code>1337</code></td>
@@ -4206,22 +4332,28 @@
 <td>WASTE peer-to-peer encrypted file-sharing Program</td>
 </tr>
 <tr>
+<td><code>1433</code></td>
+<td>✅</td>
+<td></td>
+<td>MSSQL (Microsoft SQL Server)</td>
+</tr>
+<tr>
 <td><code>1589</code></td>
 <td>✅</td>
 <td>✅</td>
-<td>Cisco VLAN Query Protocol (VQP)</td>
+<td>VQP (Cisco VLAN Query Protocol)</td>
 </tr>
 <tr>
 <td><code>1701</code></td>
-<td>✅</td>
 <td></td>
-<td>Layer Two Tunneling Protocol Virtual Private Networking</td>
+<td>✅</td>
+<td>L2TP VPN (Layer Two Tunneling Protocol Virtual Private Networking)</td>
 </tr>
 <tr>
 <td><code>1723</code></td>
 <td>✅</td>
-<td>✅</td>
-<td>Microsoft PPTP</td>
+<td></td>
+<td>Microsoft PPTP VPN</td>
 </tr>
 <tr>
 <td><code>1725</code></td>
@@ -4230,16 +4362,46 @@
 <td><a href="https://store.steampowered.com/about/">Steam</a> Client</td>
 </tr>
 <tr>
+<td><code>1812</code></td>
+<td></td>
+<td>✅</td>
+<td>RADIUS (Remote Authentication Dial-In User Service) Authentication</td>
+</tr>
+<tr>
+<td><code>1813</code></td>
+<td></td>
+<td>✅</td>
+<td>RADIUS (Remote Authentication Dial-In User Service) Accounting</td>
+</tr>
+<tr>
 <td><code>1863</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://escargot.chat/download/">MSN Live Messenger</a>, Xbox Live 360</td>
+<td><a href="https://escargot.chat/download/">MSN Live Messenger</a></td>
+</tr>
+<tr>
+<td><code>1863</code></td>
+<td>✅</td>
+<td></td>
+<td>Xbox Live 360</td>
 </tr>
 <tr>
 <td><code>1900</code></td>
 <td></td>
 <td>✅</td>
 <td>Universal Plug and Play (UPnP)</td>
+</tr>
+<tr>
+<td><code>2030</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTP) Default Port</td>
+</tr>
+<tr>
+<td><code>2031</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTPS) Default Port</td>
 </tr>
 <tr>
 <td><code>2049</code></td>
@@ -4251,61 +4413,97 @@
 <td><code>2077</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> Web Disk (HTTPS) / WebDAV</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> Web Disk (HTTP)</td>
+</tr>
+<tr>
+<td><code>2077</code></td>
+<td>✅</td>
+<td></td>
+<td>WebDAV (HTTP)</td>
 </tr>
 <tr>
 <td><code>2078</code></td>
 <td>✅</td>
 <td></td>
-<td>Web Disk (HTTP) / WebDAV</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> Web Disk (HTTPS)</td>
+</tr>
+<tr>
+<td><code>2078</code></td>
+<td>✅</td>
+<td></td>
+<td>WebDAV (HTTPS)</td>
 </tr>
 <tr>
 <td><code>2079</code></td>
 <td>✅</td>
 <td></td>
-<td>Web Disk (HTTPS) / CalDAV</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> CalDAV (HTTP)</td>
+</tr>
+<tr>
+<td><code>2079</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> CardDAV (HTTP)</td>
 </tr>
 <tr>
 <td><code>2080</code></td>
 <td>✅</td>
 <td></td>
-<td>Web Disk (HTTP)</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> CalDAV (HTTPS)</td>
+</tr>
+<tr>
+<td><code>2080</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> CardDAV (HTTPS)</td>
 </tr>
 <tr>
 <td><code>2082</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> (HTTP) / <a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> User Panel (HTTP)</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> (HTTP)</td>
+</tr>
+<tr>
+<td><code>2082</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> User Panel (HTTP)</td>
 </tr>
 <tr>
 <td><code>2083</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> (HTTPS) / <a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> User Panel (HTTPS)</td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> (HTTPS)</td>
+</tr>
+<tr>
+<td><code>2083</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> User Panel (HTTPS)</td>
 </tr>
 <tr>
 <td><code>2086</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://cpanel.net/"><abbr title="WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.">WHM</abbr></a> (HTTP) / <a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTP)</td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTP) Alternative Port</td>
+</tr>
+<tr>
+<td><code>2086</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://cpanel.net/"><abbr title="WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.">WHM</abbr></a> (HTTP)</td>
 </tr>
 <tr>
 <td><code>2087</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://cpanel.net/"><abbr title="WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.">WHM</abbr></a> (HTTPS) / <a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTPS) / Event Logging Integration (ELI)</td>
+<td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> Admin (HTTPS) Alternative Port</td>
 </tr>
 <tr>
-<td><code>2095</code></td>
+<td><code>2087</code></td>
 <td>✅</td>
 <td></td>
-<td>Webmail (HTTP)</td>
-</tr>
-<tr>
-<td><code>2096</code></td>
-<td>✅</td>
-<td></td>
-<td>Webmail (HTTPS)</td>
+<td><a href="https://cpanel.net/"><abbr title="WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.">WHM</abbr></a> (HTTPS)</td>
 </tr>
 <tr>
 <td><code>2089</code></td>
@@ -4320,10 +4518,22 @@
 <td>ActiveSync</td>
 </tr>
 <tr>
+<td><code>2095</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> Webmail (HTTP)</td>
+</tr>
+<tr>
+<td><code>2096</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://cpanel.net/"><abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr></a> Webmail (HTTPS)</td>
+</tr>
+<tr>
 <td><code>2222</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://directadmin.com/">DirectAdmin</a> control panel</td>
+<td><a href="https://directadmin.com/">DirectAdmin</a> Control Panel</td>
 </tr>
 <tr>
 <td><code>2304</code></td>
@@ -4332,28 +4542,100 @@
 <td><a href="https://control-webpanel.com/"><abbr title="Control Web Panel (CWP)">CWP</abbr></a> External API SSL (HTTPS for API access)</td>
 </tr>
 <tr>
+<td><code>2375</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://docs.docker.com/reference/api/engine/"><abbr title="An open-source platform that automates deploying, scaling, and managing applications inside lightweight, portable containers.">Docker</abbr></a> Engine API</td>
+</tr>
+<tr>
+<td><code>2376</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://docs.docker.com/reference/api/engine/"><abbr title="An open-source platform that automates deploying, scaling, and managing applications inside lightweight, portable containers.">Docker</abbr></a> Engine API (TLS)</td>
+</tr>
+<tr>
 <td><code>2703</code></td>
 <td>✅</td>
 <td></td>
-<td>Local <a href="https://spamassassin.apache.org/">Spamassassin</a> / <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr>+<abbr title="Login Failure Daemon">LFD</abbr></td>
+<td><a href="https://spamassassin.apache.org/">SpamAssassin Razor</a></td>
 </tr>
 <tr>
 <td><code>3000</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://gogs.io/">Gogs</a> 🔹 <a href="https://about.gitea.com/">Gitea</a> 🔹 <a href="https://grafana.com/">Grafana</a> 🔹 <a href="https://github.com/CyferShepard/Jellystat">Jellyfin Stats </a> 🔹 <a href="https://linkwarden.app/">Linkwarden</a> 🔹 <a href="https://github.com/vrtmrz/obsidian-livesync">Obsidian LiveSync</a> 🔹 <a href="https://github.com/andrii-kryvoviaz/slink">Slink</a> / <a href="https://github.com/diced/zipline">Zipline</a></td>
+<td><a href="https://gogs.io/">Gogs</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://about.gitea.com/">Gitea</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://grafana.com/">Grafana</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/CyferShepard/Jellystat">Jellystat</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://linkwarden.app/">Linkwarden</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/vrtmrz/obsidian-livesync">Obsidian LiveSync</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/andrii-kryvoviaz/slink">Slink</a></td>
+</tr>
+<tr>
+<td><code>3000</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/diced/zipline">Zipline</a></td>
 </tr>
 <tr>
 <td><code>3001</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://github.com/louislam/uptime-kuma">Uptime Kuma</a> / <a href="https://hub.docker.com/r/linuxserver/obsidian">Obsidian</a></td>
+<td><a href="https://hub.docker.com/r/linuxserver/obsidian">Obsidian</a></td>
+</tr>
+<tr>
+<td><code>3001</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/louislam/uptime-kuma">Uptime Kuma</a></td>
+</tr>
+<tr>
+<td><code>3128</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://squid-cache.org/">Squid Proxy</a></td>
 </tr>
 <tr>
 <td><code>3306</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://hub.docker.com/_/mysql">MySQL</a> / <a href="https://hub.docker.com/_/mariadb">MariaDB</a></td>
+<td><a href="https://hub.docker.com/_/mariadb">MariaDB</a></td>
+</tr>
+<tr>
+<td><code>3306</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://hub.docker.com/_/mysql">MySQL</a></td>
 </tr>
 <tr>
 <td><code>3389</code></td>
@@ -4362,10 +4644,34 @@
 <td>Remote Desktop Protocol (RDP)</td>
 </tr>
 <tr>
+<td><code>3478</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>STUN (Session Traversal Utilities for NAT)</td>
+</tr>
+<tr>
+<td><code>3478</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>TURN (Traversal Using Relays around NAT)</td>
+</tr>
+<tr>
 <td><code>3875</code></td>
 <td>✅</td>
 <td></td>
 <td><a href="https://hub.docker.com/r/saspus/duplicacy-web">Duplicacy</a></td>
+</tr>
+<tr>
+<td><code>4190</code></td>
+<td>✅</td>
+<td></td>
+<td>ManageSieve</td>
+</tr>
+<tr>
+<td><code>4500</code></td>
+<td></td>
+<td>✅</td>
+<td>IPsec (Internet Protocol Security) NAT Traversal</td>
 </tr>
 <tr>
 <td><code>5001</code></td>
@@ -4374,10 +4680,40 @@
 <td><a href="https://github.com/louislam/dockge">Dockge</a></td>
 </tr>
 <tr>
+<td><code>5060</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>SIP (Session Initiation Protocol) Standard Call Signaling</td>
+</tr>
+<tr>
+<td><code>5061</code></td>
+<td>✅</td>
+<td></td>
+<td>SIP (Session Initiation Protocol) Encrypted Call Signaling (SIP over TLS)</td>
+</tr>
+<tr>
 <td><code>5224</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://plesk.com/">Plesk</a> license check</td>
+<td><a href="https://plesk.com/">Plesk</a> License Check</td>
+</tr>
+<tr>
+<td><code>5353</code></td>
+<td></td>
+<td>✅</td>
+<td>mDNS (Multicast DNS)</td>
+</tr>
+<tr>
+<td><code>5353</code></td>
+<td></td>
+<td>✅</td>
+<td><a href="https://developer.apple.com/bonjour/">Bonjour</a> (Apple)</td>
+</tr>
+<tr>
+<td><code>5353</code></td>
+<td></td>
+<td>✅</td>
+<td><a href="https://avahi.org/">Avahi</a></td>
 </tr>
 <tr>
 <td><code>5432</code></td>
@@ -4389,12 +4725,18 @@
 <td><code>5601</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://elastic.co/kibana">Kibana</a> web interface 🔹 visualization/dashboard for <a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a> (HTTP)</td>
+<td><a href="https://elastic.co/kibana">Kibana</a> Web Interface (visualization/dashboard for <a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a>) (HTTP)</td>
+</tr>
+<tr>
+<td><code>5900</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://tightvnc.com/">VNC</a> (Virtual Network Computing)</td>
 </tr>
 <tr>
 <td><code>5938</code></td>
 <td>✅</td>
-<td></td>
+<td>✅</td>
 <td><a href="https://teamviewer.com/en-us/download/windows/">Teamviewer</a></td>
 </tr>
 <tr>
@@ -4417,9 +4759,9 @@
 </tr>
 <tr>
 <td><code>6277</code></td>
+<td></td>
 <td>✅</td>
-<td>✅</td>
-<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> internal service</td>
+<td>DCC (Distributed Checksum Clearinghouse)</td>
 </tr>
 <tr>
 <td><code>6379</code></td>
@@ -4428,10 +4770,34 @@
 <td><a href="https://hub.docker.com/_/redis">Redis</a></td>
 </tr>
 <tr>
+<td><code>6443</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://kubernetes.io/docs/concepts/overview/kubernetes-api/"><abbr title="An open-source container orchestration system originally developed by Google; now maintained by the CNCF, designed to automate deployment, scaling, and management of containerized applications.">Kubernetes</abbr> API server</a></td>
+</tr>
+<tr>
 <td><code>6568</code></td>
 <td>✅</td>
+<td></td>
+<td><a href="https://anydesk.com">AnyDesk</a> streaming (peer-to-peer connections) <sup id="fnref:2"><a class="footnote-ref" href="#fn:2">2</a></sup></td>
+</tr>
+<tr>
+<td><code>6666</code></td>
 <td>✅</td>
-<td><a href="https://anydesk.com">AnyDesk</a> streaming (peer-to-peer connections)</td>
+<td></td>
+<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> Web Interface HTTPS (Encrypted)</td>
+</tr>
+<tr>
+<td><code>6667</code></td>
+<td>✅</td>
+<td></td>
+<td>IRC (Internet Relay Chat) HTTP (Insecure)</td>
+</tr>
+<tr>
+<td><code>6697</code></td>
+<td>✅</td>
+<td></td>
+<td>IRC (Internet Relay Chat) HTTPS (Secure)</td>
 </tr>
 <tr>
 <td><code>6881</code></td>
@@ -4440,34 +4806,40 @@
 <td><a href="https://hub.docker.com/r/linuxserver/qbittorrent">qBittorrent</a></td>
 </tr>
 <tr>
-<td><code>6666</code></td>
-<td>✅</td>
-<td></td>
-<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> web interface</td>
-</tr>
-<tr>
 <td><code>7080</code></td>
 <td>✅</td>
 <td></td>
 <td><a href="https://litespeedtech.com/">LiteSpeed WebAdmin Console</a></td>
 </tr>
 <tr>
+<td><code>8080</code></td>
+<td>✅</td>
+<td></td>
+<td>HTTP (Web Traffic) Alternate</td>
+</tr>
+<tr>
 <td><code>8083</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://vestacp.com/">VestaCP</a> control panel</td>
+<td><a href="https://vestacp.com/">VestaCP</a> Control Panel</td>
 </tr>
 <tr>
 <td><code>8096</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://github.com/jellyfin/jellyfin">Jellyfin</a></td>
+<td><a href="https://github.com/jellyfin/jellyfin">Jellyfin</a> HTTP (Unencrypted)</td>
 </tr>
 <tr>
 <td><code>8200</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://github.com/hashicorp/vault">Hashicorp</a> Vault 🔹 <a href="https://github.com/duplicati/duplicati">Duplicati</a> control panel</td>
+<td><a href="https://github.com/duplicati/duplicati">Duplicati</a> Control Panel</td>
+</tr>
+<tr>
+<td><code>8200</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/hashicorp/vault">Hashicorp</a> Vault</td>
 </tr>
 <tr>
 <td><code>8384</code></td>
@@ -4479,31 +4851,73 @@
 <td><code>8443</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://plesk.com/">Plesk</a> administrative interface (HTTPS)</td>
+<td><a href="https://plesk.com/">Plesk</a> Admin Interface - HTTPS (Encrypted)</td>
+</tr>
+<tr>
+<td><code>8554</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>RTSP (Real-Time Streaming Protocol) Alternate Port <code>rtsp://</code> (Insecure)</td>
 </tr>
 <tr>
 <td><code>8840</code></td>
 <td>✅</td>
-<td>✅</td>
+<td></td>
 <td><a href="https://github.com/aceberg/WatchYourLAN">WatchYourLan</a></td>
+</tr>
+<tr>
+<td><code>8853</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/aceberg/WatchYourPorts">WatchYourPorts</a></td>
 </tr>
 <tr>
 <td><code>8880</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://plesk.com/">Plesk administrative interface (HTTP)</a> / <a href="https://github.com/VueTorrent/VueTorrent">Vuetorrent</a></td>
+<td><a href="https://plesk.com/">Plesk Admin UI (HTTP)</a></td>
 </tr>
 <tr>
-<td><code>8853</code></td>
+<td><code>8880</code></td>
 <td>✅</td>
+<td></td>
+<td><a href="https://github.com/VueTorrent/VueTorrent">Vuetorrent</a></td>
+</tr>
+<tr>
+<td><code>8887</code></td>
 <td>✅</td>
-<td><a href="https://github.com/aceberg/WatchYourPorts">WatchYourPorts</a></td>
+<td></td>
+<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> MESSENGER Service (HTTPS)</td>
+</tr>
+<tr>
+<td><code>8888</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> MESSENGER Service (<abbr title="Hyper Text Markup Language">HTML</abbr>)</td>
+</tr>
+<tr>
+<td><code>8889</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> MESSENGER Service (TEXT)</td>
+</tr>
+<tr>
+<td><code>8920</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://github.com/jellyfin/jellyfin">Jellyfin</a> HTTPS (Encrypted)</td>
+</tr>
+<tr>
+<td><code>8953</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://nlnetlabs.nl/projects/unbound/download/">Unbound</a> Remote Management Interface</td>
 </tr>
 <tr>
 <td><code>9000</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://portainer.io/">Portainer</a> (HTTP)</td>
+<td><a href="https://portainer.io/">Portainer</a> HTTP (Unencrypted)</td>
 </tr>
 <tr>
 <td><code>9001</code></td>
@@ -4533,19 +4947,25 @@
 <td><code>9300</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a> internal cluster communication</td>
+<td><a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a> Internal Cluster Communication</td>
+</tr>
+<tr>
+<td><code>9418</code></td>
+<td>✅</td>
+<td></td>
+<td>Git Protocol <code>git://</code></td>
 </tr>
 <tr>
 <td><code>9443</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://portainer.io/">Portainer</a> (HTTPS)</td>
+<td><a href="https://portainer.io/">Portainer</a> HTTPS (Encrypted)</td>
 </tr>
 <tr>
 <td><code>9600</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a> monitoring API (used by X-Pack/<a href="https://elastic.co/downloads/elasticsearch">Elastic Search</a> stack monitoring)</td>
+<td><a href="https://elastic.co/logstash">Logstash</a> monitoring API</td>
 </tr>
 <tr>
 <td><code>9999</code></td>
@@ -4560,10 +4980,28 @@
 <td><a href="https://webmin.com/">Webmin</a> control panel</td>
 </tr>
 <tr>
+<td><code>10050</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://zabbix.com/download_agents">Zabbix</a> Agent</td>
+</tr>
+<tr>
+<td><code>10051</code></td>
+<td>✅</td>
+<td></td>
+<td><a href="https://www.zabbix.com/download">Zabbix</a> Server</td>
+</tr>
+<tr>
 <td><code>11211</code></td>
 <td>✅</td>
 <td>✅</td>
 <td><a href="https://memcached.org">Memcached</a></td>
+</tr>
+<tr>
+<td><code>21027</code></td>
+<td></td>
+<td>✅</td>
+<td><a href="https://syncthing.net/">Syncthing</a> Local Discovery</td>
 </tr>
 <tr>
 <td><code>21115</code></td>
@@ -4584,6 +5022,12 @@
 <td><a href="https://rustdesk.com/">RustDesk</a> RDP Relay Traffic</td>
 </tr>
 <tr>
+<td><code>22000</code></td>
+<td>✅</td>
+<td>✅</td>
+<td><a href="https://syncthing.net/">Syncthing</a> File Syncing</td>
+</tr>
+<tr>
 <td><code>22067</code></td>
 <td>✅</td>
 <td></td>
@@ -4593,13 +5037,19 @@
 <td><code>22070</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://syncthing.net/">Syncthing</a> Relay Server</td>
+<td><a href="https://syncthing.net/">Syncthing</a> Relay Server Status</td>
 </tr>
 <tr>
-<td><code>22000</code></td>
+<td><code>24441</code></td>
+<td></td>
+<td>✅</td>
+<td><a href="https://spamassassin.apache.org/">Spamassassin</a> Pyzor</td>
+</tr>
+<tr>
+<td><code>25565</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://syncthing.net/">Syncthing</a> Relay Server</td>
+<td><a href="https://minecraft.net">Minecraft</a> Server</td>
 </tr>
 <tr>
 <td><code>27017</code></td>
@@ -4608,16 +5058,10 @@
 <td><a href="https://mongodb.com/try/download/community">MongoDB</a></td>
 </tr>
 <tr>
-<td><code>24441</code></td>
-<td>✅</td>
-<td>✅</td>
-<td><a href="https://github.com/Aetherinox/csf-firewall"><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> / <abbr title="Login Failure Daemon">LFD</abbr></a> internal <abbr title="In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).">services</abbr> / <a href="https://spamassassin.apache.org/">Spamassassin</a> Pyzor</td>
-</tr>
-<tr>
 <td><code>32400</code></td>
 <td>✅</td>
 <td></td>
-<td><a href="https://plesk.com/">Plesk</a></td>
+<td><a href="https://plex.tv/">Plex</a> Media Server</td>
 </tr>
 <tr>
 <td><code>34400</code></td>
@@ -4642,6 +5086,12 @@
 <td></td>
 <td>✅</td>
 <td><a href="https://anydesk.com">AnyDesk</a> RDP Discovery - Identify devices on the local network</td>
+</tr>
+<tr>
+<td><code>51820</code></td>
+<td></td>
+<td>✅</td>
+<td><a href="https://wireguard.com/">WireGuard</a> Standard Traffic Port</td>
 </tr>
 </tbody>
 </table>
@@ -4720,6 +5170,9 @@
 <li id="fn:1">
 <p>Some sources list UDP for port 22, but officially SSH only uses TCP. UDP is not standard for this service.&nbsp;<a class="footnote-backref" data-preview="" href="#fnref:1" title="Jump back to footnote 1 in the text">↩</a></p>
 </li>
+<li id="fn:2">
+<p><a href="https://support.anydesk.com/docs/firewall">https://support.anydesk.com/docs/firewall</a>&nbsp;<a class="footnote-backref" data-preview="" href="#fnref:2" title="Jump back to footnote 2 in the text">↩</a></p>
+</li>
 </ol>
 </div>
 
@@ -4742,7 +5195,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1-2.1-2M12.5 7v5.2l4 2.4-1 1L11 13V7h1.5M11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2v1.8Z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 6, 2026 00:36:45 UTC"><span class="timeago" datetime="2026-12-06T00:36:45+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 6, 2026 00:36:45 UTC">2026-12-06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 6, 2026 03:59:19 UTC"><span class="timeago" datetime="2026-12-06T03:59:19+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 6, 2026 03:59:19 UTC">2026-12-06</span>
   </span>
 
     
