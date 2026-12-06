@@ -23,32 +23,32 @@ The following list of ports can be referenced when setting up CSF firewall with 
 
 | Port      | TCP | UDP | Description                                                                                   |
 | --------- | --- | --- | --------------------------------------------------------------------------------------------- |
-| `20`      | ✅  |     | FTP Data (File Transfer Protocol)                                                             |
-| `21`      | ✅  |     | FTP Control (File Transfer Protocol)                                                          |
-| `22`      | ✅  |     | SSH [^1]                                                                                      |
+| `20`      | ✅  |[^4] | FTP Data (File Transfer Protocol)                                                             |
+| `21`      | ✅  |[^4] | FTP Control (File Transfer Protocol)                                                          |
+| `22`      | ✅  |[^4] | SSH [^1]                                                                                      |
 | `22`      | ✅  |     | SCP                                                                                           |
 | `22`      | ✅  |     | SFTP                                                                                          |
-| `23`      | ✅  |     | Telnet                                                                                        |
-| `25`      | ✅  |     | SMTP (Simple Mail Transfer Protocol) (Insecure)                                               |
+| `23`      | ✅  |[^4] | Telnet                                                                                        |
+| `25`      | ✅  |[^4] | SMTP (Simple Mail Transfer Protocol) (Insecure)                                               |
 | `26`      | ✅  |     | SMTP (Simple Mail Transfer Protocol) (Insecure) (alternate when 25 blocked)                   |
-| `37`      | ✅  | ✅  | Machine-readable time protocol (rdate)                                                        |
-| `43`      | ✅  |     | Whois                                                                                         |
+| `37`      | ✅  | ✅  | TIME Protocol (RFC 868) (rdate) (Legacy, replaced by NTP)                                     |
+| `43`      | ✅  |[^4] | Whois                                                                                         |
 | `53`      | ✅  | ✅  | DNS (Domain Name System)                                                                      |
-| `53`      | ✅  | ✅  | Pihole                                                                                        |
-| `53`      | ✅  | ✅  | AdGuard                                                                                       |
+| `53`      | ✅  | ✅  | DNS Pihole                                                                                    |
+| `53`      | ✅  | ✅  | DNS AdGuard                                                                                   |
 | `67`      |     | ✅  | DHCP Server                                                                                   |
 | `67`      |     | ✅  | Pihole DHCP                                                                                   |
 | `68`      |     | ✅  | DHCP Client                                                                                   |
 | `69`      |     | ✅  | TFTP (Trivial File Transfer Protocol)                                                         |
-| `70`      | ✅  |     | Gopher                                                                                        |
-| `71`      | ✅  |     | Genius protocol                                                                               |
-| `80`      | ✅  |     | HTTP (Web Traffic)                                                                            |
+| `70`      | ✅  |     | Gopher (Communication Protocol)                                                               |
+| `71`      | ✅  |     | Genius Protocol                                                                               |
+| `80`      | ✅  |[^4] | HTTP (Web Traffic)                                                                            |
 | `88`      | ✅  | ✅  | Kerberos Authentication                                                                       |
 | `110`     | ✅  |     | POP3 (Post Office Protocol v3) (Insecure)                                                     |
 | `111`     | ✅  | ✅  | rpcbind NFS (Network File System)                                                             |
-| `113`     | ✅  | ✅  | Identification Protocol (Ident) (RFC 1413)                                                    |
+| `113`     | ✅  |     | Ident Protocol (Identification)                                                               |
 | `123`     |     | ✅  | NTP (Network Time Protocol)                                                                   |
-| `123`     |     | ✅  | Pihole NTP (Network Time Protocol)                                                            |
+| `123`     |     | ✅  | NTP (Network Time Protocol) Pihole                                                            |
 | `137`     |     | ✅  | NBNS (NetBIOS Name Service) Samba Name Resolution                                             |
 | `138`     |     | ✅  | NBDS (NetBIOS Datagram Service) Samba Broadcasts                                              |
 | `139`     | ✅  |     | NBSS (NetBIOS Session Service) Samba File/Printer Sharing (SMB over NetBIOS)                  |
@@ -59,11 +59,11 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `389`     | ✅  |     | LDAP (Lightweight Directory Access Protocol)                                                  |
 | `443`     | ✅  |     | HTTPS (Web Traffic)                                                                           |
 | `443`     |     | ✅  | HTTP/3 (QUIC)                                                                                 |
-| `443`     | ✅  |     | DNS over HTTPS (DoH)                                                                          |
+| `443`     | ✅  |     | DoH (DNS over HTTPS)                                                                          |
 | `443`     | ✅  |     | RTSP (Real-Time Streaming Protocol) RTSP tunneled over HTTPS (Secure)                         |
 | `445`     | ✅  |     | Microsoft-DS / SMB over TCP/IP (Samba) (Modern Windows SMB)                                   |
 | `458`     | ✅  | ✅  | Apple QuickTime                                                                               |
-| `465`     | ✅  |     | SMTPS (Secure)                                                                                |
+| `465`     | ✅  |     | SMTPS Implicit TLS (Secure)                                                                   |
 | `500`     |     | ✅  | IPsec (Internet Protocol Security) IKE                                                        |
 | `514`     |     | ✅  | Syslog                                                                                        |
 | `546`     |     | ✅  | DHCPv6 Client                                                                                 | 
@@ -73,12 +73,13 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `565`     | ✅  | ✅  | Whoami                                                                                        |
 | `566`     | ✅  | ✅  | Streettalk                                                                                    |
 | `574`     | ✅  | ✅  | FTP Software Agent System                                                                     |
-| `587`     | ✅  |     | SMTP Submission                                                                               |
+| `587`     | ✅  |     | SMTP (STARTTLS)                                                                               |
 | `596`     | ✅  | ✅  | SMSD (SysMan Station Daemon)                                                                  |
 | `636`     | ✅  |     | LDAPS (Lightweight Directory Access Protocol) (LDAP over SSL/TLS) (Secure)                    |
 | `783`     | ✅  |     | [SpamAssassin](https://spamassassin.apache.org/) spamd                                        |
-| `853`     | ✅  | ✅  | DNS over TLS (DoT)                                                                            |
-| `873`     | ✅  |     | Rsync file transfer                                                                           |
+| `853`     | ✅  | ✅  | DoT (DNS-over-TLS)                                                                            |
+| `853`     |     | ✅  | DoQ (DNS over QUIC)                                                                           |
+| `873`     | ✅  |     | RFT (Rsync File Transfer)                                                                     |
 | `953`     | ✅  |     | BIND RNDC (Remote Name Daemon Control)                                                        | 
 | `990`     | ✅  |     | FTPS (File Transfer Protocol Secure) (FTP over TLS/SSL)                                       | 
 | `993`     | ✅  |     | IMAPS (secure IMAP)                                                                           |
@@ -87,28 +88,29 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `1194`    | ✅  | ✅  | [OpenVPN](https://openvpn.net/)                                                               |
 | `1241`    | ✅  | ✅  | [Nessus](https://tenable.com/products/nessus) Security Scanner                                |
 | `1311`    | ✅  |     | OMSA (Dell EMC OpenManage Server Administrator) Web Interface                                 |
-| `1337`    | ✅  |     | WASTE peer-to-peer encrypted file-sharing Program                                             |
+| `1337`    | ✅  |     | WASTE P2P Encrypted File Sharing Program                                                      |
 | `1433`    | ✅  |     | MSSQL (Microsoft SQL Server)                                                                  |
 | `1589`    | ✅  | ✅  | VQP (Cisco VLAN Query Protocol)                                                               | 
 | `1701`    |     | ✅  | L2TP VPN (Layer Two Tunneling Protocol Virtual Private Networking)                            | 
-| `1723`    | ✅  |     | Microsoft PPTP VPN                                                                            | 
+| `1723`    | ✅  |     | Microsoft PPTP VPN (Point-to-Point Tunneling Protocol)                                        | 
 | `1725`    |     | ✅  | [Steam](https://store.steampowered.com/about/) Client                                         | 
 | `1812`    |     | ✅  | RADIUS (Remote Authentication Dial-In User Service) Authentication                            | 
 | `1813`    |     | ✅  | RADIUS (Remote Authentication Dial-In User Service) Accounting                                | 
 | `1863`    | ✅  |     | [MSN Live Messenger](https://escargot.chat/download/)                                         | 
 | `1863`    | ✅  |     | Xbox Live 360                                                                                 | 
-| `1900`    |     | ✅  | Universal Plug and Play (UPnP)                                                                | 
+| `1900`    |     | ✅  | UPnP (Universal Plug and Play)                                                                | 
 | `2030`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTP) Default Port                                | 
 | `2031`    | ✅  |     | [CWP](https://control-webpanel.com/) Admin (HTTPS) Default Port                               | 
-| `2049`    | ✅  | ✅  | Network File Sharing (NFS)                                                                    | 
+| `2049`    | ✅  | ✅  | NFS (Network File Sharing)                                                                    | 
 | `2077`    | ✅  |     | [cPanel](https://cpanel.net/) Web Disk (HTTP)                                                 |
 | `2077`    | ✅  |     | WebDAV (HTTP)                                                                                 |
 | `2078`    | ✅  |     | [cPanel](https://cpanel.net/) Web Disk (HTTPS)                                                |
 | `2078`    | ✅  |     | WebDAV (HTTPS)                                                                                |
-| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV (HTTP)                                                   |
-| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV (HTTP)                                                  |
-| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV (HTTPS)                                                  |
-| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV (HTTPS)                                                 |
+| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV Calendars (HTTP)                                         |
+| `2079`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV Contacts (HTTP)                                         |
+| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CalDAV Calendars (HTTPS)                                        |
+| `2080`    | ✅  |     | [cPanel](https://cpanel.net/) CardDAV Contacts (HTTPS)                                        |
+| `2080`    | ✅  |     | [Interworx](https://interworx.com/) Control Panel (HTTP)                                      |
 | `2082`    | ✅  |     | [cPanel](https://cpanel.net/) (HTTP)                                                          |
 | `2082`    | ✅  |     | [CWP](https://control-webpanel.com/) User Panel (HTTP)                                        |
 | `2083`    | ✅  |     | [cPanel](https://cpanel.net/) (HTTPS)                                                         |
@@ -122,9 +124,10 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `2095`    | ✅  |     | [cPanel](https://cpanel.net/) Webmail (HTTP)                                                  |
 | `2096`    | ✅  |     | [cPanel](https://cpanel.net/) Webmail (HTTPS)                                                 |
 | `2222`    | ✅  |     | [DirectAdmin](https://directadmin.com/) Control Panel                                         |
-| `2304`    | ✅  |     | [CWP](https://control-webpanel.com/) External API SSL (HTTPS for API access)                  |
+| `2304`    | ✅  |     | [CWP](https://control-webpanel.com/) External API (HTTPS for API access)                      |
 | `2375`    | ✅  |     | [Docker](https://docs.docker.com/reference/api/engine/) Engine API                            |
 | `2376`    | ✅  |     | [Docker](https://docs.docker.com/reference/api/engine/) Engine API (TLS)                      |
+| `2443`    | ✅  |     | [Interworx](https://interworx.com/) Control Panel (HTTPS)                                     |
 | `2703`    | ✅  |     | [SpamAssassin Razor](https://spamassassin.apache.org/)                                        |
 | `3000`    | ✅  |     | [Gogs](https://gogs.io/)                                                                      |
 | `3000`    | ✅  |     | [Gitea](https://about.gitea.com/)                                                             |
@@ -139,7 +142,7 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `3128`    | ✅  |     | [Squid Proxy](https://squid-cache.org/)                                                       |
 | `3306`    | ✅  |     | [MariaDB](https://hub.docker.com/_/mariadb)                                                   |
 | `3306`    | ✅  |     | [MySQL](https://hub.docker.com/_/mysql)                                                       |
-| `3389`    | ✅  |     | Remote Desktop Protocol (RDP)                                                                 |
+| `3389`    | ✅  |     | RDP (Remote Desktop Protocol)                                                                 |
 | `3478`    | ✅  | ✅  | STUN (Session Traversal Utilities for NAT)                                                    |
 | `3478`    | ✅  | ✅  | TURN (Traversal Using Relays around NAT)                                                      |
 | `3875`    | ✅  |     | [Duplicacy](https://hub.docker.com/r/saspus/duplicacy-web)                                    |
@@ -152,7 +155,7 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `5353`    |     | ✅  | mDNS (Multicast DNS)                                                                          |
 | `5353`    |     | ✅  | [Bonjour](https://developer.apple.com/bonjour/) (Apple)                                       |
 | `5353`    |     | ✅  | [Avahi](https://avahi.org/)                                                                   |
-| `5432`    | ✅  |     | [Postgres](https://hub.docker.com/_/postgres)                                                 |
+| `5432`    | ✅  |     | [PostgreSQL](https://hub.docker.com/_/postgres)                                               |
 | `5601`    | ✅  |     | [Kibana](https://elastic.co/kibana) Web Interface (visualization/dashboard for [Elastic Search](https://elastic.co/downloads/elasticsearch)) (HTTP) |
 | `5900`    | ✅  |     | [VNC](https://tightvnc.com/) (Virtual Network Computing)                                      |
 | `5938`    | ✅  | ✅  | [Teamviewer](https://teamviewer.com/en-us/download/windows/)                                  |
@@ -167,7 +170,7 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `6667`    | ✅  |     | IRC (Internet Relay Chat) HTTP (Insecure)                                                     |
 | `6697`    | ✅  |     | IRC (Internet Relay Chat) HTTPS (Secure)                                                      |
 | `6881`    | ✅  | ✅  | [qBittorrent](https://hub.docker.com/r/linuxserver/qbittorrent)                               |
-| `7080`    | ✅  |     | [LiteSpeed WebAdmin Console](https://litespeedtech.com/)                                      |
+| `7080`    | ✅  |     | [CyberPanel](https://cyberpanel.net) [LiteSpeed](https://litespeedtech.com/) WebAdmin Console |
 | `8080`    | ✅  |     | HTTP (Web Traffic) Alternate                                                                  |
 | `8083`    | ✅  |     | [VestaCP](https://vestacp.com/) Control Panel                                                 |
 | `8096`    | ✅  |     | [Jellyfin](https://github.com/jellyfin/jellyfin) HTTP (Unencrypted)                           |
@@ -178,15 +181,16 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `8554`    | ✅  | ✅  | RTSP (Real-Time Streaming Protocol) Alternate Port `rtsp://` (Insecure)                       |
 | `8840`    | ✅  |     | [WatchYourLan](https://github.com/aceberg/WatchYourLAN)                                       |
 | `8853`    | ✅  |     | [WatchYourPorts](https://github.com/aceberg/WatchYourPorts)                                   |
-| `8880`    | ✅  |     | [Plesk Admin UI (HTTP)](https://plesk.com/)                                                   |
+| `8880`    | ✅  |     | [Plesk](https://plesk.com/) Admin Interface (HTTP)                                            |
 | `8880`    | ✅  |     | [Vuetorrent](https://github.com/VueTorrent/VueTorrent)                                        |
-| `8887`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (HTTPS)             |
-| `8888`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (HTML)              |
-| `8889`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) MESSENGER Service (TEXT)              |
+| `8887`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) Messenger HTTPS (Encrypted)           |
+| `8888`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) Messenger HTML (Unencrypted)          |
+| `8889`    | ✅  |     | [CSF / LFD](https://github.com/Aetherinox/csf-firewall) Messenger TEXT (Unencrypted)          |
+| `8090`    | ✅  |     | [CyberPanel](https://cyberpanel.net) Main Dashboard / Control Panel                           |
 | `8920`    | ✅  |     | [Jellyfin](https://github.com/jellyfin/jellyfin) HTTPS (Encrypted)                            |
 | `8953`    | ✅  |     | [Unbound](https://nlnetlabs.nl/projects/unbound/download/) Remote Management Interface        |
 | `9000`    | ✅  |     | [Portainer](https://portainer.io/) HTTP (Unencrypted)                                         |
-| `9001`    | ✅  |     | [Portainer agent](https://hub.docker.com/r/portainer/agent)                                   |
+| `9001`    | ✅  |     | [Portainer Agent](https://hub.docker.com/r/portainer/agent)                                   |
 | `9090`    | ✅  |     | [Prometheus](https://prometheus.io/download/)                                                 |
 | `9100`    | ✅  |     | [Prometheus](https://prometheus.io/download/) Node Exporter                                   |
 | `9200`    | ✅  |     | [Elastic Search](https://elastic.co/downloads/elasticsearch) REST API                         |
@@ -206,10 +210,11 @@ The following list of ports can be referenced when setting up CSF firewall with 
 | `22000`   | ✅  | ✅  | [Syncthing](https://syncthing.net/) File Syncing                                              |
 | `22067`   | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server                                              |
 | `22070`   | ✅  |     | [Syncthing](https://syncthing.net/) Relay Server Status                                       |
-| `24441`   |     | ✅  | [Spamassassin](https://spamassassin.apache.org/) Pyzor                                        |
+| `24441`   |     | ✅  | [SpamAssassin](https://spamassassin.apache.org/) Pyzor                                        |
 | `25565`   | ✅  |     | [Minecraft](https://minecraft.net) Server                                                     |
 | `27017`   | ✅  |     | [MongoDB](https://mongodb.com/try/download/community)                                         |
 | `32400`   | ✅  |     | [Plex](https://plex.tv/) Media Server                                                         |
+| `33434`   |     | ✅  | Traceroute  Outbound (`33434-33523`)                                                          |
 | `34400`   | ✅  |     | [Threadfin](https://github.com/Threadfin/Threadfin)                                           |
 | `50001`   |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network          |
 | `50002`   |     | ✅  | [AnyDesk](https://anydesk.com) RDP Discovery - Identify devices on the local network          |
@@ -267,8 +272,9 @@ The following is a list of questions a user may have regarding updates to CSF, a
 
     </div>
 
-[^1]: Some sources list UDP for port 22, but officially SSH only uses TCP. UDP is not standard for this service.
-[^2]: https://support.anydesk.com/docs/firewall
+[^1]: **SSH**: Some sources list UDP for port 22, but officially SSH only uses TCP. UDP is not standard for this service.
+[^2]: **AnyDesk**: https://support.anydesk.com/docs/firewall
+[^4]: **UDP**: IANA has reserved this port for both **TCP** and **UDP** protocols, however, this service only uses TCP.
 
 <br />
 <br />
