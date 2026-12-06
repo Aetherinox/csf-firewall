@@ -2618,12 +2618,142 @@ EOD
 		print "<div><form action='$script' method='post'><input type='hidden' name='action' value='restart'><input type='submit' class='btn btn-default' value='Restart csf'></form></div>\n";
 		&renderBtnReturn;
 	}
+
+    # #
+    #   @since      v16.00
+    #   
+    #   Ability to upgrade CSF from within Web interface.
+    #   
+    #   UI_UPGRADE_DISABLE      Upgrades through UI are blocked.
+    #                           User must upgrade using command:
+    #                               sudo csf -u
+    #   
+    #   THIS_UI                 Integrated UI, served via lfd.
+    #   
+    #   When user starts upgrade, eventually lfd/csf restarts, which
+    #   stops feedback to UI Upgrade page. User no longer sees status
+    #   of the upgrade in textbox.
+    #   
+    #   Write upgrade progress as logs to /var/log/csf/csf_upgrade.log, 
+    #   and add a marker to the end of the logs when upgrade done.
+    #   
+    #   In UI, poll upgrade logs every X seconds, show the log output
+    #   until marker is hit, or unless 10 minutes have passed.
+    #   
+    #   Log polling allows user to see the status of the upgrade,
+    #   even after lfd/csf restart.
+    # #
+
 	elsif ( $FORM{action} eq "upgrade" )
 	{
-		if ( $config{THIS_UI})
+		if ( $config{UI_UPGRADE_DISABLE} )
 		{
 			print "<div>You cannot upgrade through the UI as restarting lfd will interrupt this session. You must login to the root shell to upgrade csf using:\n<p><b>csf -u</b></div>\n";
-		}
+        }
+        elsif ( $config{THIS_UI} )
+        {
+            # #
+            #   Built in UI served by LFD
+            #   
+            #   Run upgrade outside lfd so that restart cannot kill it.
+            #   Wite output to a log, poll that log from the page.
+            # #
+
+            my $log = "/var/log/csf/csf_upgrade.log";
+            unlink $log;
+
+            my $cmd = "/usr/sbin/csf -u > $log 2>&1; echo \"__CSF_UPGRADE_DONE__ (exit \$?)\" >> $log";
+
+            if ( -x "/usr/bin/systemd-run" and -d "/run/systemd/system" )
+            {
+                system( "/usr/bin/systemd-run", "--quiet", "--collect", "--unit=csf-ui-upgrade-" . time, "/bin/sh", "-c", $cmd );
+            }
+            else
+            {
+                my $pid = fork( );
+                if ( defined $pid and $pid == 0 )
+                {
+                    require POSIX;
+                    POSIX::setsid( );
+
+                    open( STDIN, "<", "/dev/null" );
+                    open( STDOUT, ">", "/dev/null" );
+                    open( STDERR, ">", "/dev/null" );
+                    exec( "/bin/sh", "-c", $cmd );
+
+                    exit 1;
+                }
+            }
+
+            print "<div><p>CSF will now upgrade in the background. The interface may briefly disconnect while LFD restarts; this page will refresh until the upgrade finishes.</p>\n";
+            &resize( "top" );
+            print "<pre class='comment' style='white-space: pre-wrap; height: 500px; overflow: auto; resize:both; clear:both' id='output'>Starting CSF upgrade ...</pre>\n";
+            &resize( "bot", 1 );
+            print <<EOF;
+<script>
+	var csf_upgrade_done        = false;
+	var csf_upgrade_start       = Date.now( );
+	var csf_upgrade_max_ms      = 10 * 60 * 1000;
+    var csf_upgrade_poll_ms     = 2000;
+    var csf_upgrade_timeout_ms  = 10000;
+
+	function csf_upgrade_dopoll( )
+	{
+		\$.ajax(
+		{
+			url:        '$script?action=upgradelog',
+			cache:      false,
+			timeout:    csf_upgrade_timeout_ms
+		})
+		.done( function ( html )
+		{
+			var doc     = new DOMParser( ).parseFromString( html, 'text/html' );
+			var el      = doc.getElementById( 'csf-upgrade-log' );
+
+			if ( !el || el.textContent === '' )
+                return;
+
+			var output = el.textContent;
+			var match  = output.match( /__CSF_UPGRADE_DONE__ \\(exit (\\d+)\\)/ );
+
+			if ( match )
+			{
+				csf_upgrade_done = true;
+				output = output.replace( /^.*__CSF_UPGRADE_DONE__.*(?:\\r?\\n|\$)/m, '' );
+
+				output += ( match[1] === '0' )
+					? '\\nUpgrade finished.'
+					: '\\nUpgrade failed (exit ' + match[1] + '). ' +
+						'See /var/log/csf/csf_upgrade.log.';
+			}
+
+			\$( '#output' ).text( output );
+			\$( '#output' ).scrollTop( \$( '#output' )[0].scrollHeight );
+		})
+		.always( function ( )
+		{
+			if ( csf_upgrade_done ) { return; }
+
+			if ( Date.now( ) - csf_upgrade_start >= csf_upgrade_max_ms )
+			{
+				var msg_timeout = '\\nUpgrade status timed out. ' +
+					'View /var/log/csf/csf_upgrade.log or reload this page.';
+
+				csf_upgrade_done = true;
+				\$( '#output' ).append( msg_timeout );
+
+				return;
+			}
+
+			setTimeout( csf_upgrade_dopoll, csf_upgrade_poll_ms );
+		});
+	}
+
+	csf_upgrade_dopoll( );
+</script>
+EOF
+			print "</div>\n";
+        }
 		else
 		{
 			print "<div><p>Upgrading csf...</p>\n";
@@ -2641,6 +2771,29 @@ EOD
 		}
 
 		&renderBtnReturn;
+	}
+	elsif ( $FORM{action} eq "upgradelog" )
+	{
+		my $log  = "/var/log/csf/csf_upgrade.log";
+		my $text = "";
+
+		if ( -e $log and open( my $IN, "<", $log ) )
+		{
+			local $/;
+			$text = <$IN>;
+			close( $IN );
+		}
+
+        # #
+        #   Handle \r like terminal does; keep only text after last \r.
+        #   
+        #   Browsers turn \r into newline, and causes double spaced output
+        # #
+
+        $text =~ s/\r\n/\n/g;
+        $text =~ s/[^\n]*\r//g;
+
+		print "<pre id='csf-upgrade-log' style='display:none'>" . html_escape( strip_ansi( $text ) ) . "</pre>\n";
 	}
 	elsif ( $FORM{action} eq "denyf" )
 	{
