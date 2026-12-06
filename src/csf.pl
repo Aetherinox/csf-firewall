@@ -4851,14 +4851,56 @@ sub doupdate
 				log_info( "Using ${bluel}Stable Channel${greym} to download update${end}" );
             }
 
-            my ($status, $text) = $urlget->urlget( $url, "/usr/src/csf.tgz" );
-
 			log_info( "Downloading CSF update from ${bluel}${url}${end}" );
 
-            if (! -z "/usr/src/csf/csf.tgz")
+            my ( $status, $text ) = $urlget->urlget( $url, "/usr/src/csf.tgz" );
+
+            # #
+            #   CSF update download failed; curl/wget returned error (eg: 500)
+            # #
+
+            if ( $status )
             {
-				log_info( "Unpacking new CSF package ${bluel}/usr/src/csf/csf.tgz${end}" );
-                system("cd /usr/src ; tar -xzf csf.tgz ; cd csf ; sh install.sh");
+                log_fail( "Could not download the CSF update, nothing was changed: ${bluel}${text}${end}" );
+                unlink( "/usr/src/csf.tgz" );
+                exit 1;
+            }
+
+            # #
+            #   Downloaded file doesn't exist; or 0 bytes
+            # #
+
+            if ( ! -s "/usr/src/csf.tgz" )
+            {
+                log_fail( "The downloaded CSF update is missing or empty; nothing was changed.${end}" );
+                unlink( "/usr/src/csf.tgz" );
+                exit 1;
+            }
+
+            # #
+            #   Downloaded file not a real .tgz archive. Server possibly sent json err.
+            # #
+
+            if ( system( "tar -tzf /usr/src/csf.tgz >/dev/null 2>&1" ) != 0 )
+            {
+                log_fail( "The downloaded CSF update is not a valid .tgz archive; nothing was changed. ${end}" );
+                unlink( "/usr/src/csf.tgz" );
+                exit 1;
+            }
+
+            # #
+            #   Download valid; unpack, run install.sh
+            #   Stops before restarting services if install fails for some reason
+            # #
+
+            if ( -s "/usr/src/csf.tgz" )
+            {
+				log_info( "Unpacking new CSF package ${bluel}/usr/src/csf.tgz${end}" );
+                if ( system( "cd /usr/src && tar -xzf csf.tgz && cd csf && sh install.sh" ) != 0 )
+                {
+                    log_fail( "The CSF update could not be installed; services were not restarted${end}" );
+                    exit 1;
+                }
 
 				log_info( "Performing housekeeping on temp files${end}" );
                 system("rm -Rfv /usr/src/csf*");
