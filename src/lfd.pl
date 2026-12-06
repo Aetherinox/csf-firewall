@@ -4906,7 +4906,29 @@ sub blockdistsmtp {
 #   404 errors; defined in csf.conf:
 #       LF_APACHE_404 = "2"
 #   
-#   Send alert (if enabled), and IP is not already blocked.
+#   Additionally sends alert (if enabled).
+#   
+#   Test functionality:
+#       1.  Server:     Open '/etc/csf/csf.conf', set:
+#                           LF_APACHE_404 = "2"
+#       2.  Server:     Make sure client IP is not in lists:
+#                           '/etc/csf/csf.ignore'
+#                           '/etc/csf/csf.allow'
+#       3.  Client:     Run in cmd prompt (pick one):
+#                           Option 1:   for /L %i in (1,1,3) do @curl.exe -s -o NUL -H "Host: csf" "http://<SERVER_IP:XX.XX.XX.XX>/lfd-404-test-%RANDOM%-%i"
+#                           Option 2:   perl -MIO::Socket::INET -e "for ( 1 .. 3 ) { IO::Socket::INET->new( PeerHost => q{<SERVER_IP:XX.XX.XX.XX>}, PeerPort => 80, Proto => q{tcp}, Timeout => 5 )->send( qq{GET /lfd-404-test HTTP/1.1\r\nHost: csf\r\nConnection: close\r\n\r\n} ); print qq{404 request sent\n}; } sleep 10;"
+#       4.  Server:     Confirm client IP was blocked and is in list /etc/csf/csf.deny':
+#                           sudo csf -g <CLIENT_IP:XX.XX.XX.XX>
+#                           sudo grep -nF '<CLIENT_IP:XX.XX.XX.XX>' '/etc/csf/csf.deny'
+#       5.  Client:     Run in cmd prompt, should see "blocked" message:
+#                           curl.exe -s -H "Host: csf" http://<SERVER_IP:XX.XX.XX.XX>/
+#       6.  Client:     Unblock client IP by going to url below and complete re-captcha
+#                           https://<SERVER_IP:XX.XX.XX.XX>:8887/
+#       7.  Server:     Client's blocked IP should be removed from:
+#                           '/etc/csf/csf.deny'
+#   
+#   @test       Note:           Run on CLIENT machine
+#               Command:        perl -MIO::Socket::INET -e "for ( 1 .. 3 ) { IO::Socket::INET->new( PeerHost => q{<SERVER_IP:XX.XX.XX.XX>}, PeerPort => 80, Proto => q{tcp}, Timeout => 5 )->send( qq{GET /lfd-404-test HTTP/1.1\r\nHost: csf\r\nConnection: close\r\n\r\n} ); print qq{404 request sent\n}; } sleep 10;"
 #   
 #   @params     ip              scalar      Client IP to block
 #               text            scalar      Apache log entries for the alert
@@ -12445,14 +12467,14 @@ sub messenger
 		my ( $status, $reason ) = $messenger1->start( $port, $user, $type );
 		if ( $status )
 		{
-            logfile( "all", "error", "[MessengerV1] Failed to start $type service: $reason" );
+            ConfigServer::Logger::logfile( "all", "error", "[MessengerV1] Failed to start $type service: $reason" );
 
-			sysopen     (my $TEMPCONF, "/var/lib/csf/csf.tempconf", O_WRONLY | O_APPEND | O_CREAT) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
-			flock       ($TEMPCONF, LOCK_EX);
+			sysopen     ( my $TEMPCONF, "/var/lib/csf/csf.tempconf", O_WRONLY | O_APPEND | O_CREAT) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!" );
+			flock       ( $TEMPCONF, LOCK_EX );
 			print       $TEMPCONF "MESSENGER_${type}_IN = \"\"\n";
 			close       ( $TEMPCONF );
 
-            logfile( "all", "error", "[MessengerV1] Temporarily disabled $type service after startup failure" );
+            ConfigServer::Logger::logfile( "all", "error", "[MessengerV1] Temporarily disabled $type service after startup failure" );
 		}
 
 		if ( $config{DEBUG} >= 3 )
@@ -12462,6 +12484,7 @@ sub messenger
 
 		exit;
 	}
+
 	return;
 }
 
@@ -12507,20 +12530,29 @@ sub messengerv2
 	} 
 
 	$forks{$childpid} = 1;
-	unless ($childpid)
+	unless ( $childpid )
     {
-		if ($config{DEBUG} >= 3) {$timer = &timer("start","messengerv2",$timer)}
+		if ( $config{DEBUG} >= 3 )
+        {
+            $timer = &timer( "start", "messengerv2", $timer )
+        }
+
 		$0 = "lfd - messenger csf...";
 
-		my ($status,$reason) = $messenger2->start();
-		if ($status)
+		my ( $status, $reason ) = $messenger2->start();
+		if ( $status )
         {
-            logfile( "all", "error", "[MessengerV2] Failed to start service: $reason" );
+            ConfigServer::Logger::logfile( "all", "error", "[MessengerV2] Failed to start service: $reason" );
 		}
 
-		if ($config{DEBUG} >= 3) {$timer = &timer("stop","messengerv2",$timer)}
+		if ( $config{DEBUG} >= 3 )
+        {
+            $timer = &timer( "stop", "messengerv2", $timer )
+        }
+
 		exit;
 	}
+
 	return;
 }
 
@@ -12566,20 +12598,28 @@ sub messengerv3
 	} 
 
 	$forks{$childpid} = 1;
-	unless ($childpid)
+	unless ( $childpid )
 	{
-		if ($config{DEBUG} >= 3) {$timer = &timer("start","messengerv3",$timer)}
+		if ( $config{DEBUG} >= 3 )
+        {
+            $timer = &timer( "start", "messengerv3", $timer )
+        }
+
 		$0 = "lfd - messenger csf...";
 
-		my ($status,$reason) = $messenger3->start();
-		if ($status)
+		my ( $status, $reason ) = $messenger3->start();
+		if ( $status )
         {
-			logfile( "[" . PACKAGE_NAME . "] [" . ConfigServer::Messenger::MESSENGER_V3_SOURCE( ) . "] Error: $reason");
+            ConfigServer::Logger::logfile( "all", "error", "[MessengerV3] Failed to start service: $reason" );
 		}
 
-		if ($config{DEBUG} >= 3) {$timer = &timer("stop","messengerv3",$timer)}
+		if ( $config{DEBUG} >= 3 )
+        {
+            $timer = &timer( "stop", "messengerv3", $timer )
+        }
 		exit;
 	}
+
 	return;
 }
 
