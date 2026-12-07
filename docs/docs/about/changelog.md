@@ -68,6 +68,8 @@ tags:
 - `fix(interworx)`: Update **Interworx** menu labels `ConfigServer Plugins` => `ConfigServer Firewall`.
 - `fix(cwp)`: Update **CWP** menu entry for CSF to load the `csfofficial` module instead of `csf`.
 - `fix(servercheck)`: Detect php 8.6 `php -i` output.
+- `refactor(servercheck)`: Remove tests for discontinued product **cPAddons**.
+- `fix(servercheck)`: Remove duplicate subroutine `servicescheck`, replaced with newer version.
 - `fix(csget)`: **[CVE-2026-65638](https://cve.org/CVERecord?id=CVE-2026-65638)**
 - `fix(csf)`: **[CVE-2026-65639](https://cve.org/CVERecord?id=CVE-2026-65639)**
 - `fix(messenger)`: **[CVE-2026-67402](https://cve.org/CVERecord?id=CVE-2026-67402)**
