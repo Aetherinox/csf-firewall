@@ -1813,7 +1813,7 @@ sub phpcheck {
 		waitpid ($mypid, 0);
 		chomp @conf;
 
-		if (my @ls = grep {$_ =~ /^PHP License/} @conf) {
+		if (my @ls = grep {$_ =~ /^PHP Version\s*=>/i} @conf) {
 			my $version = 0;
 			my ($mas,$maj,$min);
 			if (my @ls = grep {$_ =~ /^PHP Version\s*=>\s*/i} @conf) {
