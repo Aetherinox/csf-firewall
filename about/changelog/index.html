@@ -4222,7 +4222,7 @@
 </p>
 <h3 id="16.00"><span class="mdx-badge mdx-badge--version"><span class="mdx-badge__icon"><a href="../conventions/#release-types" title="Stable Release"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path d="M0 80V229.5c0 17 6.7 33.3 18.7 45.3l176 176c25 25 65.5 25 90.5 0L418.7 317.3c25-25 25-65.5 0-90.5l-176-176c-12-12-28.3-18.7-45.3-18.7H48C21.5 32 0 53.5 0 80zm112 32a32 32 0 1 1 0 64 32 32 0 1 1 0-64z"></path></svg></span></a></span></span> 16.00 <small>Dec 07 2026</small><a class="headerlink" data-preview="" href="#16.00" title="Permanent link">¶</a></h3>
 <ul>
-<li><code>feat(ui)</code>: Re-introduce the <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> upgrade interface in the web UI.</li>
+<li><code>feat(ui)</code>: Reintroduce the <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> upgrade interface in the web UI.</li>
 <li><code>feat(secrets)</code>: Add new package <strong>Secrets</strong>; provides redaction of sensitive values in urls, logs, and other output.</li>
 <li><code>feat(debug)</code>: Add new package <strong>DebugLocal</strong>; provides terminal only debugging and diagnostics.</li>
 <li><code>feat(lfd)</code>: Add new package <strong>LineFilter</strong>; parses and validates advanced firewall rules.</li>
@@ -4236,7 +4236,7 @@
 <li><code>feat(install)</code>: Add installer logging; records and writes progress of <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> install to <code>/var/log/lfd_install.log</code></li>
 <li><code>feat(install)</code>: Installing <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> now shows a summary of the installation, including paths, urls, and next steps.</li>
 <li><code>feat(checkip)</code>: IP addresses can now be processed as text, binary, hexadecimal, and decimal values.</li>
-<li><code>feat(debug)</code>: Re-wrote <code>DEBUG</code> setting in <abbr title="The default csf config file, usually in &lt;pre&gt;/etc/csf/csf.conf&lt;/pre&gt;">csf.conf</abbr>; added levels <code>0 - 5</code>, provide more informative feedback to user.</li>
+<li><code>feat(debug)</code>: Re-write <code>DEBUG</code> setting in <abbr title="The default csf config file, usually in &lt;pre&gt;/etc/csf/csf.conf&lt;/pre&gt;">csf.conf</abbr>; added levels <code>0 - 5</code>, provide more informative feedback to user.</li>
 <li><code>feat(servercheck)</code>: Add new test; throws warning when <abbr title="A Linux-based control panel used to manage your web hosting.">cPanel</abbr> allows user <code>nobody</code> to send email.</li>
 <li><code>perf(checkip)</code>: Add <code>fastpath</code> validation; improved performance for large zone/ASN lists <a href="https://github.com/Aetherinox/csf-firewall/pull/127">#127</a></li>
 <li><code>refactor(install)</code>: Merge duplicated control panel sub-installer functions to <code>global.sh</code>.</li>
@@ -4263,10 +4263,10 @@
 <li><code>fix(ui)</code>: Terminal output to <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> web ui no longer renders double spaced newlines.</li>
 <li><code>fix(csget)</code>: Prevent unquoted urls with <code>&amp;</code> from being treated as a shell operator.</li>
 <li><code>fix(urlget)</code>: Preserve <code>$proxy</code> setting between requests passed to URLGet.</li>
-<li><code>fix(config)</code>: Updat TCP and UDP port descriptions above <abbr title="The default csf config file, usually in &lt;pre&gt;/etc/csf/csf.conf&lt;/pre&gt;">csf.conf</abbr> settings <code>TCP_IN</code> and <code>UDP_IN</code>.</li>
+<li><code>fix(config)</code>: Update TCP and UDP port descriptions above <abbr title="The default csf config file, usually in &lt;pre&gt;/etc/csf/csf.conf&lt;/pre&gt;">csf.conf</abbr> settings <code>TCP_IN</code> and <code>UDP_IN</code>.</li>
 <li><code>fix(cpanel)</code>: Assign <code>root:root</code> to whostmgr <code>/usr/local/cpanel/whostmgr/docroot/cgi/configserver</code>.</li>
 <li><code>fix(cpanel)</code>: Resolve valid Apache status url, redact <abbr title="WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.">WHM</abbr> status key for <code>/whm-server-status</code>.</li>
-<li><code>fix(cyberpanel)</code>: Renam <strong>CyberPanel</strong> <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> menu from <code>Firewall &gt; Manage rules</code> to <code>ConfigServer Firewall &gt; Manage CSF</code>.</li>
+<li><code>fix(cyberpanel)</code>: Rename <strong>CyberPanel</strong> <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> menu from <code>Firewall &gt; Manage rules</code> to <code>ConfigServer Firewall &gt; Manage CSF</code>.</li>
 <li><code>fix(cyberpanel)</code>: Prevent the <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> logo from reloading the interface inside a nested frame.</li>
 <li><code>fix(interworx)</code>: Update <strong>Interworx</strong> menu labels <code>ConfigServer Plugins</code> =&gt; <code>ConfigServer Firewall</code>.</li>
 <li><code>fix(cwp)</code>: Update <strong><abbr title="Control Web Panel (CWP)">CWP</abbr></strong> menu entry for <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> to load the <code>csfofficial</code> module instead of <code>csf</code>.</li>
