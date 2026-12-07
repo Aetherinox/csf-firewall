@@ -72,6 +72,9 @@
 #                                           /0      only if allowed by $opts->{allow_prefix_zero}
 #   addr_is_loopback()      Return 1 if IP is loopback, otherwise, 0
 #                               @route:     addr_is_loopback() => addr_parse()
+#   addr_normalize()        Convert IP to standard format for comparing
+#                               @route      addr_normalize() => addr_parse()
+#                                           addr_normalize() => addr_get_embedded_v4
 # #
 
 # #
@@ -786,13 +789,20 @@ sub addr_bin_to_ip
 # #
 #   CheckIP › Addr › Hexadecimal to IP
 #   
-#   Convert 8 or 32 character hexadecimal addr to normal IP notation.
+#   Convert 8 or 32 char hexadecimal addr to normal IP notation.
 #   
 #   Detect IP family (4 or 6) from the hexadecimal length unless 
-#   family is manually supplied.
+#   family is manually specified.
+#   
+#   Hex can be read in one of two byte orders:
+#       1.  Network byte order      Default
+#       2.  CPU byte order          $opts->{ host_order => 1 }
+#   
 #   
 #   @params     hexip           str|undef       Hexadecimal v4 or v6 addr
 #               family          int|undef       (Optional) IP family: 4 or 6
+#               opts            hashref/undef   (Optional) Options:
+#                   host_order                      Hex is in CPU byte order
 #   @return     address         str|undef       Converted IP addr
 #                                                   str             Normal IP text
 #                                                   undef           Invalid hexadecimal or family
@@ -800,10 +810,13 @@ sub addr_bin_to_ip
 
 sub addr_hex_to_ip
 {
-    my ( $hexip, $family ) = @_;
+    my ( $hexip, $family, $opts ) = @_;
 
     return
         if !defined( $hexip ) or ref( $hexip ) or $hexip !~ /\A[0-9A-Fa-f]+\z/;
+
+    return
+        if defined( $opts ) and ref( $opts ) ne "HASH";
 
     if ( defined( $family ) )
     {
@@ -826,6 +839,15 @@ sub addr_hex_to_ip
     my $hex_chars = $family == IPV4_FAMILY ? IPV4_BITS / 4 : IPV6_BITS / 4;
     return
         if length( $hexip ) != $hex_chars;
+
+    # #
+    #   Order:      /proc/net/tcp, /proc/net/tcp6 store each 32 bit
+    #               block in CPU byte order (reversed on x86/arm).
+    #               Swap each block to network bytes before converting.
+    # #
+
+    $hexip = unpack( "H*", pack( "N*", unpack( "L*", pack( "H*", $hexip ) ) ) )
+        if defined( $opts ) and $opts->{host_order};
 
     my $binip = unpack( "B*", pack( "H*", $hexip ) );
     return addr_bin_to_ip( $binip, $family );
@@ -1546,6 +1568,30 @@ sub addr_parse
         is_last_address     => $is_last_address,        # 0
         is_loopback_address => $is_loopback_address,    # 0
     };
+}
+
+# #
+#   Convert ip4 or ip6 addr to standard format, allows for two IPs
+#   to be compared.
+#   
+#   Converts ip4 mapped ip6 addr to ip4.
+#   
+#   Invalid IPs and IPs with CIDR prefix are returned with no changes.
+#   
+#   @ref    Convert v6 to v4 with:
+#               https://whatsmydns.net/ipv6-to-ipv4
+# #
+
+sub addr_normalize
+{
+	my ( $ip ) = @_;
+
+	my $parsed = addr_parse( $ip, { input_format => "text" } );
+	return $ip
+		if !defined( $parsed ) or defined( $parsed->{cidr} );
+
+	my $ipv4 = addr_get_embedded_v4( $parsed );
+	return defined( $ipv4 ) ? $ipv4 : $parsed->{address};
 }
 
 # #
