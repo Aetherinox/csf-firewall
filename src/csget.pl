@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.27.2026
+#   @updated            12.06.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -27,162 +27,212 @@
 # #
 
 # #
-#   ConfigServer and Firewall › CSGet
+#   CSGet › Usage
 #   
 #   Script runs as a cron in:
 #       /etc/cron.daily/csget
-#       
-#   By default, the script sleeps for a random number of seconds in
-#   fork/daemon mode:
-#       0 - 6 hours (rand(60*60*6) = up to 21600 seconds)
-#       
-#   After sleep, it connects to CSF api and gets the current ver of CSF:
-#       https://download.configserver.dev/csf/version.txt
-#       https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/api/templates/versions/csf/version.txt
-#       
-#   After latest version is fetched from @downloadserver, a file is created in:
-#       /var/lib/configserver/csf.txt
-#   With contents like:
-#       15.10
-#       
-#   If you run the script with the cmd below; a process is created with a random
-#   duration between 0-6 hours.
-#       sudo perl /etc/cron.daily/csget
-#   
-#   You can search for active copies of the process with:
-#       ps aux | grep Config
-#       root     3830870  0.0  0.1  22280  8980 ?        S    15:41   0:00 ConfigServer Version Check
-#       sudo kill -9 3830870
-#       
-#   If you run the command below; action will immediately start with no lingering process:
-#       sudo perl -d:Trace /etc/cron.daily/csget --nodaemon
-#   All output will be logged to:
-#       /var/log/csf/csget_daemon.log
 #   
 #   Requires:
 #       DEBIAN/UBUNTU               sudo apt update
 #                                   sudo apt install libdevel-trace-perl
 #       REDHAT                      sudo yum makecache
 #                                   sudo dnf install perl-Devel-Trace
+#   
+#   By default, script sleeps for X seconds in fork/daemon mode:
+#       0 - 6 hours ( rand(60*60*6) = up to 21600 s )
 #       
-#   If you run the script using the cmd below; Action will trigger, 
-#   create a child process, and wait 0–6 hours
-#       sudo perl -d:Trace /etc/cron.daily/csget --debug
-#   Logging will be sent to
-#       /var/log/csf/csget_debug.log
+#   After sleep, it connects to CSF API, gets current ver of CSF from URL:
+#       https://download.configserver.dev/csf/version.txt
+#       https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/api/templates/versions/csf/version.txt
 #       
-#   This script contains two log files:
-#       /var/log/csf/csget_daemon.log     logs to this file if --debug mode DISABLED
-#       /var/log/csf/csget_debug.log      logs to this file if --debug mode ENABLED
+#   After latest version is fetched from @downloadserver, a file is created 
+#   which stores the latest version from the website in:
+#       /var/lib/configserver/csf.txt
+#   Eg:
+#       15.10
+#       
+#   If you run the script with the cmd below; a process is created with a random
+#   duration between 0-6 hours.
+#       sudo perl /etc/cron.daily/csget
+#   
+#   1.  To immediately run the script, with no lingering process:
+#           sudo perl -d:Trace /etc/cron.daily/csget --nodaemon
+#       All output logged to:
+#           /var/log/csf/csget_daemon.log
+#       
+#   2.  To run the script with 0-6h delay, as a child process:
+#           sudo perl -d:Trace /etc/cron.daily/csget --debug
+#       All output logged to:
+#           /var/log/csf/csget_debug.log
+#   
+#       Search for active copies of the process:
+#           ps aux | grep Config
+#           root     3830870  0.0  0.1  22280  8980 ?        S    15:41   0:00 ConfigServer Version Check
+#           sudo kill -9 3830870
+#   
+#   This script has x2 log files:
+#       --debug=false       /var/log/csf/csget_daemon.log
+#       --debug=true        /var/log/csf/csget_debug.log
 #   
 #   @usage      sudo perl /etc/cron.daily/csget
-#                   Runs the script normally, no extra warnings, no debugging.
-#                   If the script forks (daemonizes), the parent exits normally.
-#                   STDOUT/STDERR behavior depends on the script (e.g., closed in fork).
-#       
-#               sudo perl -w /etc/cron.daily/csget
-#                   Enables warnings (-w flag) for uninitialized variables, deprecated
-#                   features, or risky operations. Otherwise behaves like plain Perl.
-#                   Fork/daemon behavior and STDOUT/STDERR unchanged (aside from warnings).
-#       
-#               sudo perl -d /etc/cron.daily/csget
-#                   Runs the Perl debugger (-d). Stops at the first line and waits for
-#                   debugger commands (n=next, c=continue). Can step through lines,
-#                   inspect variables, set breakpoints, etc.
-#                   Note: If the script forks, child processes won't have the debugger
-#                   attached. Script behavior differs from normal run.
-#       
-#               sudo perl -d:Trace /etc/cron.daily/csget
-#                   Special debugger module: Trace. Prints every line executed in real
-#                   time. Useful for line-by-line debugging. Fork/daemonization can behave
-#                   differently. Script may exit immediately or behave oddly as the
-#                   debugger controls STDOUT/STDERR for trace output.
-#       
-#               Process can be killed with:
-#                   ps aux | grep csget
-#                   sudo pkill -9 -f "sudo perl -w /etc/cron.daily/csget"
+#                   Normal cron run, no debug.
+#                   Fork in bg, wait 0-6 hrs, then check for updates.
+#                   Logs: /var/log/csf/csfget_daemon.log
+#   
+#               sudo perl /etc/cron.daily/csget --nodaemon
+#                   Fork in bg. Skip wait, check for update now.
+#   
+#               sudo perl /etc/cron.daily/csget --nodaemon --response; echo "exit: $?"
+#                   Run now in fg, print logs to screen.
+#                   Exit 0 = success, 1 = fail
+#   
+#               sudo perl /etc/cron.daily/csget --nodaemon --debug
+#                   Run now in fg, verbose output.
+#                   Logs: /var/log/csf/csfget_debug.log
+#   
+#               sudo perl /etc/cron.daily/csget --diag
+#                   Show paths, fetch tool, server url
+#   
+#               sudo perl /etc/cron.daily/csget --version
+#                   Show version of CSF installed
+#   
+#               sudo perl /etc/cron.daily/csget --help
+#                   Show help menu / options
+#   
+#               sudo perl /etc/cron.daily/csget --list
+#               sudo perl /etc/cron.daily/csget --kill
+#                   List / stop running csget proc
+#   
+#               sudo perl -c /etc/cron.daily/csget
+#                   Check syntax errors
+#   
+#               sudo perl -w /etc/cron.daily/csget --nodaemon --response
+#                   Run with extra perl warnings
+#   
+#               sudo perl -d:Trace /etc/cron.daily/csget --nodaemon --response
+#                   Print every line as it runs. Requires Devel::Trace.
 # #
 
 use strict;
 use warnings;
 use File::Basename;
+use lib '/usr/local/csf/lib';
 
 # #
-#   Colors
-# #
-
-my $esc                 = "\033";
-my $end                 = "${esc}[0m";
-my $bgEnd               = "${esc}[49m";
-my $fgEnd               = "${esc}[39m";
-my $bold                = "${esc}[1m";
-my $dim                 = "${esc}[2m";
-my $underline           = "${esc}[4m";
-my $blink               = "${esc}[5m";
-
-# Foreground colors
-my $white           = "${esc}[97m";
-my $black           = "${esc}[0;30m";
-my $redl            = "${esc}[0;91m";
-my $redd            = "${esc}[38;5;196m";
-my $magental        = "${esc}[38;5;198m";
-my $magentad        = "${esc}[38;5;161m";
-my $fuchsial        = "${esc}[38;5;206m";
-my $fuchsiad        = "${esc}[38;5;199m";
-my $bluel           = "${esc}[38;5;33m";
-my $blued           = "${esc}[38;5;27m";
-my $greenl          = "${esc}[38;5;47m";
-my $greend          = "${esc}[38;5;35m";
-my $orangel         = "${esc}[38;5;208m";
-my $oranged         = "${esc}[38;5;202m";
-my $yellowl         = "${esc}[38;5;226m";
-my $yellowd         = "${esc}[38;5;214m";
-my $greyl           = "${esc}[38;5;250m";
-my $greym           = "${esc}[38;5;244m";
-my $greyd           = "${esc}[38;5;240m";
-my $navy            = "${esc}[38;5;62m";
-my $olive           = "${esc}[38;5;144m";
-my $peach           = "${esc}[38;5;204m";
-my $cyan            = "${esc}[38;5;6m";
-
-# Background / combined colors
-my $bgVerbose       = "${esc}[1;38;5;15;48;5;125m";     # white on purple
-my $bgDebug         = "${esc}[1;38;5;15;48;5;237m";     # white on dark grey
-my $bgInfo          = "${esc}[1;38;5;15;48;5;27m";      # white on blue
-my $bgOk            = "${esc}[1;38;5;15;48;5;64m";      # white on green
-my $bgWarn          = "${esc}[1;38;5;16;48;5;214m";     # black on orange/yellow
-my $bgDanger        = "${esc}[1;38;5;15;48;5;202m";     # white on orange-red
-my $bgError         = "${esc}[1;38;5;15;48;5;160m";     # white on red
-
-# #
-#   Define › Flag › Debug
+#   Declare › Colors
 #   
-#   0 = normal mode		    no logging, enables daemonization/fork block; logs to /var/log/csf/csget_daemon.log
-#   1 = debug mode		    sets logging, disables daemonization/fork block; logs to /var/log/csf/csget_debug.log
+#   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
 
-our $FLG_DEBUG = 0;
+my %C =
+(
+    end             => "\e[0m",
+    bold            => "\e[1m",
+    dim             => "\e[2m",
+    uline           => "\e[4m",
+    blink           => "\e[5m",
+    white           => "\e[38;5;255m",
+    greyl           => "\e[38;5;251m",
+    greym           => "\e[38;5;245m",
+    greyd           => "\e[38;5;242m",
+    redl            => "\e[38;5;210m",
+    redm            => "\e[38;5;203m",
+    redd            => "\e[38;5;196m",
+    purplel         => "\e[38;5;177m",
+    purplem         => "\e[38;5;201m",
+    purpled         => "\e[38;5;90m",
+    bluel           => "\e[38;5;75m",
+    bluem           => "\e[38;5;33m",
+    blued           => "\e[38;5;25m",
+    fucsial         => "\e[38;5;211m",
+    fucsiam         => "\e[38;5;205m",
+    fucsiad         => "\e[38;5;197m",
+    orangel         => "\e[38;5;214m",
+    orangem         => "\e[38;5;208m",
+    oranged         => "\e[38;5;166m",
+    yellowl         => "\e[38;5;228m",
+    yellowm         => "\e[38;5;226m",
+    yellowd         => "\e[38;5;142m",
+    greenl          => "\e[38;5;121m",
+    greenm          => "\e[38;5;78m",
+    greend          => "\e[38;5;71m",
+    navy            => "\e[38;5;62m",
+    olive           => "\e[38;5;144m",
+    peach           => "\e[38;5;204m",
+    cyan            => "\e[38;5;6m",
+    bgEnd           => "\e[49m",
+    fgEnd           => "\e[39m",
+    bgVerbose       => "\e[1;38;5;15;48;5;125m",     # white on purple
+    bgDebug         => "\e[1;38;5;15;48;5;237m",     # white on dark grey
+    bgInfo          => "\e[1;38;5;15;48;5;27m",      # white on blue
+    bgOk            => "\e[1;38;5;15;48;5;64m",      # white on green
+    bgWarn          => "\e[1;38;5;16;48;5;214m",     # black on orange/yellow
+    bgDanger        => "\e[1;38;5;15;48;5;202m",     # white on orange-red
+    bgError         => "\e[1;38;5;15;48;5;160m",     # white on red
+);
 
 # #
-#   Define › Flag › Nosleep
+#   Declare › Colors › Debug
+# #
+
+sub colors_debug
+{
+    my @clr_tests = qw(
+        bold dim uline blink
+        white greyl greym greyd
+        redl redm redd
+        purplel purplem purpled
+        bluel bluem blued
+        fucsial fucsiam fucsiad
+        orangel orangem oranged
+        yellowl yellowm yellowd
+        greenl greenm greend
+        navy olive peach cyan
+        bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
+    );
+
+    for my $clr ( @clr_tests )
+    {
+        printf "%-12s %sThis full sentence demonstrates the %s terminal style.%s\n",
+            $clr,
+            $C{$clr},
+            $clr,
+            $C{end};
+    }
+}
+# colors_debug
+
+# #
+#   Declare › Flag › Debug
 #   
-#   0 = disable		        condition is true › script sleeps.
-#   1 = enable		        condition is false › script runs immediately.
+#   0       NORMAL MODE
+#               no logging, enables daemonization/fork block; logs to /var/log/csf/csget_daemon.log
+#   1       DEBUG MODE
+#               sets logging, disables daemonization/fork block; logs to /var/log/csf/csget_debug.log
 # #
 
-my $FLG_NOSLEEP = 0;
+our $FLAG_DEBUG = 0;
 
 # #
-#   Define › Flag › Return Response
+#   Declare › Flag › No Sleep
 #   
-#   0 = disable		        when complete or failed, return nothing
-#   1 = enable		        when complete or failed, return response
+#   0       Script sleeps
+#   1       Script runs immediately
 # #
 
-my $FLG_RETRESPONSE = 0;
+my $FLAG_NOSLEEP = 0;
 
 # #
-#   Define › Log Paths
+#   Declare › Flag › Return Response
+#   
+#   0       when complete or failed, return nothing
+#   1       when complete or failed, return response
+# #
+
+my $FLAG_RETRESP = 0;
+
+# #
+#   Declare › Log Paths
 # #
 
 our $log_dir            = '/var/log/csf';
@@ -205,11 +255,10 @@ my $get_status          = 0;
 my $col_width_left      = 32;
 
 # #
-#   Declare › Diagnostics Module
+#   Diag Module
 #   
-#   On development servers, install module with
+#   On dev servers, install module with:
 #       sudo dnf install perl-Diagnostics           # RHEL/AlmaLinux
-#           OR
 #       sudo apt install libdiagnostics-perl        # Debian/Ubuntu
 # #
 
@@ -218,26 +267,39 @@ eval
     require diagnostics;
     diagnostics->import();
 };
+
 if ( $@ )
 {
-    print "\n" if $FLG_DEBUG;
-    warn "  ${yellowl}Diagnostics${redl} perl module not found; continuing without it. You can install this perl module using the commands:${end}\n" if $FLG_DEBUG;
-    warn "      ${greyd}sudo dnf install perl-Diagnostics${end}\n" if $FLG_DEBUG;
-    warn "      ${greyd}sudo apt install libdiagnostics-perl${end}\n" if $FLG_DEBUG;
-    print "\n" if $FLG_DEBUG;
+    print "\n" if $FLAG_DEBUG;
+    warn "  $C{yellowl}Diagnostics$C{redl} perl module not found; continuing without it. You can install this perl module using the commands:$C{end}\n" if $FLAG_DEBUG;
+    warn "      $C{greyd}sudo dnf install perl-Diagnostics$C{end}\n" if $FLAG_DEBUG;
+    warn "      $C{greyd}sudo apt install libdiagnostics-perl$C{end}\n" if $FLAG_DEBUG;
+    print "\n" if $FLAG_DEBUG;
 }
+
+# #
+#   Declare › Secrets Module
+#   
+#   Package redacts license keys, passwds, tokens, urls. Keep
+#   secrets out of prints and logs.
+#   
+#   If module can't be loaded, use fallback sub:
+#       secret_redact_fallback()
+# #
+
+our $secrets_module = eval
+{
+    require ConfigServer::Secrets;
+    1;
+} ? 1 : 0;
+
+our @secret_values;                 # trimmed secret vals from /etc/csf/csf.conf
+our $secret_redact_busy = 0;        # protect against recursion (__warn__)
 
 # #
 #   Declare › Download Servers & Structure
 #   
-#   https://download.configserver.dev
-#       csf
-#           changelog.txt
-#           install.txt
-#           license.txt
-#           readme.txt
-#           version.txt
-#   
+#   https://download.configserver.dev,
 #   https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/api/templates/versions
 #       csf
 #           changelog.txt
@@ -255,17 +317,17 @@ my @downloadservers = (
 # #
 #   Declare › Fetch Types
 #   
-#   Map available fetch tools to their command templates
+#   Map fetch packages to their cmd
 # #
 
 my %fetch = (
-    curl => "/usr/bin/curl -skLf -m 120 -o",
-    wget => "/usr/bin/wget -q -T 120 -O",
-    get  => "/usr/bin/GET -t 120"
+    curl    => "/usr/bin/curl -skLf -m 120 -o",
+    wget    => "/usr/bin/wget -q -T 120 -O",
+    get     => "/usr/bin/GET -t 120"
 );
 
 # #
-#   Define › Source Version File
+#   Declare › Source Version File
 #   
 #   Get Version Info
 #       csf             ConfigServer and Firewall                   Free
@@ -280,51 +342,51 @@ my %fetch = (
 
 if ( -e "/etc/csf/csf.pl" )
 {
-	$versions{ "/csf/version.txt" } = "/var/lib/configserver/csf.txt"
+    $versions{ "/csf/version.txt" } = "/var/lib/configserver/csf.txt"
 }
 
 if ( -e "/etc/cxs/cxs.pl" )
 {
-	$versions{ "/cxs/version.txt" } = "/var/lib/configserver/cxs.txt"
+    $versions{ "/cxs/version.txt" } = "/var/lib/configserver/cxs.txt"
 }
 
 if ( -e "/usr/local/cpanel/whostmgr/docroot/cgi/configserver/cmm.cgi" )
 {
-	$versions{ "/cmm/cmmversion.txt" } = "/var/lib/configserver/cmm.txt"
+    $versions{ "/cmm/cmmversion.txt" } = "/var/lib/configserver/cmm.txt"
 }
 
 if ( -e "/usr/local/cpanel/whostmgr/docroot/cgi/configserver/cse.cgi" )
 {
-	$versions{ "/cse/cseversion.txt" } = "/var/lib/configserver/cse.txt"
+    $versions{ "/cse/cseversion.txt" } = "/var/lib/configserver/cse.txt"
 }
 
 if ( -e "/usr/local/cpanel/whostmgr/docroot/cgi/configserver/cmq.cgi" )
 {
-	$versions{ "/cmq/cmqversion.txt" } = "/var/lib/configserver/cmq.txt"
+    $versions{ "/cmq/cmqversion.txt" } = "/var/lib/configserver/cmq.txt"
 }
 
 if ( -e "/usr/local/cpanel/whostmgr/docroot/cgi/configserver/cmc.cgi" )
 {
-	$versions{ "/cmc/cmcversion.txt" } = "/var/lib/configserver/cmc.txt"
+    $versions{ "/cmc/cmcversion.txt" } = "/var/lib/configserver/cmc.txt"
 }
 
 if ( -e "/etc/osm/osmd.pl" )
 {
-	$versions{ "/osm/osmversion.txt" } = "/var/lib/configserver/osm.txt"
+    $versions{ "/osm/osmversion.txt" } = "/var/lib/configserver/osm.txt"
 }
 
 if ( -e "/usr/msfe/version.txt" )
 {
-	$versions{ "/version.txt" } = "/var/lib/configserver/msinstall.txt"
+    $versions{ "/version.txt" } = "/var/lib/configserver/msinstall.txt"
 }
 
 if ( -e "/usr/msfe/msfeversion.txt" )
 {
-	$versions{ "/msfeversion.txt" } = "/var/lib/configserver/msfe.txt"
+    $versions{ "/msfeversion.txt" } = "/var/lib/configserver/msfe.txt"
 }
 
 # #
-#   Define › Process Name
+#   Process Name
 #   
 #   ps aux | grep perl
 #   root   120546  0.0  0.1 ... ConfigServer Version Check
@@ -333,7 +395,7 @@ if ( -e "/usr/msfe/msfeversion.txt" )
 $0 = $proc_name;            # change the process name
 
 # #
-#   Define › Version › Compare
+#   Version › Compare
 #   
 #   Compare two version numbers
 # #
@@ -354,17 +416,19 @@ sub version_is_newer
 
     for my $i ( 0..$len - 1 )
     {
-        return 1 if $new_parts[$i] > $old_parts[$i];
-        return 0 if $new_parts[$i] < $old_parts[$i];
+        return 1
+            if $new_parts[ $i ] > $old_parts[ $i ];
+        return 0
+            if $new_parts[ $i ] < $old_parts[ $i ];
     }
 
     return 0; # same version
 }
 
 # #
-#   Define › Version › Read File
+#   Version › Read File
 #   
-#   Read version from a file
+#   Read CSF version from file
 # #
 
 sub version_read
@@ -386,10 +450,11 @@ sub version_read
 }
 
 # #
-#   Declare › Helper › Get csget process pids
+#   Get CSGet Process PIDs
 #   
-#   @usage                  fetch_csget_pids()
-#   @returns                List of PIDs for all csget processes, excluding the current script and parent sudo
+#   @usage          fetch_csget_pids()
+#   @returns        List of PIDs for all csget processes, excluding 
+#                       current script and parent sudo
 # #
 
 sub fetch_csget_pids
@@ -412,16 +477,129 @@ sub fetch_csget_pids
 }
 
 # #
-#   Logs › Main
+#   Secrets › Redact › Fallback
 #   
-#   Called by:
-#       log_dbg
-#       log_daemon
+#   Only used if package 'ConfigServer::Secrets' can't load.
+#       -   Replace known secret values from /etc/csf/csf.conf
+#       -   strip query str and frags from urls
+#       -   redact secret values in name=value pairs
+# #
+
+sub secret_redact_fallback
+{
+    my ( $str ) = @_;
+
+    $str =~ s{([A-Za-z][A-Za-z0-9+.-]*://[^\s?#"'<>\]\)]*)[?#][^\s"'<>\]\)]*}{$1}g;
+    for my $secret ( sort { length( $b ) <=> length( $a ) } @secret_values )
+    {
+        $str =~ s/\Q$secret\E/[REDACTED]/g;
+    }
+
+    $str =~ s{
+        \b([A-Za-z0-9_-]*(?:license|key|token|secret|pass|passwd|password|auth))
+        (\s*[=:]\s*)
+        (?!\[REDACTED\])
+        ("[^"]*"|'[^']*'|[^\s&;,"'\]]+)
+    }{ $1 . $2 . '[REDACTED]' }gexi;
+
+    return $str;
+}
+
+# #
+#   Secrets › Redact › Pick
+#   
+#   Redact using package ConfigServer::Secrets, or use fallback if
+#   perl module missing
+# #
+
+sub secret_redact_pick
+{
+    my ( $text ) = @_;
+
+    if ( $secrets_module and !$secret_redact_busy )
+    {
+        local $secret_redact_busy = 1;
+        my $out = eval { ConfigServer::Secrets::redact_obj_log( $text ) };
+        return $out
+            if defined( $out ) and !$@;
+    }
+
+    return secret_redact_fallback( $text );
+}
+
+# #
+#   Secrets › Redact
+#   
+#   Redact secrets before printed or written to log file.
+#   
+#   @usage      secret_redact( $msg );          raw text, ansi clrs removed
+#               secret_redact( $msg, 1 );       keep ansi clrs (if safe)
+#   @returns    str
+# #
+
+sub secret_redact
+{
+    my ( $text, $keep_colors ) = @_;
+
+    return ''
+        if !defined( $text );
+
+    my $text_noclr      = $text;
+    $text_noclr         =~ s/\e\[[\d;]*m//g;        # remove clrs
+
+    # redacted, no clrs
+    my $text_noclr_redacted = secret_redact_pick( $text_noclr );
+    return $text_noclr_redacted
+        if !$keep_colors;
+
+    # redact seg between clr codes so clrs stay
+    my @parts = split( /(\e\[[\d;]*m)/, $text );
+    for my $part ( @parts )
+    {
+        next
+            if $part eq '' or $part =~ /\A\e\[[\d;]*m\z/;
+        
+        $part = secret_redact_pick( $part );
+    }
+
+    # keep colors
+    my $text_clr_redacted       = join( '', @parts );
+    my $_text_noclr_compare     = $text_clr_redacted;       # only used for comparing
+    $_text_noclr_compare        =~ s/\e\[[\d;]*m//g;        # strip colors from compare str
+
+    return $_text_noclr_compare eq $text_noclr_redacted ? $text_clr_redacted : $text_noclr_redacted;
+}
+
+# #
+#   Secrets › Warnings
+#   
+#   In daemon mode, STRERR is redirected to csget_daemon.log.
+#   Catch perl warnings.
+# #
+
+{
+    my $warn_prev = $SIG{__WARN__};
+    $SIG{__WARN__} = sub
+    {
+        my $msg = secret_redact( join( '', @_ ) ) . "\n";
+        if ( ref( $warn_prev ) eq 'CODE' )
+        {
+            $warn_prev->( $msg )
+        }
+        else
+        {
+            print STDERR $msg;
+        }
+    };
+}
+
+# #
+#   Log › Main
 # #
 
 sub log_msg
 {
-    my (%opts)          = @_;
+    my ( %opts )        = @_;
     my $level           = $opts{level}          || 'INFO';      #  INFO, WARN, FAIL, PASS, DBUG
     my $msg             = $opts{msg}            || '';
     my $color_prefix    = $opts{color}          || '';
@@ -430,10 +608,17 @@ sub log_msg
     $msg =~ s/\n+$//;   # remove newlines
 
     # #
+    #   Redact secrets before print/written to log
+    # #
+
+    my $msg_colored     = secret_redact( $msg, 1 );
+    my $msg_plain       = secret_redact( $msg );
+
+    # #
     #   Build timestamp for FILE logs only
     # #
 
-    my ($sec,$min,$hour,$mday,$mon,$year) = localtime();
+    my ( $sec, $min, $hour, $mday, $mon, $year ) = localtime( );
     $mon  += 1;
     $year += 1900;
     $year %= 100;
@@ -441,13 +626,13 @@ sub log_msg
         $mon, $mday, $year, $hour, $min, $sec;
 
     # #
-    #   Log › Debug & RETRESPONSE › Console Output
+    #   Log › Debug & Return Response › Console Output
     # #
 
-    if ( ( $FLG_DEBUG || $FLG_RETRESPONSE ) && !$no_console )
+    if ( ( $FLAG_DEBUG || $FLAG_RETRESP ) && !$no_console )
     {
-        my $tag = sprintf("   %s %-5s%s", $color_prefix, $level, $end);
-        my $txt = sprintf("%s  %s%s", $greym, $msg, $end);
+        my $tag = sprintf( "   %s %-5s%s", $color_prefix, $level, $C{end} );
+        my $txt = sprintf( "%s  %s%s", $C{greym}, $msg_colored, $C{end} );
 
         printf "%-44s %-65s\n", $tag, $txt;
     }
@@ -456,23 +641,13 @@ sub log_msg
     #   Log › Daemon › File Output
     # #
 
-    if ( !$FLG_DEBUG )
+    if ( !$FLAG_DEBUG )
     {
-        # #
-        #   Always log clean text to daemon log
-        # #
-
         open my $dh, '>>', $log_file_daemon;
-
-        # #
-        #   Strip ANSI color codes for clean file logs
-        # #
-    
-        my $plain_msg = $msg;                       # start with message
-        $plain_msg =~ s/\e\[[\d;]*m//g;             # remove ANSI codes
-        my $clean_color = $color_prefix;           
-        $clean_color =~ s/\e\[[\d;]*m//g;           # remove ANSI codes from color prefix
-        $plain_msg = $clean_color . $plain_msg;     # prepend clean color label
+        my $plain_msg   = $msg_plain;                   # redacted msg, ansi clrs removed
+        my $clean_color = $color_prefix;
+        $clean_color    =~ s/\e\[[\d;]*m//g;            # remove ANSI codes from color prefix
+        $plain_msg      = $clean_color . $plain_msg;    # prepend clean color label
 
         print $dh "$timestamp | [$level] $plain_msg\n";
         close $dh;
@@ -482,38 +657,40 @@ sub log_msg
     #   Log › Debug › File Output
     # #
 
-    if ( $FLG_DEBUG )
+    if ( $FLAG_DEBUG )
     {
         open my $fh, '>>', $log_file_debug;
-        print $fh "$timestamp | [$level] $msg\n";
+        print $fh "$timestamp | [$level] $msg_colored\n";
         close $fh;
     }
 }
 
 # #
-#   Declare › Helper › Daemon Log
+#   Log › Daemon
 #   
-#   @usage                  log_daemon("Some daemon message\n");
-#   @returns                null
-#                           prints message to log_daemon 
+#   @usage      log_daemon("Some daemon message\n");
+#   @returns    null
+#               prints message to log_daemon 
 # #
 
 sub log_daemon
 {
-    my ($msg) = @_;
+    my ( $msg ) = @_;
     log_msg(
         msg         => $msg,
         level       => 'INFO',
-        color       => $bgInfo,
-        no_console  => 1       # never print daemon logs to console
+        color       => $C{bgInfo},
+        no_console  => 1            # never print daemon logs to console
     );
 }
 
 # #
-#   Declare › Helper › Debug Logging (w/ optional daemon logging route)
+#   Log › Debug
 #   
-#   @usage                  log_dbg( "This is a debug message" );
-#   @returns                null
+#   Debug Logging (w/ optional daemon logging route)
+#   
+#   @usage      log_dbg( "This is a debug message" );
+#   @returns    null
 # #
 
 sub log_dbg
@@ -524,14 +701,14 @@ sub log_dbg
     $tag ||= 'DBUG';            # fallback
     $rest ||= $msg;             # if no match, use whole message
 
-    my $color = $bgDebug;
-    if    ( $tag eq 'INFO' )    { $color = $bgInfo }
-    elsif ( $tag eq 'PASS' )    { $color = $bgOk }
-    elsif ( $tag eq 'WARN' )    { $color = $bgWarn }
-    elsif ( $tag eq 'DNGR' )    { $color = $bgError }
-    elsif ( $tag eq 'FAIL' )    { $color = $bgDanger }
-    elsif ( $tag eq 'DBUG' )    { $color = $bgDebug }
-    elsif ( $tag eq 'VRBO' )    { $color = $bgVerbose }
+    my $color = $C{bgDebug};
+    if    ( $tag eq 'INFO' )    { $color = $C{bgInfo} }
+    elsif ( $tag eq 'PASS' )    { $color = $C{bgOk} }
+    elsif ( $tag eq 'WARN' )    { $color = $C{bgWarn} }
+    elsif ( $tag eq 'DNGR' )    { $color = $C{bgError} }
+    elsif ( $tag eq 'FAIL' )    { $color = $C{bgDanger} }
+    elsif ( $tag eq 'DBUG' )    { $color = $C{bgDebug} }
+    elsif ( $tag eq 'VRBO' )    { $color = $C{bgVerbose} }
 
     log_msg(
         msg   => $rest,
@@ -543,8 +720,8 @@ sub log_dbg
 # #
 #   Load › Settings
 #   
-#   Grabs a few csf config settings we'll need in order to confirm the release channel
-#   to use when downloading updates.
+#   Grabs a few csf config settings we'll need in order to confirm
+#   the release channel to use when downloading updates.
 # # 
 
 if ( -e $config_file )
@@ -564,7 +741,43 @@ if ( -e $config_file )
 }
 
 # #
-#   Declare › Flags
+#   Secrets › Register
+#   
+#   Register values known in /etc/csf/csf.conf to be sensitive
+#       SPONSOR_LICENSE, UI_PASS
+#   
+#   Uses basic fallback redaction if ConfigServer::Secrets module
+#   missing for some reason.
+# #
+
+for my $name ( sort keys %config_vals )
+{
+    my $value   = $config_vals{$name};
+    $value      =~ s/^\s+|\s+$//g;
+
+    next
+        if $value eq '';
+
+    if ( $secrets_module )
+    {
+        next
+            if !ConfigServer::Secrets::is_config_secret( $name );
+
+        eval
+        {
+            ConfigServer::Secrets::register_secret( $name, $value )
+        };
+
+        push @secret_values, $value;
+    }
+    elsif ( $name =~ /(?:LICENSE|KEY|PASS|PASSWD|PASSWORD|SECRET|TOKEN)\z/ and length( $value ) >= 6 )
+    {
+        push @secret_values, $value;
+    }
+}
+
+# #
+#   Declare › Command Options
 #   
 #       -r, --response          Run in foreground and show logs. Useful with bash scripts.
 #                                   › sudo perl /etc/cron.daily/csget --response
@@ -593,9 +806,9 @@ if ( -e $config_file )
 
 foreach my $arg ( @ARGV )
 {
-    if ( $FLG_DEBUG )
+    if ( $FLAG_DEBUG )
     {
-        log_dbg( "[DBUG]: Passing arg [ ${peach}\"$arg\"${greym} ]" );
+        log_dbg( "[DBUG]: Passing arg [ $C{peach}\"$arg\"$C{greym} ]" );
     }
 
     # #
@@ -605,7 +818,7 @@ foreach my $arg ( @ARGV )
 
     if ( $arg =~ /^--response$|^--resp$|^-r$/ )
     {
-        $FLG_RETRESPONSE = 1;
+        $FLAG_RETRESP = 1;
     }
 
     # #
@@ -615,7 +828,7 @@ foreach my $arg ( @ARGV )
 
     elsif ( $arg =~ /^--nosleep$|^-n$|^--nodaemon$|^-N$/ )
     {
-        $FLG_NOSLEEP = 1;
+        $FLAG_NOSLEEP = 1;
     }
 
     # #
@@ -627,7 +840,6 @@ foreach my $arg ( @ARGV )
     {
 
         my @pids = fetch_csget_pids();
-
         if ( @pids )
         {
             kill 9, @pids;
@@ -650,12 +862,12 @@ foreach my $arg ( @ARGV )
     {
         print "\n";
 
-        my $self_pid   = $$;                # current Perl PID
-        my $parent_pid = getppid;           # parent PID (sudo)
+        my $self_pid    = $$;               # current Perl PID
+        my $parent_pid  = getppid;          # parent PID (sudo)
 
         my @lines = grep
         {
-            (/\/etc\/cron.daily\/csget/ || /ConfigServer Version Check/) 
+            ( /\/etc\/cron.daily\/csget/ || /ConfigServer Version Check/ ) 
             && !/--list/                    # skip the list command itself
             && !/\b$self_pid\b/             # skip current PID
             && !/\b$parent_pid\b/           # skip parent (sudo)
@@ -663,24 +875,24 @@ foreach my $arg ( @ARGV )
 
         if ( @lines )
         {
-            print "   ${bluel}CSGet processes currently running:${end}\n";
-            print "   ${greyd}The following is a list of processes attached to CSGet${end}\n\n";
+            print "   $C{bluel}CSGet processes currently running:$C{end}\n";
+            print "   $C{greyd}The following is a list of processes attached to CSGet$C{end}\n\n";
             print "   @lines";
         }
         else
         {
-            print "   ${greenl}No CSGet processes found.${end}\n";
-            print "   ${greyd}No CSGet process are currently running. To start CSGet, ensure the file is in:${end}\n";
-            print "   ${magental}    $proc_path${end}\n\n";
+            print "   $C{greenl}No CSGet processes found.$C{end}\n";
+            print "   $C{greyd}No CSGet process are currently running. To start CSGet, ensure the file is in:$C{end}\n";
+            print "   $C{fucsial}    $proc_path$C{end}\n\n";
 
-            print "   ${greyd}To run CSGet once, execute the command${end}\n";
-            print "   ${bluel}    \$ ${greend} sudo ${magental}$proc_path ${yellowl}--nodaemon${end}\n\n";
+            print "   $C{greyd}To run CSGet once, execute the command$C{end}\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path $C{yellowl}--nodaemon$C{end}\n\n";
 
-            print "   ${greyd}To start CSGet cron, execute the command${end}\n";
-            print "   ${bluel}    \$ ${greend} sudo ${magental}$proc_path${end}\n\n";
+            print "   $C{greyd}To start CSGet cron, execute the command$C{end}\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path$C{end}\n\n";
 
-            print "   ${greyd}For a list of command flags and descriptions, execute:${end}\n";
-            print "   ${bluel}    \$ ${greend} sudo ${magental}$proc_path ${yellowl}--help${end}\n\n";
+            print "   $C{greyd}For a list of command flags and descriptions, execute:$C{end}\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path $C{yellowl}--help$C{end}\n\n";
         }
 
         print "\n";
@@ -700,7 +912,7 @@ foreach my $arg ( @ARGV )
         #   Determine which fetch tool exists
         # #
     
-        my ($diagMethod, $diagCmd) = ( "none", "None" );
+        my ( $diagMethod, $diagCmd ) = ( "none", "None" );
         foreach my $tool (qw(curl wget get))
         {
             if ( -e "/usr/bin/$tool" )
@@ -719,7 +931,7 @@ foreach my $arg ( @ARGV )
         my ( $configStatus ) = "None";
         if ( @downloadservers && keys %versions )
         {
-            $diagVersion        = (keys %versions)[ 0 ];
+            $diagVersion        = ( keys %versions )[ 0 ];
             $diagUrl            = $downloadservers[ 0 ] . $diagVersion;
 
             # #
@@ -742,11 +954,11 @@ foreach my $arg ( @ARGV )
 
         if ( -e $config_file )
         {
-            $configStatus = "${greenl}(Found)${end}";
+            $configStatus = "$C{greenl}(Found)$C{end}";
         }
         else
         {
-            $configStatus = "${redl}(Not Found)${end}";
+            $configStatus = "$C{redl}(Not Found)$C{end}";
         }
 
         # #
@@ -754,19 +966,19 @@ foreach my $arg ( @ARGV )
         # #
 
         print "\n";
-        print "   ${yellowl}${app_name}${end}\n";
-        print "   ${greyd}${app_desc}${end}\n";
-        print "   ${greyd}$app_repo${end}\n\n";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Process Name", "${magental}${proc_name}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Process Path", "${magental}${proc_path}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Server URL", "${magental}${diagUrl}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Fetch Package", "${magental}${diagMethod}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Command (Base)", "${magental}${diagCmd}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Command (Out)", "${magental}${diagOut}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Config Path", "${magental}${config_file} ${configStatus}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Log Folder", "${magental}${log_dir}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Log Daemon", "${magental}${log_file_daemon}${end}";
-        printf "   %-*s %s\n", $col_width_left, "${greyd}Log Debug", "${magental}${log_file_debug}${end}";
+        print "   $C{yellowl}$C{bold}${app_name}$C{end}\n";
+        print "   $C{greyl}$C{bold}${app_desc}$C{end}\n";
+        print "   $C{fucsiad}${app_repo}$C{end}\n\n";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Process Name", "$C{greenl}${proc_name}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Process Path", "$C{greenl}${proc_path}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Server URL", "$C{greenl}${diagUrl}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Fetch Package", "$C{greenl}${diagMethod}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Command (Base)", "$C{greenl}${diagCmd}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Command (Out)", "$C{greenl}${diagOut}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Config Path", "$C{greenl}${config_file} ${configStatus}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Log Folder", "$C{greenl}${log_dir}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Log Daemon", "$C{greenl}${log_file_daemon}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}Log Debug", "$C{greenl}${log_file_debug}$C{end}";
         print "\n";
 
         exit 0;
@@ -774,12 +986,13 @@ foreach my $arg ( @ARGV )
 
     # #
     #   @usage          sudo perl /etc/cron.daily/csget --debug
-    #                   Show verbose logs and additional details; disables forked child process daemonization.
+    #                   Show verbose logs and additional details;
+    #                       disables forked child process daemonization.
     # #
 
     elsif ( $arg =~ /^--debug$|^-D$/ )
     {
-        $FLG_DEBUG = 1;
+        $FLAG_DEBUG = 1;
         next;
     }
 
@@ -800,15 +1013,15 @@ foreach my $arg ( @ARGV )
             close $fh;
 
             print "\n";
-            print "   ${yellowl}${app_name}${end}\n";
-            print "   ${greyd}ConfigServer Security & Firewall v$version${end}\n";
-            print "   ${greyd}${app_desc}${end}\n";
-            print "   ${greyd}$app_repo${end}\n";
+            print "   $C{yellowl}${app_name}$C{end}\n";
+            print "   $C{greyd}ConfigServer Security & Firewall v$version$C{end}\n";
+            print "   $C{greyd}${app_desc}$C{end}\n";
+            print "   $C{greyd}$app_repo$C{end}\n";
             print "\n";
         }
         else
         {
-            print "   ${redl}CSF version file not found: $version_file${end}\n";
+            print "   $C{redl}CSF version file not found: $version_file$C{end}\n";
         }
 
         exit 0;
@@ -827,45 +1040,45 @@ foreach my $arg ( @ARGV )
         # #
 
         print "\n";
-        print "   ${yellowl}${app_name}${end}\n";
-        print "   ${greyd}${app_desc}${end}\n";
-        print "   ${greyd}$app_repo${end}\n\n";
+        print "   $C{yellowl}${app_name}$C{end}\n";
+        print "   $C{greyd}${app_desc}$C{end}\n";
+        print "   $C{greyd}$app_repo$C{end}\n\n";
 
-        printf STDERR "   %-5s %-40s\n", "${greyd}Syntax:${end}", "";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}Command${end}                           ", "  ${magental}$proc_path${greyd} [ ${greym}--option ${greyd}[ ${yellowd}arg${greyd} ]${greyd} ]${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}Options${end}                           ", "  ${magental}$proc_path${greyd} [ ${greym}-h${greyd} | ${greym}--help${greyd} ]${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    ${greym}-A${end}                            ", "     ${white}required";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    ${greym}-A...${end}                         ", "     ${white}required; multiple can be specified";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    ${greym}[ -A ]${end}                        ", "     ${white}optional";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    ${greym}[ -A... ]${end}                     ", "     ${white}optional; multiple can be specified";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    ${greym}{ -A | -B }${end}                   ", "     ${white}one or the other; do not use both";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}Examples${end}                          ", "  ${magental}$proc_path${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}${end}                                  ", "  ${magental}$proc_path${end} ${yellowl}--nodaemon${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}${end}                                  ", "  ${magental}$proc_path${end} ${yellowl}--debug${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}${end}                                  ", "  ${magental}$proc_path${end} ${yellowl}--nodaemon ${yellowl}--response${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}${end}                                  ", "  ${magental}$proc_path${end} ${yellowl}--diag${end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "${greyd}${end}                                  ", "  ${magental}$proc_path${end} ${yellowl}--list${end}";
+        printf STDERR "   %-5s %-40s\n", "$C{greyd}Syntax:$C{end}", "";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Command$C{end}                         ", "  $C{fucsial}$proc_path$C{greyd} [ $C{greym}--option $C{greyd}\[ $C{yellowd}arg$C{greyd} ]$C{greyd} ]$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Options$C{end}                         ", "  $C{fucsial}$proc_path$C{greyd} [ $C{greym}-h$C{greyd} | $C{greym}--help$C{greyd} ]$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}-A$C{end}                          ", "     $C{white}required";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}-A...$C{end}                       ", "     $C{white}required; multiple can be specified";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\[ -A ]$C{end}                     ", "     $C{white}optional";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\[ -A... ]$C{end}                  ", "     $C{white}optional; multiple can be specified";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\{ -A | -B }$C{end}                ", "     $C{white}one or the other; do not use both";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Examples$C{end}                        ", "  $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--nodaemon$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--debug$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--nodaemon $C{yellowl}--response$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--diag$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--list$C{end}";
         print STDERR "\n";
-        printf STDERR "   %-5s %-40s\n", "${greyd}Options:${end}", "";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-r${greyd},${bluel}  --response ${yellowd}${end}                    ", "Run in foreground and show logs. Useful with bash scripts.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${blued}  ${greyd} ${blued}           ${yellowd}${end}                      ", "    ${greyd}disables forked daemonization${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-n${greyd},${bluel}  --nodaemon ${yellowd}${end}                    ", "Run task immediately, do not start on timed delay.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${blued}  ${greyd} ${blued}           ${yellowd}${end}                      ", "    ${greyd}no forked daemonization${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-k${greyd},${bluel}  --kill ${yellowd}${end}                        ", "Kills all processes associated with csget.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-l${greyd},${bluel}  --list ${yellowd}${end}                        ", "Lists all csget processes except this command.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-d${greyd},${bluel}  --diag ${yellowd}${end}                        ", "Show diagnostic information.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-D${greyd},${bluel}  --debug ${yellowd}${end}                       ", "Show verbose logs and additional details; disables forked child process daemonization.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${blued}  ${greyd} ${blued}           ${yellowd}${end}                      ", "    ${greyd}disables forked daemonization${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-v${greyd},${bluel}  --version ${yellowd}${end}                     ", "Show version information about csget and csf.${end}";
-        printf STDERR "   %-5s %-81s %-40s\n", "    ", "${bluel}-h${greyd},${bluel}  --help ${yellowd}${end}                        ", "Show this help menu.${end}";
+        printf STDERR "   %-5s %-40s\n", "$C{greyd}Options:$C{end}", "";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-r$C{greyd},$C{bluel}  --response $C{yellowd}$C{end}                   ", "Run in foreground and show logs. Useful with bash scripts.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{blued}  $C{greyd} $C{blued}           $C{yellowd}$C{end}                     ", "    $C{greyd}disables forked daemonization$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-n$C{greyd},$C{bluel}  --nodaemon $C{yellowd}$C{end}                   ", "Run task immediately, do not start on timed delay.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{blued}  $C{greyd} $C{blued}           $C{yellowd}$C{end}                     ", "    $C{greyd}no forked daemonization$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-k$C{greyd},$C{bluel}  --kill $C{yellowd}$C{end}                       ", "Kills all processes associated with csget.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-l$C{greyd},$C{bluel}  --list $C{yellowd}$C{end}                       ", "Lists all csget processes except this command.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-d$C{greyd},$C{bluel}  --diag $C{yellowd}$C{end}                       ", "Show diagnostic information.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-D$C{greyd},$C{bluel}  --debug $C{yellowd}$C{end}                      ", "Show verbose logs and additional details; disables forked child process daemonization.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{blued}  $C{greyd} $C{blued}           $C{yellowd}$C{end}                     ", "    $C{greyd}disables forked daemonization$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-v$C{greyd},$C{bluel}  --version $C{yellowd}$C{end}                    ", "Show version information about csget and csf.$C{end}";
+        printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-h$C{greyd},$C{bluel}  --help $C{yellowd}$C{end}                       ", "Show this help menu.$C{end}";
         print STDERR "\n";
-        printf STDERR "   %-5s %-40s\n", "${greyd}Tips:${end}", "";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Run CSGet once${end}                    ", "${bluel}  \$ ${greend}sudo ${magental}$proc_path ${yellowl}--nodaemon${end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Start CSGet cron${end}                  ", "${bluel}  \$ ${greend}sudo ${magental}$proc_path${end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Run using perl (normal)${end}           ", "${bluel}  \$ ${greend}sudo perl ${magental}$proc_path${end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Run using perl (+w warnings)${end}      ", "${bluel}  \$ ${greend}sudo perl ${yellowl}-w ${magental}$proc_path${end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Run using perl (+d debugger)${end}      ", "${bluel}  \$ ${greend}sudo perl ${yellowl}-d ${magental}$proc_path${end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "${bluel}Run using perl (+d:Trace)${end}         ", "${bluel}  \$ ${greend}sudo perl ${yellowl}-d:Trace ${magental}$proc_path${end}";
+        printf STDERR "   %-5s %-40s\n", "$C{greyd}Tips:$C{end}", "";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run CSGet once$C{end}                      ", "$C{bluel}  \$ $C{greend}sudo $C{fucsial}$proc_path $C{yellowl}--nodaemon$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Start CSGet cron$C{end}                    ", "$C{bluel}  \$ $C{greend}sudo $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (normal)$C{end}             ", "$C{bluel}  \$ $C{greend}sudo perl $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+w warnings)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-w $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d debugger)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d:Trace)$C{end}           ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d:Trace $C{fucsial}$proc_path$C{end}";
         print "\n\n";
 
         exit 0;
@@ -879,18 +1092,18 @@ foreach my $arg ( @ARGV )
     else
     {
         print "\n";
-        print "   ${redl}Invalid argument: ${yellowl}$arg${end}\n";
-        print "   ${greyd}Usage: ${bluel}sudo perl $proc_path ${greyd}[${yellowl} --debug ${greyd}|${yellowl} --kill ${greyd}|${yellowl} --list ${greyd}|${yellowl} --version ${greyd}|${yellowl} --nodaemon ${greyd}]${bluel}${end}\n";
+        print "   $C{redl}Invalid argument: $C{yellowl}$arg$C{end}\n";
+        print "   $C{greyd}Usage: $C{bluel}sudo perl $proc_path $C{greyd}\[$C{yellowl} --debug $C{greyd}|$C{yellowl} --kill $C{greyd}|$C{yellowl} --list $C{greyd}|$C{yellowl} --version $C{greyd}|$C{yellowl} --nodaemon $C{greyd}]$C{bluel}$C{end}\n";
         print "\n";
         exit 1;
     }
 }
 
 # #
-#   Define › Debug Mode
+#   Declare › Debug Mode
 # #
 
-if ( $FLG_DEBUG )
+if ( $FLAG_DEBUG )
 {
     mkdir $log_dir unless -d $log_dir;
 
@@ -912,7 +1125,7 @@ if ( $FLG_DEBUG )
 #   Child continues 			runs in background
 # #
 
-unless ( $FLG_DEBUG || $FLG_RETRESPONSE )
+unless ( $FLAG_DEBUG || $FLAG_RETRESP )
 {
     if ( my $pid = fork ) { exit 0; }               # parent
     elsif ( defined( $pid ) ) { $pid = $$; }        # child
@@ -930,31 +1143,32 @@ unless ( $FLG_DEBUG || $FLG_RETRESPONSE )
 }
 
 # #
-#   Always make sure log dir exists
+#   Log dir exists
 # #
 
-mkdir $log_dir unless -d $log_dir;
+mkdir $log_dir
+    if !-d $log_dir;
 
 # #
-#   Define › Welcome Print
+#   Init Print
 # #
 
 my $script_path = `readlink -f "$proc_path"`;
-chomp( $script_path ); # remove trailing newline
-log_daemon( "[INFO]: Found csget path: [$script_path]" );
+chomp( $script_path );
+log_daemon( "[INFO]: Found csget path: [ $script_path ]" );
 log_daemon( "[INFO]: Daemon started with PID [ \"$$\" ]" );
 
 # #
-#   Action › Create required folders and files
+#   Create req folders / files
 # #
 
 system( "mkdir -p /var/lib/configserver/" );
 system( "rm -f /var/lib/configserver/*.txt /var/lib/configserver/*error" );
 
 # #
-#   Condition › Update Fetch Command / Binary
+#   Update Fetch Command / Binary
 #   
-#   determine which binary to use for fetching server info
+#   Determine which binary to use for fetching server info:
 #       /usr/bin/curl
 #       /usr/bin/wget
 #       /usr/bin/GET
@@ -962,18 +1176,18 @@ system( "rm -f /var/lib/configserver/*.txt /var/lib/configserver/*error" );
 
 if ( -e "/usr/bin/curl" )
 {
-    $get_cmd        = $fetch{ 'curl' };
-    $get_method     = "curl";
+    $get_cmd    = $fetch{ 'curl' };
+    $get_method = "curl";
 }
 elsif ( -e "/usr/bin/wget" )
 {
-    $get_cmd        = $fetch{ 'wget' };
-    $get_method     = "wget";
+    $get_cmd    = $fetch{ 'wget' };
+    $get_method = "wget";
 }
 elsif ( -e "/usr/bin/GET" )
 {
-    $get_cmd        = $fetch{ 'get' };
-    $get_method     = "get";
+    $get_cmd    = $fetch{ 'get' };
+    $get_method = "get";
 }
 else
 {
@@ -983,26 +1197,22 @@ else
     exit 1;
 }
 
-log_dbg( "[PASS]: Found package [ ${greenl}\"$get_method\"${greym} ] using cmd [ ${greenl}\"$get_cmd\"${greym} ]" );
+log_dbg( "[PASS]: Found package [ $C{greenl}\"$get_method\"$C{greym} ] using cmd [ $C{greenl}\"$get_cmd\"$C{greym} ]" );
 
 # #
-#   Secondary fallback
+#   Download › Fallback Method
 #   
-#   This is here in case curl or wget are detected, but for some reason, the version file
-#   cannot be downloaded. 
-#   
-#   However, GET is a primary option to fetch the version file from the CSF server.
+#   Utilized in case curl/wget are found, but version file can't be
+#   downloaded.
 # #
 
 if ( -e "/usr/bin/GET" )
 {
-	$get_bin = "/usr/bin/GET -sd -t 120"
+    $get_bin = "/usr/bin/GET -sd -t 120"
 }
 
 # #
-#   Condition › No Source Version Found
-#   
-#   Originally, this function would unlink the cron
+#   Found no version file; exit
 # #
 
 if ( scalar( keys %versions ) == 0 )
@@ -1018,7 +1228,7 @@ if ( scalar( keys %versions ) == 0 )
 
     my $status_file = "/var/lib/configserver/last_run_no_versions";
     if ( !-d "/var/lib/configserver" )
-	{
+    {
         system( "mkdir -p /var/lib/configserver" ) == 0
             or die "Failed to create /var/lib/configserver for status file";
     }
@@ -1030,47 +1240,48 @@ if ( scalar( keys %versions ) == 0 )
 }
 
 # #
-#   Execute › Process Delayed Timer
+#   Flag › No Sleep
 #   
-#   creates a delay for when the cron will actually run. Anywhere between 0 and 6 hours from the 
-#       time of this condition being triggered.
+#   Creates a delay for when the cron will actually run. Anywhere
+#   between 0 and 6 hours from the time of this condition being
+#   triggered.
 #   
-#   original csf developer added this delay. we'll assume in order to mitigate floods of
-#       traffic from hitting the server all at once.
+#   no arg                  › $ARGV[0] undefined › condition true › sleep
+#   arg `--nodaemon`        › skip sleep (no bg daemon)
+#   arg `something else`    › sleep (create forked daemon process)
 #   
-#   no arg					› $ARGV[0] undefined › condition is true › sleep
-#   arg `--nodaemon`        › skip sleep (no background daemon)
-#   arg `something else`	› sleep (create forked daemon process)
+#   @note       Original csf dev added this delay. we'll assume in
+#               order to mitigate floods of traffic from hitting the
+#               server all at once.
 # #
 
-unless ( $FLG_NOSLEEP )
+if ( !$FLAG_NOSLEEP )
 {
     log_daemon( "[INFO]: Activating sleep mode" );
     system( 'sleep', int( rand( 60 * 60 * 6 ) ) );
 }
 
 # #
-#   Logic › Get Download Server
+#   Get Download Server
 #   
-#   loop download server array with Fisher-Yates shuffle
-#       Randomize order of @downloadservers.
+#   Loop download server array. Randomize the order.
 # #
 
 for ( my $x = @downloadservers; --$x; )
 {
-	my $y = int( rand( $x+1 ) );
-	if ( $x == $y ) { next }
-	@downloadservers[ $x,$y ] = @downloadservers[ $y,$x ];
+    my $y = int( rand( $x+1 ) );
+    if ( $x == $y ) { next }
+    @downloadservers[ $x, $y ] = @downloadservers[ $y, $x ];
 }
 
 # #
-#   Logic › Loop Update URL
+#   Loop Update URL
 # #
 
 foreach my $server ( @downloadservers )
 {
 
-    log_dbg( "[INFO]: Connecting to server [ ${bluel}\"$server\"${greym} ]" );
+    log_dbg( "[INFO]: Connecting to server [ $C{bluel}\"$server\"$C{greym} ]" );
 
     # #
     #   Loop $versions
@@ -1085,13 +1296,13 @@ foreach my $server ( @downloadservers )
     foreach my $version ( keys %versions )
     {
         # #
-        #   Download url
-        #       Example: https://download.configserver.dev/csf/version.txt
+        #   Download url:
+        #       eg: https://download.configserver.dev/csf/version.txt
         # #
     
         my $url = "$server$version";
 
-        log_dbg( "[INFO]: Detected correct remote url as [ ${bluel}\"$url\"${greym} ]" );
+        log_dbg( "[INFO]: Detected correct remote url as [ $C{bluel}\"$url\"$C{greym} ]" );
     
         # #
         #   Run if local version file does NOT exist
@@ -1107,7 +1318,7 @@ foreach my $server ( @downloadservers )
             if ( -e $versions{ $version }.".error" )
             {
                 unlink $versions{ $version }.".error";
-                log_dbg( "[INFO]: Removed previous error file: ${bluel}$versions{ $version }.error${greym}" );
+                log_dbg( "[INFO]: Removed previous error file: $C{bluel}$versions{ $version }.error$C{greym}" );
             }
 
             # #
@@ -1118,7 +1329,7 @@ foreach my $server ( @downloadservers )
             if ( ( $config_vals{SPONSOR_RELEASE_INSIDERS} // 0 ) == 1 && ( $config_vals{SPONSOR_LICENSE} // '' ) ne '' && $version eq "/csf/version.txt" )
             {
                 $url .= "?channel=insiders&license=$config_vals{ SPONSOR_LICENSE }";
-                log_dbg( "[PASS]: Using release channel [ ${greenl}\"insiders\"${greym} ] from server [ ${greenl}\"$url\"${greym} ]" );
+                log_dbg( "[PASS]: Using release channel [ $C{greenl}\"insiders\"$C{greym} ] from server [ $C{greenl}\"$url\"$C{greym} ]" );
             }
 
             # #
@@ -1127,24 +1338,22 @@ foreach my $server ( @downloadservers )
 
             else
             {
-                log_dbg( "[PASS]: Using release channel [ ${greenl}\"stable\"${greym} ] from server [ ${greenl}\"$url\"${greym} ]" );
+                log_dbg( "[PASS]: Using release channel [ $C{greenl}\"stable\"$C{greym} ] from server [ $C{greenl}\"$url\"$C{greym} ]" );
             }
 
             # #
             #   Prepare download
             # #
 
-            log_dbg( "[INFO]: Preparing to download remote [ ${bluel}\"$url\"${greym} ] to local [ ${bluel}\"$versions{ $version }\"${greym} ]" );
+            log_dbg( "[INFO]: Preparing to download remote [ $C{bluel}\"$url\"$C{greym} ] to local [ $C{bluel}\"$versions{ $version }\"$C{greym} ]" );
 
             # #
-            #   Method: None
-            #   
-            #   Backup check to ensure we get the proper method.
+            #   Method: 'None'
             # #
 
             if ( $get_method eq "none" )
             {
-                log_dbg( "[FAIL]: GET [ ${redl}\"$get_method\"${greym} ] bad method; aborting process" );
+                log_dbg( "[FAIL]: GET [ $C{redl}\"$get_method\"$C{greym} ] bad method; aborting process" );
                 exit 0;
 
             }
@@ -1155,12 +1364,12 @@ foreach my $server ( @downloadservers )
                 # #
             
                 my $cmdline = "$get_cmd '$url' > $versions{ $version } 2> $versions{ $version }.error";
-                log_dbg( "[INFO]: Download file using [ ${bluel}\"$get_method\"${greym} ] with cmd [ ${bluel}\"$cmdline\"${greym} ]" );
+                log_dbg( "[INFO]: Download file using [ $C{bluel}\"$get_method\"$C{greym} ] with cmd [ $C{bluel}\"$cmdline\"$C{greym} ]" );
 
                 my $raw     = system( $cmdline );           # Raw return from system()
                 my $exit    = $raw >> 8;                    # Real exit code from raw return; shift right 8 bytes
 
-                log_dbg( "[INFO]: Download with [ ${bluel}\"$get_method\"${greym} ] returned raw response [ ${bluel}\"$raw\"${greym} ]; exit = [ ${bluel}\"$exit\"${greym} ]" );
+                log_dbg( "[INFO]: Download with [ $C{bluel}\"$get_method\"$C{greym} ] returned raw response [ $C{bluel}\"$raw\"$C{greym} ]; exit = [ $C{bluel}\"$exit\"$C{greym} ]" );
 
                 # #
                 #   Success only if exit == 0 AND file exists and has content
@@ -1186,7 +1395,7 @@ foreach my $server ( @downloadservers )
         
                     $get_status = ( $exit != 0 ) ? $exit : 1;
 
-                    log_dbg( "[WARN]: GET [ ${yellowl}\"$get_method\"${greym} ] failed or produced empty file; status set to [ ${yellowl}\"$get_status\"${greym} ]" );
+                    log_dbg( "[WARN]: GET [ $C{yellowl}\"$get_method\"$C{greym} ] failed or produced empty file; status set to [ $C{yellowl}\"$get_status\"$C{greym} ]" );
                 }
             }
 
@@ -1198,27 +1407,58 @@ foreach my $server ( @downloadservers )
 
             else
             {
-                my $cmdline = "$get_cmd $versions{ $version } '$url'";
-                log_dbg( "[INFO]: Download file using [ ${bluel}\"$get_method\"${greym} ] with cmd [ ${bluel}\"$cmdline\"${greym} ]" );
+                # #
+                #   Pass url to stdin instead of command line. Ensures
+                #   license is not visible to other users via 'ps' while
+                #   it downloads.
+                #       curl    -K -    read cfg (url = "..." ) from stdin
+                #       wget    -i -    read url list from stdin
+                # #
 
-                my $raw     = system( $cmdline );
-                my $exit    = $raw >> 8;
+                my @cmd = ( split( ' ', $get_cmd ), $versions{ $version } );
+                push @cmd, $get_method eq 'curl' ? ( '-K', '-' ) : ( '-i', '-' );
+                
+                log_dbg( "[INFO]: Download file using [ $C{bluel}\"$get_method\"$C{greym} ] with cmd [ $C{bluel}\"@cmd\"$C{greym} ] url [ $C{bluel}\"$url\"$C{greym} ]" );
 
-                log_dbg( "[INFO]: Download with [ ${bluel}\"$get_method\"${greym} ] returned raw response [ ${bluel}\"$raw\"${greym} ]; exit = [ ${bluel}\"$exit\"${greym} ]" );
+                my $raw = -1;
+                {
+                    local $SIG{PIPE} = 'IGNORE';
 
-                # Normalize to 0 (success) / non-zero (failure)
+                    if ( open( my $pipe, '|-', @cmd ) )
+                    {
+                        if ( $get_method eq 'curl' )
+                        {
+                            ( my $url_conf = $url ) =~ s/(["\\])/\\$1/g;
+                            print $pipe "url = \"$url_conf\"\n";
+                        }
+                        else
+                        {
+                            print $pipe "$url\n";
+                        }
+
+                        close( $pipe );
+                        $raw = $?;
+                    }
+                }
+
+                my $exit    = $raw == -1 ? 1 : $raw >> 8;
+
+                log_dbg( "[INFO]: Download with [ $C{bluel}\"$get_method\"$C{greym} ] returned raw response [ $C{bluel}\"$raw\"$C{greym} ]; exit = [ $C{bluel}\"$exit\"$C{greym} ]" );
+
                 $get_status = $exit == 0 ? 0 : $exit;
             }
 
             # #
+            #   Fetch Method Returns
+            #   
             #   curl        0           Success 
-            #               non-zero    Error           https://curl.se/libcurl/c/libcurl-errors.html
+            #               nonzero     Error           https://curl.se/libcurl/c/libcurl-errors.html
             #   
             #   wget        0           Success
-            #               non-zero    Error           https://gnu.org/software/wget/manual/html_node/Exit-Status.html
+            #               nonzero     Error           https://gnu.org/software/wget/manual/html_node/Exit-Status.html
             #   
             #   get         0           Success
-            #               non-zero    Error
+            #               nonzero     Error
             # #
 
             my %STATUS_TEXT = (
@@ -1233,38 +1473,39 @@ foreach my $server ( @downloadservers )
             my $status_code = $get_status;
             my $status_text = $STATUS_TEXT{$status_code} // 'Undefined Status';
 
-            log_dbg( "[INFO]: Download with [ ${bluel}\"$get_method\"${greym} ] returned status [ ${bluel}\"$status_text ($get_status)\"${greym} ]"  );
+            log_dbg( "[INFO]: Download with [ $C{bluel}\"$get_method\"$C{greym} ] returned status [ $C{bluel}\"$status_text ($get_status)\"$C{greym} ]"  );
 
             if ( $get_status )
             {
-				if ( $get_bin ne "" )
+                if ( $get_bin ne "" )
                 {
-					open ( my $ERROR, ">", $versions{ $version }.".error" );
+                    open ( my $ERROR, ">", $versions{ $version }.".error" );
                     log_daemon( "[FAIL]: [ \"$get_method\" ]: $server$version -", $ERROR );
-					close ( $ERROR );
-					my $GETstatus = system( "$get_bin $server$version >> $versions{ $version }".".error" );
-				}
+                    close ( $ERROR );
+
+                    my $GETstatus = system( "$get_bin $server$version >> $versions{ $version }".".error" );
+                }
                 else
                 {
-					open ( my $ERROR, ">", $versions{ $version }.".error" );
-                    log_daemon( "[FAIL]: [ ${redl}\"$get_method\"${greym} ]: Failed to retrieve latest version from ConfigServer", $ERROR );
-					close ( $ERROR );
-				}
+                    open ( my $ERROR, ">", $versions{ $version }.".error" );
+                    log_daemon( "[FAIL]: [ $C{redl}\"$get_method\"$C{greym} ]: Failed to retrieve latest version from ConfigServer", $ERROR );
+                    close ( $ERROR );
+                }
             }
             else
             {
-                log_dbg( "[PASS]: Successfully downloaded csf version from [ ${greenl}\"$url\"${greym} ] to file [ ${greenl}\"$versions{ $version }\"${greym} ]" );
+                log_dbg( "[PASS]: Successfully downloaded csf version from [ $C{greenl}\"$url\"$C{greym} ] to file [ $C{greenl}\"$versions{ $version }\"$C{greym} ]" );
             }
 
             # #
-            #   Verify the downloaded file contains a valid version
+            #   Verify downloaded file has valid version
             # #
 
             if ( -s $versions{ $version } )        # file exists and has content
             {
                 open my $fh, '<', $versions{ $version } or do
                 {
-                    log_dbg( "[FAIL]: Cannot open [ ${redl}\"$versions{ $version }\" ${greym} ] for reading: [ ${redl}\"$!\" ${greym} ]" );
+                    log_dbg( "[FAIL]: Cannot open [ $C{redl}\"$versions{ $version }\" $C{greym} ] for reading: [ $C{redl}\"$!\" $C{greym} ]" );
                     next;
                 };
 
@@ -1275,27 +1516,32 @@ foreach my $server ( @downloadservers )
                 # regex: one or more digits, followed by 1-3 groups of .digits
                 if ( $line =~ /^\d+(\.\d+){0,3}$/ )
                 {
-                    log_dbg( "[PASS]: File [ ${greenl}\"$versions{ $version }\" ${greym} ] contains valid version: [ ${greenl}\"$line\" ${greym} ]" );
+                    log_dbg( "[PASS]: File [ $C{greenl}\"$versions{ $version }\" $C{greym} ] contains valid version: [ $C{greenl}\"$line\" $C{greym} ]" );
                     $get_status = 0;                # mark as passed
                 }
                 else
                 {
-                    log_dbg( "[WARN]: File [ ${yellowl}\"$versions{ $version }\" ${greym} ] does NOT contain a valid version: [ ${yellowl}\"$line\" ${greym} ]" );
+                    log_dbg( "[WARN]: File [ $C{yellowl}\"$versions{ $version }\" $C{greym} ] does NOT contain a valid version: [ $C{yellowl}\"$line\" $C{greym} ]" );
                     $get_status = 1;                # mark as failed
                 }
             }
             else
             {
-                log_dbg( "[FAIL]: File [ ${redl}\"$versions{ $version }\" ${greym} ] is empty or missing" );
+                log_dbg( "[FAIL]: File [ $C{redl}\"$versions{ $version }\" $C{greym} ] is empty or missing" );
                 $get_status = 1;
             }
 
             # #
             #   Version Check (Optional)
             #   
-            #   After the newest remote CSF version is downloaded and placed in /var/lib/configserver/csf.txt;
-            #   compare the remote version of CSF available (/var/lib/configserver/csf.txt) with the current local version (/etc/csf/version.txt).
-            #   Return if an update is available.
+            #   After newest remote version of CSF downloaded, place
+            #   version number in:
+            #       /var/lib/configserver/csf.txt
+            #   
+            #   Grab version of CSF installed on user's system:
+            #       /etc/csf/version.txt
+            #   
+            #   Compare both files, return if an update is available.
             # #
 
             my $file_ver_current    = "${version_file}";            # /etc/csf/version.txt
@@ -1303,54 +1549,45 @@ foreach my $server ( @downloadservers )
 
             if ( -r $file_ver_current )
             {
-                log_dbg( "[INFO]: File [ ${bluel}\"$file_ver_current\"${greym} ] is readable" );
+                log_dbg( "[INFO]: File [ $C{bluel}\"$file_ver_current\"$C{greym} ] is readable" );
 
                 my $ver_current     = version_read( $file_ver_current );
                 my $ver_remote      = version_read( $file_ver_remote );
 
                 if ( version_is_newer( $ver_remote, $ver_current ) )
                 {
-                    log_dbg( "[PASS]: Update available! Current Version [ ${greenl}\"$ver_current\"${greym} ] | Newest Version [ ${greenl}\"$ver_remote\"${greym} ]" );
+                    log_dbg( "[PASS]: Update available! Current Version [ $C{greenl}\"$ver_current\"$C{greym} ] | Newest Version [ $C{greenl}\"$ver_remote\"$C{greym} ]" );
                 }
                 else
                 {
-                    log_dbg( "[INFO]: No update available. Current Version [ ${bluel}\"$ver_current\"${greym} ] | Newest Version [ ${bluel}\"$ver_remote\"${greym} ]" );
+                    log_dbg( "[INFO]: No update available. Current Version [ $C{bluel}\"$ver_current\"$C{greym} ] | Newest Version [ $C{bluel}\"$ver_remote\"$C{greym} ]" );
                 }
             }
             else
             {
-                log_dbg( "[FAIL]: Version file ${redl}${file_ver_current}${greym} not readable. Skipping initial version check." );
+                log_dbg( "[FAIL]: Version file $C{redl}${file_ver_current}$C{greym} not readable. Skipping initial version check." );
             }
 
             # #
             #   Response
             #   
-            #   If running from external script such as bash; status will return if job
-            #   was successful or not.
+            #   If running from external script (eg: bash); status
+            #   will return if job was successful or not.
             #   
             #   @return         0   success
             #                   1   failure
-            #   
-            #   @example        "$CSF_CRON_CSGET_DEST" --nodaemon --response
-            #                   CSF_CRON_CSGET_STATUS=$?
-            #   
-            #                   if [ "$CSF_CRON_CSGET_STATUS" -eq 0 ]; then
-            #                       ok "    CSGET daemon ${greenl}${CSF_CRON_CSGET_DEST}${greym} successfully ran"
-            #                   else
-            #                       warn "    CSGET daemon ${yellowl}${CSF_CRON_CSGET_DEST}${greym} failed to run"
-            #                   fi
             # #
 
-            if ( $FLG_RETRESPONSE )
+            if ( $FLAG_RETRESP )
             {
                 if ( $get_status == 0 )
                 {
-                    log_dbg( "[PASS]: Job has completed ${greenl}successfully${greym}. File [ ${greenl}\"$versions{ $version }\" ${greym} ] contains good data." );
+                    log_dbg( "[PASS]: Job has completed $C{greenl}successfully$C{greym}. File [ $C{greenl}\"$versions{ $version }\" $C{greym} ] contains good data." );
                     exit 0;     # success
                 }
                 else
                 {
-                    log_dbg( "[FAIL]: Job has ${redl}failed${greym} to fetch version from CSF network. Try running script again." );
+                    log_dbg( "[FAIL]: Job has $C{redl}failed$C{greym} to fetch version from CSF network. Try running script again." );
                     exit 1;     # failure
                 }
             }

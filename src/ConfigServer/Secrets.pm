@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            10.27.2026
+#   @updated            12.07.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -4304,8 +4304,23 @@ sub _redact_urls
             }
         }
 
-        while ( $end < $text_len and substr( $text, $end, 1 ) !~ /[\s<>"'\]\)]/ )
+        # #
+        #   Step over label, otherwise the closing ']' ends the url early and
+        #   will leave a stray bracket behind:
+        #       Eg:     ?license=[REDACTED] => version.txt
+        # #
+
+        while ( $end < $text_len )
         {
+            if ( substr( $text, $end, length( LABEL_SECRET_REDACT ) ) eq LABEL_SECRET_REDACT )
+            {
+                $end += length( LABEL_SECRET_REDACT );
+                next;
+            }
+
+            last
+                if substr( $text, $end, 1 ) =~ /[\s<>"'\]\)]/;
+
             $end++;
         }
 
