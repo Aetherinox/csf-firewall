@@ -2178,62 +2178,8 @@ sub sshtelnetcheck {
 	}
 	return;
 }
-# end sshtelnetcheck
-###############################################################################
-# start servicescheck
-sub servicescheck {
-	my $systemctl = "/usr/bin/systemctl";
-	my $chkconfig = "/sbin/chkconfig";
-	my $servicebin = "/sbin/service";
-	if (-e "/bin/systemctl") {$systemctl = "/bin/systemctl"}
-	if (-e "/usr/sbin/chkconfig") {$chkconfig = "/usr/sbin/chkconfig"}
-	if (-e "/usr/sbin/service") {$servicebin = "/usr/sbin/service"}
-	&addtitle("Server Services Check");
-	my @services = ("abrt-xorg", "abrtd", "alsa-state", "anacron", "avahi-daemon", "avahi-dnsconfd", "bluetooth", "bolt", "canna", "colord", "cups", "cups-config-daemon", "cupsd", "firewalld", "FreeWnn", "gdm", "gpm", "gssproxy", "hidd", "iiim", "ksmtuned", "mDNSResponder", "ModemManager", "nfslock", "nifd", "packagekit", "pcscd", "portreserve", "pulseaudio", "qpidd", "rpcbind", "rpcidmapd", "saslauthd", "sbadm", "wpa_supplicant", "xfs", "xinetd");
 
-	my $disable;
-	my ($childin, $childout);
-	my $mypid;
-	if ($sysinit eq "init") {
-		$disable = "$servicebin [service] stop<br>$chkconfig [service] off";
-		$mypid = open3($childin, $childout, $childout, $chkconfig,"--list");
-	} else {
-		$disable = "$systemctl stop [service]<br>$systemctl disable [service]";
-		$mypid = open3($childin, $childout, $childout, $systemctl,"list-unit-files","--state=enabled","--no-pager","--no-legend");
-	}
-	my @chkconfig = <$childout>;
-	waitpid ($mypid, 0);
-	chomp @chkconfig;
 
-	my @enabled;
-	foreach my $service (@services) {
-		if ($service eq "xinetd" and $config{PLESK}) {next}
-		if ($sysinit eq "init") {
-			if (my @ls = grep {$_ =~ /^$service\b/} @chkconfig) {
-				if ($ls[0] =~ /\:on/) {push @enabled, $service}
-			}
-		} else {
-			if (my @ls = grep {$_ =~ /^$service\.service/} @chkconfig) {push @enabled, $service}
-		}
-	}
-	if (scalar @enabled > 0) {
-		my $list;
-		foreach my $service (@enabled) {
-			if (length($list) == 0) {
-				$list = $service;
-			} else {
-				$list .= ",".$service;
-			}
-		}
-		&addline("1","Check server services","On most servers the following services are not needed and should be stopped and disabled from starting unless used:<p><b>$list</b></p>\nEach service can usually be disabled using:<br><b>$disable</b>");
-	} else {
-		&addline("0","Check server services","On most servers the following services are not needed and should be stopped and disabled from starting unless used:<p><b>none found</b></p>\nEach service can usually be disabled using:<br><b>$disable</b>");
-	}
-	return;
-}
-# end servicescheck
-###############################################################################
-# start getportinfo
 sub getportinfo {
 	my $port = shift;
 	my $hit = 0;
