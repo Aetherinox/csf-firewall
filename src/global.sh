@@ -205,35 +205,42 @@ LOG_TAG_STATUS_OK="OK"
 
 esc=$(printf '\033')
 end="${esc}[0m"
-bgEnd="${esc}[49m"
-fgEnd="${esc}[39m"
 bold="${esc}[1m"
 dim="${esc}[2m"
-underline="${esc}[4m"
+uline="${esc}[4m"
 blink="${esc}[5m"
+strike="${esc}[9m"
 white="${esc}[97m"
 black="${esc}[0;30m"
-redl="${esc}[0;91m"
-redd="${esc}[38;5;196m"
-magental="${esc}[38;5;197m"
-magentad="${esc}[38;5;161m"
-fuchsial="${esc}[38;5;206m"
-fuchsiad="${esc}[38;5;199m"
-bluel="${esc}[38;5;33m"
-blued="${esc}[38;5;27m"
-greenl="${esc}[38;5;47m"
-greend="${esc}[38;5;35m"
-orangel="${esc}[38;5;208m"
-oranged="${esc}[38;5;202m"
-yellowl="${esc}[38;5;226m"
-yellowd="${esc}[38;5;214m"
 greyl="${esc}[38;5;250m"
 greym="${esc}[38;5;244m"
 greyd="${esc}[38;5;240m"
+redl="${esc}[38;5;210m"
+redm="${esc}[38;5;203m"
+redd="${esc}[38;5;196m"
+bluel="${esc}[38;5;39m"
+bluem="${esc}[38;5;33m"
+blued="${esc}[38;5;25m"
+fucsial="${esc}[38;5;211m"
+fucsiam="${esc}[38;5;205m"
+fucsiad="${esc}[38;5;197m"
+magental="${esc}[38;5;197m"
+magentad="${esc}[38;5;161m"
+orangel="${esc}[38;5;214m"
+orangem="${esc}[38;5;208m"
+oranged="${esc}[38;5;166m"
+yellowl="${esc}[38;5;226m"
+yellowm="${esc}[38;5;220m"
+yellowd="${esc}[38;5;214m"
+greenl="${esc}[38;5;47m"
+greenm="${esc}[38;5;78m"
+greend="${esc}[38;5;71m"
 navy="${esc}[38;5;62m"
 olive="${esc}[38;5;144m"
 peach="${esc}[38;5;204m"
 cyan="${esc}[38;5;6m"
+bgEnd="${esc}[49m"
+fgEnd="${esc}[39m"
 bgVerbose="${esc}[1;38;5;15;48;5;125m"
 bgDebug="${esc}[1;38;5;15;48;5;237m"
 bgInfo="${esc}[1;38;5;15;48;5;27m"
@@ -724,7 +731,7 @@ prinp( )
     # #
   
     _pp_title_vis_len=$(( ${#_pp_display_title} - _pp_emoji_adjust ))
-    printf "${greyd}%s│%*s${bluel}%s${greyd}%*s│\n" \
+    printf "${greyd}%s│%*s${bluel}${bold}%s${end}${greyd}%*s│\n" \
         "$_pp_indent" "$_pp_pad" "" "$_pp_display_title" "$(( _pp_title_w - _pp_title_vis_len ))" ""
 
     # #
@@ -823,8 +830,8 @@ prinp( )
                 _pp_pad_spaces=$(( _pp_inner_w - _pp_vis_len_full ))
                 [ $_pp_pad_spaces -lt 0 ] && _pp_pad_spaces=0
 
-                printf "${greyd}%s│%*s%s%*s│\n" "$_pp_indent" "$_pp_pad" "" "$_pp_out" "$(( _pp_pad + _pp_pad_spaces ))" ""
-    
+                printf "${greyd}%s│%*s${greym}${bold}%s${end}${greyd}%*s│\n" "$_pp_indent" "$_pp_pad" "" "$_pp_out" "$(( _pp_pad + _pp_pad_spaces ))" ""
+
                 _pp_out="$_pp_word"
             fi
 
@@ -842,7 +849,7 @@ prinp( )
             _pp_pad_spaces=$(( _pp_inner_w - _pp_vis_len_full ))
             [ $_pp_pad_spaces -lt 0 ] && _pp_pad_spaces=0
 
-            printf "${greyd}%s│%*s%s%*s│\n" "$_pp_indent" "$_pp_pad" "" "$_pp_out" "$(( _pp_pad + _pp_pad_spaces ))" ""
+            printf "${greyd}%s│%*s${greym}${bold}%s${end}${greyd}%*s│\n" "$_pp_indent" "$_pp_pad" "" "$_pp_out" "$(( _pp_pad + _pp_pad_spaces ))" ""
         fi
 
         done
@@ -1994,7 +2001,7 @@ installer_start( )
     INSTALL_LOG_READY="true"
 
     prinp "${APP_NAME_SHORT:-CSF} > Starting Installation" \
-           "This script will now install ${yellowl}${APP_NAME}${greyd} on your server. \
+           "This script will now install ${yellowl}${APP_NAME}${greym} on your server. \
 If you experience issues during installation, make note of any error messages below, \
 and report them to the developer on our official repo. \
 ${greyd}\n\n${greym}Script: ${greyd}..........${yellowl} ${_install_start_script}${greyd} \
@@ -2232,7 +2239,7 @@ installer_webmin_run( )
             return 1
         fi
 
-        ok "    Created tarball ${greenl}${CSF_WEBMIN_SRC} ${greym}=> ${greenl}${CSF_WEBMIN_TARBALL} ${greym} as manual fallback${end}"
+        ok "    Created tarball ${greenl}${CSF_WEBMIN_SRC} ${greym}=> ${greenl}${CSF_WEBMIN_TARBALL} ${greym}as manual fallback${end}"
     fi
 
     # #
@@ -2877,7 +2884,7 @@ installer_complete( )
     # #
 
     prinp "${APP_NAME_SHORT:-CSF} > Install Complete" \
-           "This script has installed ${yellowl}${APP_NAME}${greyd} on your server. \
+           "This script has installed ${yellowl}${APP_NAME}${greym} on your server. \
 If you experience issues, make note of any error messages, \
 and report them to the developer on our official repo. \
 ${greyd}\n\n${greym}Install: ${greyd}.........${yellowl} ${_ic_panel}${greyd} \
@@ -2890,13 +2897,7 @@ ${greyd}\n${greym}Distro: ${greyd}..........${yellowl} $(server_distro)${greyd} 
 ${greyd}\n${greym}Kernel: ${greyd}..........${yellowl} $(server_kernel)${greyd} \
 ${greyd}\n${greym}Docs: ${greyd}............${yellowl} ${APP_LINK_DOCS:-https://docs.configserver.dev}${greyd}"
 
-    info "    All settings for ${APP_NAME_SHORT:-CSF} are in the file:"
-    label "         ${bluel}${CSF_CONF}"
-    label "     ${greym}Once configured, restart all ${APP_NAME_SHORT:-CSF} services to apply changes:${end}"
-    label "         ${yellowd}sudo csf -ra${end}"
-    print
-
-    info "    If you are a ${magental}${bold}SPONSOR${end}${greym} with a license key, set the following line in your config ${bluel}${CSF_CONF}${end}:"
+    info "    ${white}If you are a ${magental}${bold}SPONSOR${end}${white} with a license key, set the following line in your config ${bluel}${CSF_CONF}${end}:"
     label "         ${yellowd}SPONSOR_LICENSE ${white}= ${bluel}\"XXXXXX-XXXX-XXXX-XXXXXX\"${end}"
 
     # #
@@ -2906,23 +2907,6 @@ ${greyd}\n${greym}Docs: ${greyd}............${yellowl} ${APP_LINK_DOCS:-https://
     if [ -f "${CSF_CONF}" ]; then
         _ic_testing_value=$(grep '^[[:space:]]*TESTING[[:space:]]*=' "${CSF_CONF}" | awk -F= '{gsub(/ /,"",$2); print $2}' | tr -d '"')
         _ic_webui_creds=$(csf_config_get)
-
-        if [ "${_ic_testing_value}" = "1" ]; then
-            label
-            danger "    ${redl}${_icoXmark}${greym} ${yellowd}${bold}TESTING${end}${greym}: ${redl}This setting is currently enabled ${redl}${bold}[${LOG_TAG_WARN}]${end}"
-            label "     ${greym}Before you start ${APP_NAME_SHORT:-CSF}; the setting must be ${redl}${bold}DISABLED${end}${greym}."
-            label "     ${greym}${APP_NAME_SERVICE_LFD:-LFD} service will not start if left enabled.${end}"
-            label "     ${greym}Disable by opening file ${bluel}${CSF_CONF}${greym} and set:${end}"
-            label "         ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
-            label
-        else
-            label
-            ok "    ${greenl}${_icoCheckmark}${greym} ${yellowd}${bold}TESTING${end}${greym}: ${greenl}This setting is currently disabled ${greenl}${bold}[${LOG_TAG_STATUS_OK}]${end}"
-            label "     ${greym}${APP_NAME_SERVICE_LFD:-LFD} service should start properly.${end}"
-            label "     ${greym}To test ${APP_NAME_SHORT:-CSF}, edit the file ${bluel}${CSF_CONF}${greym}"
-            label "         ${yellowd}TESTING ${white}= ${bluel}\"1\"${end}"
-            label
-        fi
 
         # #
         #   CSF Web Interface Enabled
@@ -2972,9 +2956,9 @@ EOF
                     ;;
             esac
 
-            ok "    ${greenl}${_icoCheckmark}${greym} ${yellowd}${bold}UI${end}${greym}: ${greenl}${APP_NAME_SHORT:-CSF} web interface is currently enabled ${greenl}${bold}[${LOG_TAG_STATUS_OK}]${end}"
-            label "         ${greym}Status ..........  ${greenl}${_icoCheckmark}${greym} ${greenl}enabled${end}"
-            label "         ${greym}Url .............  ${yellowd}http://${_ic_webui_addr}${end}"
+            ok "    ${greenl}${_icoCheckmark}${white} ${yellowd}${bold}UI${end}${white}: ${greenl}${APP_NAME_SHORT:-CSF} web interface is currently enabled ${greenl}${bold}[${LOG_TAG_STATUS_OK}]${end}"
+            label "         ${white}Status ..........  ${greenl}${_icoCheckmark}${white} ${greenl}enabled${end}"
+            label "         ${white}Address..........  ${yellowd}http://${_ic_webui_addr}${end}"
 
             # #
             #   Print 'UI_USER' from '/etc/csf/csf.conf';
@@ -2983,13 +2967,13 @@ EOF
 
             case "${_ic_webui_user_fail}" in
                 empty)
-                    label "         ${greym}Username ......... ${redl}[EMPTY] [FAIL]${end}"
+                    label "         ${white}Username ......... ${redl}[EMPTY] [FAIL]${end}"
                     ;;
                 default)
-                    label "         ${greym}Username ......... ${yellowd}${_ic_webui_user}${end} ${redl}[FAIL]${end}"
+                    label "         ${white}Username ......... ${yellowd}${_ic_webui_user}${end} ${redl}[FAIL]${end}"
                     ;;
                 *)
-                    label "         ${greym}Username ......... ${yellowd}${_ic_webui_user}${end}"
+                    label "         ${white}Username ......... ${yellowd}${_ic_webui_user}${end}"
                     ;;
             esac
 
@@ -3000,13 +2984,13 @@ EOF
 
             case "${_ic_webui_pass_fail}" in
                 empty)
-                    label "         ${greym}Password ......... ${redl}[EMPTY] [FAIL]${end}"
+                    label "         ${white}Password ......... ${redl}[EMPTY] [FAIL]${end}"
                     ;;
                 default)
-                    label --no-log "         ${greym}Password ......... ${yellowd}${_ic_webui_pass}${end} ${redl}[FAIL]${end}"
+                    label --no-log "         ${white}Password ......... ${yellowd}${_ic_webui_pass}${end} ${redl}[FAIL]${end}"
                     ;;
                 *)
-                    label --no-log "         ${greym}Password ......... ${yellowd}${_ic_webui_pass}${end}"
+                    label --no-log "         ${white}Password ......... ${yellowd}${_ic_webui_pass}${end}"
                     ;;
             esac
 
@@ -3019,13 +3003,13 @@ EOF
             if [ "${_ic_webui_user_fail}" != "false" ]; then
                 case "${_ic_webui_user_fail}" in
                     empty)
-                        error "    ${greym}${APP_NAME_SHORT:-CSF} web interface setting ${redl}${bold}UI_USER${end}${greym} is ${redl}${bold}EMPTY${end}"
+                        error "    ${white}${APP_NAME_SHORT:-CSF} web interface setting ${redl}${bold}UI_USER${end}${white} is ${redl}${bold}EMPTY${end}"
                         label "     ${greym}Set ${yellowd}${bold}UI_USER${end}${greym} in ${bluel}${CSF_CONF}${greym} before using the web interface.${end}"
                         label
                         ;;
 
                     default)
-                        error "    ${greym}${APP_NAME_SHORT:-CSF} web interface setting ${redl}${bold}UI_USER${end}${greym} has insecure default value ${redl}${bold}'${_ic_webui_user}'${end}"
+                        error "    ${white}${APP_NAME_SHORT:-CSF} web interface setting ${redl}${bold}UI_USER${end}${white} has insecure default value ${redl}${bold}'${_ic_webui_user}'${end}"
                         label "     ${greym}You MUST change ${yellowd}${bold}UI_USER${end}${greym} in ${bluel}${CSF_CONF}${greym} before using the web interface.${end}"
                         label
                         ;;
@@ -3059,8 +3043,8 @@ EOF
         # #
 
         else
-            warn "    ${greym}${APP_NAME_SHORT:-CSF} web interface is currently disabled, and will not be accessible.${end}"
-            label "     ${greym}Set ${yellowd}${bold}UI = \"1\" ${end}${greym} in ${bluel}${CSF_CONF}${greym}, and then restart ${APP_NAME_SERVICE_CSF:-CSF}/${APP_NAME_SERVICE_LFD:-LFD}:${end}"
+            warn "    ${white}${APP_NAME_SHORT:-CSF} web interface is currently disabled, and will not be accessible.${end}"
+            label "     ${white}Set ${yellowd}${bold}UI = \"1\" ${end}${white} in ${bluel}${CSF_CONF}${white}, and then restart ${APP_NAME_SERVICE_CSF:-CSF}/${APP_NAME_SERVICE_LFD:-LFD}:${end}"
             label "        ${yellowd}sudo csf -ra${end}"
             label
         fi
@@ -3072,10 +3056,39 @@ EOF
     else
         print "    ${redl}${_icoXmark} Error! cannot locate your ${APP_NAME_SHORT:-CSF} config file.${end}"
         print "    "
-        print "    ${greyd}After adding a ${bluel}${CSF_CONF}${greym} config file, restart all ${APP_NAME_SHORT:-CSF}${end}"
-        print "    ${greyd}services for changes to apply${end}"
+        print "    ${white}After adding a ${bluel}${CSF_CONF}${white} config file, restart all ${APP_NAME_SHORT:-CSF}${end}"
+        print "    ${white}services for changes to apply${end}"
         print "        ${yellowd}sudo csf -ra${end}"
     fi
+
+    # #
+    #   Install Finished
+    #   
+    #   Give the user the final instructions and info about the CSF 
+    #   install.
+    # #
+
+    warn "    ${white}${APP_NAME_SHORT:-CSF} and ${APP_NAME_SERVICE_LFD:-LFD} are installed, but are ${yellowl}${bold}NOT running${end}${white} yet${end}"
+    label "     ${white}Both services are ${greenl}${bold}enabled${end}${white} at boot. To start them now:${end}"
+
+    if [ -f "${CSF_CONF:-/etc/csf/csf.conf}" ]; then
+        label "         ${greyl}1. ${white}Review settings in ${bluel}${CSF_CONF}${white}; make sure your SSH port is added to ${yellowd}TCP_IN${end}"
+        if [ "${_ic_testing_value}" != "0" ]; then
+            label "         ${greyl}2. ${white}Disable testing mode:${end}"
+            label "            ${yellowm}Before you start ${APP_NAME_SHORT:-CSF}; the setting must be ${redl}${bold}DISABLED${end}${yellowm}.${end}"
+            label "            ${yellowm}${APP_NAME_SERVICE_LFD:-LFD} service will not start if left enabled.${end}"
+            label "            ${yellowm}Disable by opening file ${bluel}${CSF_CONF}${yellowm} and set:${end}"
+            label "                ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
+        else
+            label "         ${strike}${greyd}2. ${greyd}Disable testing mode: ${yellowd}TESTING ${greyd}= ${bluel}\"0\"${end}"
+        fi
+    else
+        label "         ${greyl}1. ${white}Create the missing config file ${bluel}${CSF_CONF}${end}"
+        label "         ${greyl}2. ${white}Add your SSH port to ${yellowd}TCP_IN${end}${white} and set ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
+    fi
+
+    label "         ${greyl}3. ${white}Start the services: ${yellowd}sudo csf -ra${end}"
+    print
 
     label
     label

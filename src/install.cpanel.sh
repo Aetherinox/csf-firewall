@@ -608,9 +608,9 @@ prinp "${APP_NAME_SHORT:-CSF} > Setup Pre & Post Loader" \
        "The ${yellowl}pre${greyd} and ${yellowl}post${greyd} loader files allow you \
 to integrate your own custom bash scripts into ${APP_NAME_SHORT:-CSF}. These loaders activate at two different times: \
 ${greyd}\n\n${blued}Pre Loader Path: 	${greyd}......${yellowl} ${_loader_path_pre}${greyd} \
-${greyd}\n${greym}Place scripts in this folder you want to load ${bold}${greenl}before${end}${greym} ${APP_NAME_SHORT:-CSF} imports firewall rules.${greyd} \
+${greyd}\n${greym}Place scripts in this folder you want to load ${greenl}before${greym} ${APP_NAME_SHORT:-CSF} imports firewall rules.${greyd} \
 ${greyd}\n\n${blued}Post Loader Path:	${greyd}.....${yellowl} ${_loader_path_post}${greyd} \
-${greyd}\n${greym}Place scripts in this folder you want to load ${bold}${greenl}after${end}${greym} ${APP_NAME_SHORT:-CSF} imports firewall rules.${greyd}"
+${greyd}\n${greym}Place scripts in this folder you want to load ${greenl}after${greym} ${APP_NAME_SHORT:-CSF} imports firewall rules.${greyd}"
 
 # #
 #	Only creates pre and post autoloader if it doesn't exist in either location
