@@ -1259,14 +1259,6 @@ sub whmcheck
 	if ($cpconf->{proxysubdomains}) { $status = 1 }
 	&addline($status,"Check proxy subdomains","This option can mask a users real IP address and hinder security. You should disable WHM > <a href='$cpurl/scripts2/tweaksettings' target='_blank'>Tweak Settings</a> > Service subdomains");
 
-	$status = 1;
-	if ($cpconf->{cpaddons_notify_owner}) {$status = 0}
-	&addline($status,"Check cPAddons update email to resellers","You should have cPAddons email users if cPAddon installations require updating WHM > <a href='$cpurl/scripts2/tweaksettings' target='_blank'>Tweak Settings</a> > Notify reseller of cPAddons Site Software installations");
-
-	$status = 1;
-	if ($cpconf->{cpaddons_notify_root}) {$status = 0}
-	&addline($status,"Check cPAddons update email to root","You should have cPAddons email root if cPAddon installations require updating WHM > <a href='$cpurl/scripts2/tweaksettings' target='_blank'>Tweak Settings</a> > Notify root of cPAddons Site Software installations");
-
 	if (-e "/etc/cpupdate.conf") {
 		open (my $IN, "<", "/etc/cpupdate.conf");
 		flock ($IN, LOCK_SH);
