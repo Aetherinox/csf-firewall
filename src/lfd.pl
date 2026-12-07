@@ -5650,7 +5650,7 @@ sub loadcheck
 			alarm(0);
 	
 			if ( $@ ) 				{ push @netstat, "Unable to obtain netstat output within 10 seconds - Timed out" }
-			my ( $url, $log_url ) 	= _get_apache_status_url( $config{PT_APACHESTATUS} );			# query http://127.0.0.1/whm-server-status
+			my ( $url, $log_url ) 	= _apache_status_geturl( $config{PT_APACHESTATUS} );         # query http://127.0.0.1/whm-server-status
 			my ( $status, $apache ) = $urlget->urlget($url);
 			if ( $status ) 			{ $apache = "Unable to retrieve Apache Server Status [$log_url] - $apache" }
 
@@ -14683,47 +14683,83 @@ sub lfdclient
 }
 
 # #
-#	WHM
-#	
-#	Read WHM/cPanel Apache server-status access key from 
-#		/var/cpanel/whm_server_status_key
-#	Return as single cleaned string
+#	lfd.pl › Apache Status › Summary
+#   
+#   Summary for subs:
+#       _apache_status_whm_getkey()
+#       _apache_status_geturl()
+#   
+#	cPanel configures Apache's 'mod_status' page, which shows current 
+#   apache activity, loads, performance, etc. WHM's Apache Status page
+#   reads this, and only allows access from localhost.
+#   
+#   Grab the private generated key:
+#       sudo cat /var/cpanel/whm_server_status_key
+#   
+#   Take the key and go to a URL below to view a bunch of stats:
+#       http://127.0.0.1/<YOUR-KEY>?auto        Machine readable version
+#       http://127.0.0.1/<YOUR-KEY>             HTML version
+#       http://127.0.0.1/<YOUR-KEY>?refresh=2   Refresh every X seconds
+#   
+#   LFD requests the HTML version when sending a high server load alert
+#   via the setting PT_LOAD, and includes it in an email.
+#   
+#   LFD's statistics will request plaintext ?auto version.
+#   
+#   For LFD, URL is defined in /etc/csf/csf.conf as:
+#       cPanel      PT_APACHESTATUS = "http://127.0.0.1/whm-server-status"
+#       Other       PT_APACHESTATUS = "http://127.0.0.1/server-status"
+#   
+#   cPanel serves the status page at /<key> instead of the standard
+#   /whm-server-status/<key>. LFD swaps the path automatically for 
+#   the key.
+# #
+
+# #
+#	lfd.pl › Apache Status › WHM › Get Key
+#   
+#   Reads the cpanel apache server status key from:
+#       /var/cpanel/whm_server_status_key
+#   
+#   Remove whitespace, limit to 256 max chars.
+#   
+#   Returns undef if file missing / invalid.
 #	
 #	@ref		https://docs.cpanel.net/knowledge-base/cpanel-product/the-cpanel-log-files/
 # #
 
-sub _whm_get_apache_key
+sub _apache_status_whm_getkey
 {
-	my $whm_server_status_key_file = '/var/cpanel/whm_server_status_key';
-
-	# No key file present (or unreadable) => just act like there is no key
-	return unless -r $whm_server_status_key_file;
+	my $key_file = '/var/cpanel/whm_server_status_key';
+	return
+        if !-r $key_file;
 
 	my $key;
-	eval
+	my $key_read = eval
 	{
 		local $SIG{__DIE__} = undef;
-		sysopen ( my $IN, $whm_server_status_key_file, O_RDONLY ) or die;
-		flock ( $IN, LOCK_SH );
+		sysopen( my $IN, $key_file, O_RDONLY ) or die;
+		flock( $IN, LOCK_SH );
 		$key = <$IN>;
-		close ( $IN );
+		close( $IN );
+        1;
 	};
 
-	unless ( defined $key )
+    if ( !$key_read )
+    {
+        ConfigServer::Logger::logfile( 'normal', 'error', 'Unable to read Apache server status key file.' );
+        return;
+    }
+
+    $key = defined( $key ) ? $key : '';
+    $key =~ s/\s+//g;
+
+	return
+        if !length( $key );
+
+	if ( length( $key ) > 256 or $key =~ /[^A-Za-z0-9_-]/ )
 	{
-		logfile('Unable to read Apache server-status key file');
-		return;
-	}
-
-	chomp $key;
-	$key =~ s/\s+//g;
-
-	return unless length $key;
-
-	# Basic sanity check to avoid injecting unexpected characters into URLs/logs
-	if ( length($key) > 256 or $key =~ /[^A-Za-z0-9_\-]/ )
-	{
-		logfile( 'Invalid Apache server-status key file contents' );
+		ConfigServer::Logger::logfile( 'normal', 'error', 'Invalid characters or oversized Apache server status key.' );
 		return;
 	}
 
@@ -14731,31 +14767,46 @@ sub _whm_get_apache_key
 }
 
 # #
-#	Ensures that keys aren't leaked into logs.
-#	Builds two versions of an Apache server-status URL:
-#		1) real URL to request ($url)
-#		2) log-safe URL ($log_url) with key redacted
+#	lfd.pl › Apache Status › Get URL
+#   
+#   Older versions of cpanel used apache status path:
+#       /whm-server-status
+#   
+#   Newer versions of cpanel use:
+#       /<key>
+#   
+#   This sub reads the apache status URL defined in csf.conf setting
+#       PT_APACHESTATUS
+#   
+#   If cPanel, grab the private key, and replace the apache status url:
+#       Key:        /var/cpanel/whm_server_status_key
+#       Replace:    '/whm-server-status' => '/<key>'
+#   
+#   Returns the real URL for the request, and a second url for
+#   errors/logs. Key is replaced with 'REDACTED'.
+#   
+#   If not cpanel, or '/var/cpanel/whm_server_status_key' doesn't
+#   exist, or can't be read (older cpanel), configured URL from
+#   PT_APACHESTATUS is not changed.
 # #
 
-sub _get_apache_status_url
+sub _apache_status_geturl
 {
-	my $base_url = shift;
-	my $url = $base_url;
+	my ( $url ) = @_;
+    my $key;
 
 	if ( $codename eq "cpanel" )
 	{
-		my $key = _whm_get_apache_key();
-		if ( defined $key )
-		{
-			my $keyenc = uriClean($key);
-			$url .= ( $url =~ /\?/ ? "&" : "?" ) . "key=$keyenc";
-		}
+		$key = _apache_status_whm_getkey();
+        $url =~ s{/whm-server-status(?=[/?]|\z)}{/$key}
+            if defined( $key );
 	}
 
-	my $log_url = $url;
-	$log_url =~ s/([?&])key=[^&]*/$1key=REDACTED/;
+	my $url_log = $url;
+	$url_log =~ s{/\Q$key\E(?=[/?]|\z)}{/REDACTED}
+        if defined( $key );
 
-	return ( $url, $log_url );
+	return ( $url, $url_log );
 }
 
 # #
@@ -15204,7 +15255,7 @@ sub systemstats
 				#					http://127.0.0.1/whm-server-status?auto
 				# #
 
-				my ( $url, $log_url ) 		= _get_apache_status_url( $config{PT_APACHESTATUS} . "?auto" );
+				my ( $url, $log_url ) 		= _apache_status_geturl( $config{PT_APACHESTATUS} . "?auto" );
 				my ( $status, $apache ) 	= $urlget->urlget( $url );
 		
 				if ( $status )
