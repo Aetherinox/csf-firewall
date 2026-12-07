@@ -127,12 +127,18 @@ sub _method_tiny
     my $status		= 0;
     my $timeout		= $GET_TIMEOUT_ALARM;
 
-    if ( $GET_PROXY eq "" ) { undef $GET_PROXY }
+    # #
+    #   empty $proxy = direct connection
+    #   
+    #   Use local copy; global $GET_PROXY stays blank for next request.
+    # #
+
+    my $proxy = ( defined( $GET_PROXY ) and $GET_PROXY ne "" ) ? $GET_PROXY : undef;
 
     my $ua = HTTP::Tiny->new(
         'agent' 	=> $GET_AGENT,
         'timeout' 	=> $GET_TIMEOUT_CONNECT,
-        'proxy' 	=> $GET_PROXY
+        'proxy' 	=> $proxy
     );
     
     my $res;
@@ -241,7 +247,10 @@ sub _method_lwp
     $ua->agent( $GET_AGENT );
     $ua->timeout( $GET_TIMEOUT_CONNECT );
 
-    if ( $GET_PROXY ne "" ) { $ua->proxy( [ 'http', 'https' ], $GET_PROXY ) }
+    if ( defined( $GET_PROXY ) and $GET_PROXY ne "" )
+    {
+        $ua->proxy( [ 'http', 'https' ], $GET_PROXY );
+    }
 
     # #
     #	use LWP::ConnCache;
@@ -479,6 +488,10 @@ sub new
     $GET_METHOD	= shift;
     $GET_AGENT	= shift;
     $GET_PROXY	= shift;
+
+    $GET_PROXY	= ""
+        if !defined( $GET_PROXY );
+
     my $self 	= {};
 
     bless $self, $class;
