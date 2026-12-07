@@ -17,6 +17,64 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.00 <small>Dec 07 2026</small> { id="16.00" }
+
+- `feat(ui)`: Reintroduce the CSF upgrade interface in the web UI.
+- `feat(secrets)`: Add new package **Secrets**; provides redaction of sensitive values in urls, logs, and other output.
+- `feat(debug)`: Add new package **DebugLocal**; provides terminal only debugging and diagnostics.
+- `feat(lfd)`: Add new package **LineFilter**; parses and validates advanced firewall rules.
+- `feat(logger)`: Rebuilt package **Logger**; structured logs, debug levels, secret redaction.
+- `feat(logger)`: Harden log file handling; log ownership, permissions, symlink and hard link checks before writing.
+- `feat(messenger)`: Restrict Messenger to `MESSENGER_USER` and prevent root privilege recovery.
+- `feat(messenger)`: Preserve required sockets, close unapproved file descriptors, and redirect standard streams to `/dev/null`.
+- `feat(messenger)`: New **Messenger** logging system with restricted access; logs stored in `/var/log/lfd_messenger.log`.
+- `feat(aegis)`: Require a single threaded root process before restricting privileges to package Messenger.
+- `feat(lfd)`: Add setting `LFD_PROCESS_BIND`; restrict full daemon shutdowns to only parent process (if enabled).
+- `feat(install)`: Add installer logging; records and writes progress of CSF install to `/var/log/lfd_install.log`
+- `feat(install)`: Installing CSF now shows a summary of the installation, including paths, urls, and next steps.
+- `feat(checkip)`: IP addresses can now be processed as text, binary, hexadecimal, and decimal values.
+- `feat(debug)`: Re-write `DEBUG` setting in csf.conf; added levels `0 - 5`, provide more informative feedback to user.
+- `feat(servercheck)`: Add new test; throws warning when cPanel allows user `nobody` to send email.
+- `perf(checkip)`: Add `fastpath` validation; improved performance for large zone/ASN lists [#127](https://github.com/Aetherinox/csf-firewall/pull/127)
+- `refactor(install)`: Merge duplicated control panel sub-installer functions to `global.sh`.
+- `refactor(install)`: Perl module `os.pl` failed with no explanation; improve Perl module `os.pl` error output.
+- `fix(stats)`: Add file size validation, timeout, and error reporting for `ST_IPTABLES`.
+- `fix(messenger)`: Prevent Messenger from running under `root` UID / GID.
+- `fix(messenger)`: Reject root UID and GID values for `MESSENGER_USER`.
+- `fix(messenger)`: Prevent blank hostnames; migrate from `/proc/sys/kernel/hostname` to Perl `Sys::Hostname`.
+- `fix(messenger)`: Avoid restart loops; disable services after repeated failures.
+- `fix(install)`: Verify ownership and permission of CSF files after install complete.
+- `fix(ci)`: Set release archive contents to `root` ownership instead of ci build user.
+- `fix(webui)`: Web ui `Refresh Now` button failed to immediately update logs
+- `fix(checkip)`: Identify and reject all loopback addresses instead of only 127.0.0.1.
+- `fix(checkip)`: Identify and reject all IPv6 / IPv4 mapped IPv6 loopback addresses.
+- `fix(checkip)`: Identify and reject IPs with `/0` CIDR prefix unless explicitly allowed.
+- `fix(checkip)`: Incorrect handling of `0.0.0.0`, `::`, and reverse DNS for IPv4 addresses ending in zero.
+- `fix(recaptcha)`: Secure `reCAPTCHA.php` config file permissions from `644` => `0600`.
+- `fix(recaptcha)`: Validate and log reCAPTCHA unblock requests before processing.
+- `fix(lfd)`: Enforce minimum `LF_GLOBAL` interval of `300` seconds.
+- `fix(sanity)`: Incorrect result from sanity checker for setting `ST_ENABLE` in csf.conf.
+- `fix(csf)`: Add `setenv()` header, corrected `main()` function declaration in `csf.c`.
+- `fix(lfd)`: Report `LF_DIST_INTERVAL` for FTP and SMTP login checks [#149](https://github.com/Aetherinox/csf-firewall/pull/149)
+- `fix(regexmain)`: LFD did not capture Dovecot **"Inactivity during authentication"** login failures
+- `fix(ui)`: Terminal output to CSF web ui no longer renders double spaced newlines.
+- `fix(csget)`: Prevent unquoted urls with `&` from being treated as a shell operator.
+- `fix(urlget)`: Preserve `$proxy` setting between requests passed to URLGet.
+- `fix(config)`: Update TCP and UDP port descriptions above csf.conf settings `TCP_IN` and `UDP_IN`.
+- `fix(cpanel)`: Assign `root:root` to whostmgr `/usr/local/cpanel/whostmgr/docroot/cgi/configserver`.
+- `fix(cpanel)`: Resolve valid Apache status url, redact WHM status key for `/whm-server-status`.
+- `fix(cyberpanel)`: Rename **CyberPanel** CSF menu from `Firewall > Manage rules` to `ConfigServer Firewall > Manage CSF`.
+- `fix(cyberpanel)`: Prevent the CSF logo from reloading the interface inside a nested frame.
+- `fix(interworx)`: Update **Interworx** menu labels `ConfigServer Plugins` => `ConfigServer Firewall`.
+- `fix(cwp)`: Update **CWP** menu entry for CSF to load the `csfofficial` module instead of `csf`.
+- `fix(csget)`: **[CVE-2026-65638](https://cve.org/CVERecord?id=CVE-2026-65638)**
+- `fix(csf)`: **[CVE-2026-65639](https://cve.org/CVERecord?id=CVE-2026-65639)**
+- `fix(messenger)`: **[CVE-2026-67402](https://cve.org/CVERecord?id=CVE-2026-67402)**
+- `test(csf/lfd)`: Add env var for running ci/tests against `source` or `installed` modules.
+- `docs(usage)`: Revise list of common service ports for [Cheatsheet: Ports](https://docs.configserver.dev/usage/cheatsheet/ports/)
+
+<br />
+
 ### <!-- md:version stable- --> 15.10 <small>Feb 28 2026</small> { id="15.10" }
 
 - `feat(conf)`: preserve custom user comments in config files across CSF updates
