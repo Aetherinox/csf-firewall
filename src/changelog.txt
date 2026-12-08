@@ -1,16 +1,201 @@
+# #
+#   @generated          {TIMESTAMP}
+#   @server-id          {WORKER_ID}
+#   @uuid5              {UUID5}
+#   @docs               https://docs.configserver.dev
+#   @version            {CSF_VERSION}
+#   @released           {CSF_RELEASED}
+#   @repo               https://github.com/Aetherinox/csf-firewall
+#   @copyright          Copyright (C) 2025-{YEAR} Aetherinox
+#                       Copyright (C) 2006-2025 Jonathan Michaelson
+#                       Copyright (C) 2006-2025 Way to the Web Ltd.
+#   @license            GPLv3
+# #
+
 ChangeLog:
+
+16.01 - fix(packages): use config object instead of invalid class call
+
+16.00 - feat(ui): reintroduce the CSF upgrade interface in the web UI.
+
+        feat(secrets): add new package **Secrets**; provides redaction
+        of sensitive values in urls, logs, and other output.
+
+        feat(debug): add new package **DebugLocal**; provides terminal
+        only debugging and diagnostics.
+
+        feat(lfd): add new package **LineFilter**; parses and validates
+        advanced firewall rules.
+
+        feat(logger): rebuilt package **Logger**; structured logs,
+        debug levels, secret redaction.
+
+        feat(logger): harden log file handling; log ownership,
+        permissions, symlink and hard link checks before writing.
+
+        feat(messenger): restrict Messenger to 'MESSENGER_USER' and
+        prevent root privilege recovery.
+
+        feat(messenger): preserve required sockets, close unapproved
+        file descriptors, and redirect standard streams to '/dev/null'.
+
+        feat(messenger): new **Messenger** logging system with 
+        restricted access; logs stored in '/var/log/lfd_messenger.log'.
+
+        feat(aegis): require a single threaded root process before
+        restricting privileges to package Messenger.
+
+        feat(lfd): add setting 'LFD_PROCESS_BIND'; restrict full
+        daemon shutdowns to only parent process (if enabled).
+
+        feat(install): Add installer logging; records and writes
+        progress of CSF install to '/var/log/lfd_install.log'
+
+        feat(install): installing CSF now shows a summary of the 
+        installation, including paths, urls, and next steps.
+
+        feat(checkip): ip addresses can now be processed as text,
+        binary, hexadecimal, and decimal values.
+
+        feat(debug): rewrite 'DEBUG' setting in csf.conf; added
+        levels '0 - 5', provide more informative feedback to user.
+
+        feat(servercheck): add new test; throws warning when cPanel
+        allows user 'nobody' to send email.
+
+        perf(checkip): add 'fastpath' validation; improved performance
+        for large zone/ASN lists 
+        [#127](https://github.com/Aetherinox/csf-firewall/pull/127)
+
+        refactor(install): merge duplicated control panel sub-installer
+        functions to 'global.sh'.
+
+        refactor(install): perl module 'os.pl' failed with no
+        explanation; improve Perl module 'os.pl' error output.
+
+        fix(stats): add file size validation, timeout, and error
+        reporting for 'ST_IPTABLES'.
+
+        fix(messenger): prevent Messenger from running under 'root'
+        UID / GID.
+
+        fix(messenger): reject root UID and GID values for
+        'MESSENGER_USER'.
+
+        fix(messenger): prevent blank hostnames; migrate from 
+        '/proc/sys/kernel/hostname' to Perl 'Sys::Hostname'.
+
+        fix(messenger): avoid restart loops; disable services after
+        repeated failures.
+
+        fix(install): verify ownership and permission of CSF files
+        after install complete.
+
+        fix(ci): set release archive contents to 'root' ownership
+        instead of ci build user.
+
+        fix(webui): web ui 'Refresh Now' button failed to immediately
+        update logs
+
+        fix(checkip): identify and reject all loopback addresses
+        instead of only 127.0.0.1.
+
+        fix(checkip): identify and reject all IPv6 / IPv4 mapped IPv6
+        loopback addresses.
+
+        fix(checkip): identify and reject IPs with '/0' CIDR prefix
+        unless explicitly allowed.
+
+        fix(checkip): incorrect handling of '0.0.0.0', '::', and
+        reverse DNS for IPv4 addresses ending in zero.
+
+        fix(recaptcha): secure 'reCAPTCHA.php' config file permissions
+        from '644' => '0600'.
+
+        fix(recaptcha): validate and log reCAPTCHA unblock requests
+        before processing.
+
+        fix(lfd): enforce minimum 'LF_GLOBAL' interval of '300'
+        seconds.
+
+        fix(sanity): incorrect result from sanity checker for setting
+        'ST_ENABLE' in csf.conf.
+
+        fix(csf): add 'setenv()' header, corrected 'main()' function
+        declaration in 'csf.c'.
+
+        fix(lfd): report 'LF_DIST_INTERVAL' for FTP and SMTP login
+        checks [#149](https://github.com/Aetherinox/csf-firewall/pull/149)
+
+        fix(regexmain): lfd did not capture Dovecot **"Inactivity
+        during authentication"** login failures
+
+        fix(ui): terminal output to CSF web ui no longer renders
+        double spaced newlines.
+
+        fix(csget): prevent unquoted urls with '&' from being treated
+        as a shell operator.
+
+        fix(urlget): preserve '$proxy' setting between requests passed
+        to URLGet.
+
+        fix(config): update TCP and UDP port descriptions above csf.conf
+        settings 'TCP_IN' and 'UDP_IN'.
+
+        fix(cpanel): assign 'root:root' to whostmgr
+        '/usr/local/cpanel/whostmgr/docroot/cgi/configserver'.
+
+        fix(cpanel): resolve valid Apache status url, redact WHM
+        status key for '/whm-server-status'.
+
+        fix(cyberpanel): rename **CyberPanel** CSF menu from 'Firewall
+        > Manage rules' to 'ConfigServer Firewall > Manage CSF'.
+
+        fix(cyberpanel): prevent the CSF logo from reloading the
+        interface inside a nested frame.
+
+        fix(interworx): update **Interworx** menu labels 'ConfigServer
+        Plugins' => 'ConfigServer Firewall'.
+
+        fix(cwp): update **CWP** menu entry for CSF to load the
+        'csfofficial' module instead of 'csf'.
+
+        fix(servercheck): detect php 8.6 "php -i" output
+
+        refactor(servercheck): remove tests for discontinued product
+        cPAddons.
+
+        fix(servercheck): remove duplicate subroutine "servicescheck",
+        replaced with newer version.
+
+        fix(csget): CVE-2026-65638:
+        https://cve.org/CVERecord?id=CVE-2026-65638
+
+        fix(csf): CVE-2026-65639:
+        https://cve.org/CVERecord?id=CVE-2026-65639
+
+        fix(messenger): CVE-2026-67402:
+        https://cve.org/CVERecord?id=CVE-2026-67402
+
+        tests(csf/lfd): add env var for running ci/tests against
+        'source' or 'installed' modules.
+
+        docs(usage): revise list of common service ports for
+        Cheatsheet: Ports:
+        https://docs.configserver.dev/usage/cheatsheet/ports/
+
 15.10 - feat(conf): preserve custom user comments in config files across
         CSF updates
 
         feat(cyberpanel): footer theme toggle now syncs CyberPanel and CSF
         WebUI themes
 
-        feat(webui): add new **RBLCheck** interface with `info` and `warning`
+        feat(webui): add new **RBLCheck** interface with 'info' and 'warning'
         message types during tests
 
         feat(cpanel): implement new header layout
 
-        build(deps): remove external Perl dependency `URI::Escape`
+        build(deps): remove external Perl dependency 'URI::Escape'
 
         refactor(core): consolidate codename detection into a single Perl
         subroutine
@@ -22,7 +207,7 @@ ChangeLog:
         fix(webui): hide **Cloudflare Integration** button when 
         CF_ENABLE = "0"
 
-        fix(webui): hide **Statistics** buttons when `GD::Graph` dependency
+        fix(webui): hide **Statistics** buttons when 'GD::Graph' dependency
         is missing
 
         fix(webui): fix **Sponsor** container class causing excessive padding
@@ -30,7 +215,7 @@ ChangeLog:
         fix(webui): fix main navigation text alignment in Chromium / Edge
         browsers
 
-        fix(webui): remove unsafe `innerHTML` usage to prevent potential XSS
+        fix(webui): remove unsafe 'innerHTML' usage to prevent potential XSS
 
         fix(webui): strip ANSI SGR sequences from exec command output
 
@@ -41,7 +226,7 @@ ChangeLog:
         fix(core): properly escape and encode form input values
 
         fix(messenger): prevent reCAPTCHA response truncation by increasing
-        HTTP limit to `4096`
+        HTTP limit to '4096'
 
 15.09 - URLs in /etc/csf/csf.conf are now clickable in the Firewall
         Configuration web interface.
@@ -237,7 +422,7 @@ ChangeLog:
 
         Modified "ports-blacklist"; now POSIX compliant
 
-        Overhaul base `install.sh` script
+        Overhaul base 'install.sh' script
 
         Update CSF SSL certificate and key
 
