@@ -46,7 +46,7 @@ our $VERSION 	= '16.00';
 # #
 
 my $config      = ConfigServer::Config->loadconfig();
-my %config      = $config_obj->config();
+my %config      = $config->config();
 
 # #
 #	Packages.pm › Which
