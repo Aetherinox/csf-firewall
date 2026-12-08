@@ -17,6 +17,13 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.01 <small>Dec 08 2026</small> { id="16.01" }
+
+- `feat(packages)`: Use config object instead of invalid class call (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
+- `fix(csf)`: Declare package `ConfigServer::Packages` ref (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
+
+<br />
+
 ### <!-- md:version stable- --> 16.00 <small>Dec 07 2026</small> { id="16.00" }
 
 - `feat(ui)`: Reintroduce the CSF upgrade interface in the web UI.
