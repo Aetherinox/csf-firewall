@@ -15,6 +15,9 @@
 ChangeLog:
 
 16.01 - fix(packages): use config object instead of invalid class call
+        ref #150
+
+        fix(csf): declare package ConfigServer::Packages ref #150
 
 16.00 - feat(ui): reintroduce the CSF upgrade interface in the web UI.
 
