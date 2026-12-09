@@ -313,6 +313,15 @@ sub _method_lwp
     $ua->agent( $GET_AGENT );
     $ua->timeout( GET_TIMEOUT_CONNECT );
 
+    # #
+    #   SSL › Force verify
+    #
+    #   Ignores PERL_LWP_SSL_VERIFY_HOSTNAME=0
+    # #
+
+    $ua->ssl_opts( verify_hostname => 1 )
+        if GET_VERIFY_SSL;
+
     if ( defined( $GET_PROXY ) and $GET_PROXY ne "" )
     {
         $ua->proxy( [ 'http', 'https' ], $GET_PROXY );
@@ -497,9 +506,15 @@ sub _method_curlwget
         ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" )
             if $config{DEBUG};
 
+        # #
+        #   SSL › Force verify; ignore check_certificate = off          (in /etc/wgetrc)
+        # #
+
+        my @verify = GET_VERIFY_SSL ? ( '--check-certificate' ) : ( );
+
         @cmd = $file
-            ? ( $config{WGET}, '-t', '2', '-T', '120', '-O', "$file.tmp", '-i', '-' )
-            : ( $config{WGET}, '-q', '-t', '2', '-T', '120', '-O-', '-i', '-' );
+            ? ( $config{WGET}, @verify, '-t', '2', '-T', '120', '-O', "$file.tmp", '-i', '-' )
+            : ( $config{WGET}, @verify, '-q', '-t', '2', '-T', '120', '-O-', '-i', '-' );
 
         $stdin = "$url\n";
     }
@@ -614,7 +629,7 @@ sub _method_curlwget
 }
 
 # #
-#	URLGet › new
+#	URLGet › New
 #   
 #   Create URLGet object; allows overriding method, agent, and proxy.
 #   Invalid values fallback to defaults
