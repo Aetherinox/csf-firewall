@@ -432,7 +432,7 @@ sub _method_curlwget
                 print map { _redact( $_ ) . "\n" } split( /\r?\n/, join( '', @output ) );
             }
 
-            if ( -e "$file.tmp" )
+            if ( $exit == 0 and -e "$file.tmp" )
             {
                 rename ( "$file.tmp", "$file" ) or return ( 1, "Unable to rename $file.tmp to $file: $!" );
                 return ( 0, $file );
@@ -458,7 +458,7 @@ sub _method_curlwget
         }
         else
         {
-            if ( scalar @output > 0 )
+            if ( $exit == 0 and scalar @output > 0 )
             {
                 return ( 0, join( "", @output ) );
             }
@@ -468,7 +468,7 @@ sub _method_curlwget
                 {
                     return (
                         1,
-                        "Unable to download: ["
+                        "Unable to download ( exit $exit ): ["
                         . join( ' ', map { _redact( $_ ) } @cmd, $url )
                         . "]"
                         . _redact( join( "", @output ) )
