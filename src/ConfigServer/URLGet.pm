@@ -24,8 +24,18 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
+
+# #
+#   Declare › Package
+# #
+
 package ConfigServer::URLGet;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use warnings;
@@ -38,56 +48,66 @@ use ConfigServer::Logger;
 use ConfigServer::Secrets ( );
 
 # #
-#	URLGet.pm › Declare › Version
+#	URLGet › Declare › Version
 # #
 
-our $VERSION 	= '16.00';
+our $VERSION 	= '16.02';
 
 # #
-#	URLGet.pm › Declare › Config
+#	URLGet › Declare › Config
 # #
 
 my $config		= ConfigServer::Config->loadconfig();
 my %config 		= $config->config();
 
 # #
-#	URLGet.pm › Declare › Generic
+#	URLGet › Declare › Generic
 # #
 
 $SIG{PIPE} 		= 'IGNORE';
 
 # #
-#	URLGet.pm › Declare › Settings
+#	URLGet › Declare › Settings
 #	
 #	GET_METHOD
-#		1. Perl module HTTP::Tiny
-#		2. Perl module LWP::UserAgent
-#		3. CURL/WGET (set location at the bottom of csf.conf if installed)
+#       1       HTTP:Tiny           Perl module     (default)
+#       2       LWP::UserAgent      Perl module
+#       3       curl/wget           set location at bottom of /etc/csf/csf.conf
 #	
 #	GET_AGENT
 #		Useragent passed in URLGet requests
 #	
 #	GET_PROXY
-#   	Optional HTTP proxy server used for outbound downloads
-#   	Example: 		http://proxy.example.com:8080
-#   	Empty string: 	direct connection
-#	
-#	GET_URL_LEN_MAX
-#		Max length allowed per URL passed to URLGet
-#	
-#	GET_TIMEOUT_ALARM
-#		Overall perl alarm protection
-#	
-#	GET_TIMEOUT_CONNECT
-#		Http client timeout
+#   	(Optional) HTTP proxy server used for outbound downloads
+#   	Eg:         http://proxy.example.com:8080
+#   	Empty:      Use direct connection
 # #
 
-my $GET_METHOD 			= 1;
-my $GET_AGENT 			= "ConfigServer $VERSION";
-my $GET_PROXY			= "";
-my $GET_URL_LEN_MAX		= 2048;
-my $GET_TIMEOUT_CONNECT	= 300;
-my $GET_TIMEOUT_ALARM	= 600;
+my $GET_METHOD          = 1;
+my $GET_AGENT           = "ConfigServer $VERSION";
+my $GET_PROXY           = "";
+
+# #
+#	URLGet › Declare › Constants
+#   
+#   Should be no reason to change these.
+#   
+#   GET_URL_LEN_MAX
+#       Max len allowed per url passed to URLGet
+#   
+#   GET_TIMEOUT_CONNECT
+#       Http client timeout
+#   
+#   GET_TIMEOUT_ALARM
+#       Overall perl alarm protection
+# #
+
+use constant
+{
+    GET_URL_LEN_MAX         => 2048,
+    GET_TIMEOUT_CONNECT     => 300,
+    GET_TIMEOUT_ALARM       => 600,
+};
 
 # #
 #	URLGet › Redact Secrets
@@ -115,17 +135,23 @@ sub _redact
 #   fails.
 #                   
 #   @params     url             str             url to request
-# #
-#	URLGet.pm › Method › HTTP::Tiny (1)
+#               file            str|undef       (Optional) Path to save response to
+#                                                   undef       Return response body
+#               quiet           int|undef       (Optional) Hide progress output
+#                                                   0           Show Progress
+#                                                   1           Quiet Progress
+#   @return     status          int             Response status
+#                                                   0           Success
+#                                                   1           Fail
+#               text            str             Response body, saved file path, err msg
 # #
 
 sub _method_tiny
 {
-    my $url 		= shift;
-    my $file 		= shift;
-    my $quiet 		= shift;
-    my $status		= 0;
-    my $timeout		= $GET_TIMEOUT_ALARM;
+    my ( $url, $file, $quiet ) = @_;
+
+    my $status      = 0;
+    my $timeout     = GET_TIMEOUT_ALARM;
 
     # #
     #   empty $proxy = direct connection
@@ -137,7 +163,7 @@ sub _method_tiny
 
     my $ua = HTTP::Tiny->new(
         'agent' 	=> $GET_AGENT,
-        'timeout' 	=> $GET_TIMEOUT_CONNECT,
+        'timeout' 	=> GET_TIMEOUT_CONNECT,
         'proxy' 	=> $proxy
     );
     
@@ -146,8 +172,8 @@ sub _method_tiny
 
     ( $status, $text ) = eval
     {
-        local $SIG{__DIE__} 	= undef;
-        local $SIG{'ALRM'} 		= sub { die "Download timeout after $timeout seconds" };
+        local $SIG{__DIE__}     = undef;
+        local $SIG{'ALRM'}      = sub { die "Download timeout after $timeout seconds" };
     
         alarm( $timeout );
 
@@ -155,9 +181,9 @@ sub _method_tiny
         {
             local $|=1;
             my $expected_length;
-            my $bytes_received 	= 0;
-            my $per 			= 0;
-            my $oldper 			= 0;
+            my $bytes_received  = 0;
+            my $per             = 0;
+            my $oldper          = 0;
     
             open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
             flock ( $OUT, LOCK_EX );
@@ -194,7 +220,10 @@ sub _method_tiny
             });
 
             close ( $OUT );
-            if ( ! $quiet ) { print "\n" }
+            if ( ! $quiet )
+            {
+                print "\n"
+            }
         }
         else
         {
@@ -217,9 +246,9 @@ sub _method_tiny
         }
         else
         {
-            my $reason 						= $res->{reason};
-            if ( $res->{status} == 599 )	{ $reason = $res->{content} }
-            ( $status, $text ) 				= _method_curlwget( $url, $file, $quiet, $reason );
+            my $reason                      = $res->{reason};
+            if ( $res->{status} == 599 )    { $reason = $res->{content} }
+            ( $status, $text )              = _method_curlwget( $url, $file, $quiet, $reason );
 
             return ( $status, $text );
         }
@@ -232,20 +261,33 @@ sub _method_tiny
 }
 
 # #
-#	URLGet.pm › Method › LWP::UserAgent (2)
+#	URLGet › Method › LWP::UserAgent (2)
+#   
+#   Request url using LWP::UserAgent. Fall back to curl/wget if request
+#   fails.
+#                   
+#   @params     url             str             url to request
+#               file            str|undef       (Optional) Path to save response to
+#                                                   undef       Return response body
+#               quiet           int|undef       (Optional) Hide progress output
+#                                                   0           Show Progress
+#                                                   1           Quiet Progress
+#   @return     status          int             Response status
+#                                                   0           Success
+#                                                   1           Fail
+#               text            str             Response body, saved file path, err msg
 # #
 
 sub _method_lwp
 {
-    my $url 		= shift;
-    my $file 		= shift;
-    my $quiet 		= shift;
-    my $status 		= 0;
-    my $timeout		= $GET_TIMEOUT_ALARM;
-    my $ua 			= LWP::UserAgent->new;
+    my ( $url, $file, $quiet ) = @_;
+
+    my $status      = 0;
+    my $timeout     = GET_TIMEOUT_ALARM;
+    my $ua          = LWP::UserAgent->new;
 
     $ua->agent( $GET_AGENT );
-    $ua->timeout( $GET_TIMEOUT_CONNECT );
+    $ua->timeout( GET_TIMEOUT_CONNECT );
 
     if ( defined( $GET_PROXY ) and $GET_PROXY ne "" )
     {
@@ -274,9 +316,9 @@ sub _method_lwp
         {
             local $|=1;
             my $expected_length;
-            my $bytes_received 	= 0;
-            my $per 			= 0;
-            my $oldper 			= 0;
+            my $bytes_received  = 0;
+            my $per             = 0;
+            my $oldper          = 0;
     
             open ( my $OUT, ">", "$file\.tmp" ) or return ( 1, "Unable to open $file\.tmp: $!" );
             flock ( $OUT, LOCK_EX );
@@ -284,8 +326,8 @@ sub _method_lwp
 
             $res = $ua->request( $req,
                 sub {
-                my( $chunk, $res ) = @_;
-                $bytes_received += length( $chunk );
+                my( $chunk, $res )  = @_;
+                $bytes_received     += length( $chunk );
 
                 if ( !defined $expected_length )
                 {
@@ -356,30 +398,43 @@ sub _method_lwp
 }
 
 # #
-#	URLGet.pm › Method › CURL/WGET (3)
+#	URLGet › Method › CURL/WGET (3)
+#   
+#   Request url using url Fall back to wget if request fails.
+#   Used as fallbacks for methods 1 and 2.
+#   
+#   Url passed through stdin.
+#                   
+#   @params     url             str             url to request
+#               file            str|undef       (Optional) Path to save response to
+#                                                   undef       Return response body
+#               quiet           int|undef       (Optional) Hide progress output
+#                                                   0           Show Progress
+#                                                   1           Quiet Progress
+#   @return     status          int             Response status
+#                                                   0           Success
+#                                                   1           Fail
+#               text            str             Response body, saved file path, err msg
 # #
 
 sub _method_curlwget
 {
-    my $url 		= shift;
-    my $file 		= shift;
-    my $quiet 		= shift;
-    my $errormsg 	= shift;
+    my ( $url, $file, $quiet, $errmsg ) = @_;
+
     my @cmd;
     my $cmd_label;
     my $stdin;
 
     # #
-    #	@note		v15.10		Build argv as list, not a shell string.
-    #							open3(@argv) execs directly and skips /bin/sh, so URLs/paths
-    #							with spaces or shell metacharacters cannot inject commands.
+    #	@note       v15.10      Build argv as list, not a shell string.
     # #
 
     if ( -e $config{CURL} )
     {
         $cmd_label = $config{CURL};
 
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" )
+            if $config{DEBUG};
 
         @cmd = $file
             ? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", '-K', '-' )
@@ -392,7 +447,8 @@ sub _method_curlwget
     {
         $cmd_label = $config{WGET};
 
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" )
+            if $config{DEBUG};
 
         @cmd = $file
             ? ( $config{WGET}, '-t', '2', '-T', '120', '-O', "$file.tmp", '-i', '-' )
@@ -495,36 +551,93 @@ sub _method_curlwget
     }
 
     my $detail = $GET_METHOD == 3 ? "" : ": " . _redact( $errmsg );
-    return ( 1, "Unable to download (CURL/WGET also not present, see csf.conf) $detail" );
+    return ( 1, "Unable to download (CURL/WGET also not present, see /etc/csf/csf.conf) $detail" );
 }
 
 # #
-#	URLGet.pm › new
+#	URLGet › new
+#   
+#   Create URLGet object; allows overriding method, agent, and proxy.
+#   Invalid values fallback to defaults
+#   
+#   @note       Settings are across the entire module. Last new() call
+#               applies to future URLGet object requests.
+#   
+#   @usage      Default: HTTP::Tiny, no proxy:
+#                   my $urlget = ConfigServer::URLGet->new( );
+#   
+#               Use csf.conf settings:
+#                   my $urlget = ConfigServer::URLGet->new( $config{URLGET}, "csf/$version", $config{URLPROXY} );
+#   
+#               LWP::UserAgent, custom agent:
+#                   my $urlget = ConfigServer::URLGet->new( 2, "csf/$version" );
+#   
+#               Curl, custom proxy:
+#                   my $urlget = ConfigServer::URLGet->new( 3, undef, "http://proxy.configserver.dev:8080" );
+#   
+#               HTTP::Tiny, custom proxy with login:
+#                   my $urlget = ConfigServer::URLGet->new( 1, undef, "http://user:pass\@proxy.configserver.dev:8080" );
+#   
+#               LWP not installed, fall back to HTTP:Tiny:
+#                   my $urlget = ConfigServer::URLGet->new( 2, "csf/$version", $proxy )
+#                       || ConfigServer::URLGet->( 1, "csf/$version", $proxy );
+#   
+#               Fetch:
+#                   my $urlget              = ConfigServer::URLGet->new( 2, "csf/$version" );
+#                   my ( $status, $text )   = $urlget->urlget( "https://download.configserver.dev/csf/version.txt" );
+#                   my ( $status, $file )   = $urlget->urlget( $url, "/tmp/csf.tgz", 1 );
+#   
+#   @params     method          int|undef       (Optional) Request method
+#                                                   undef       HTTP:Tiny (1)
+#                                                   1           HTTP:Tiny
+#                                                   2           LWP::UserAgent
+#                                                   3           curl/wget
+#               agent           str|undef       (Optional) Custom user agent
+#                                                   undef       ConfigServer $VERSION
+#               proxy           str|undef       (Optional) Custom proxy url
+#                                                   undef       Default real connection
+#   @return     self            obj|undef       URLGet object
+#                                                   undef       LWP selected, but not installed
 # #
 
 sub new
 {
-    my $class 	= shift;
-    $GET_METHOD	= shift;
-    $GET_AGENT	= shift;
-    $GET_PROXY	= shift;
+    my ( $class, $method, $agent, $proxy ) = @_;
 
-    $GET_PROXY	= ""
-        if !defined( $GET_PROXY );
+    # #
+    #   Allow global var override
+    # #
 
-    my $self 	= {};
+    $GET_METHOD     = ( defined( $method ) and $method =~ /^[123]$/ ) ? $method : 1;
+    $GET_AGENT      = ( defined( $agent ) and $agent ne '' ) ? $agent : "ConfigServer $VERSION";
+    $GET_PROXY      = defined( $proxy ) ? $proxy : '';
 
+    my $self = {};
     bless $self, $class;
+
+    # #
+    #   Method: curl/wget (3)
+    # #
 
     if ( $GET_METHOD == 3 )
     {
         return $self;
     }
-    elsif ( $GET_METHOD ==  2)
+
+    # #
+    #   Method: LWP::UserAgent (2)
+    # #
+    
+    elsif ( $GET_METHOD ==  2 )
     {
         eval ( 'use LWP::UserAgent;' ); ##no critic
         if ( $@ ) { return undef }
     }
+
+    # #
+    #   Method: HTTP:Tiny (1)
+    # #
+
     else
     {
         eval
@@ -538,24 +651,48 @@ sub new
 }
 
 # #
-#	URLGet.pm › Route
+#   URLGet.pm › Route
+#   
+#   Send request to method set in $GET_METHOD, defined using:
+#       URLGet->new()
+#   
+#   Methods 1 and 2 fall back to curl/wget if request failed.
+#   
+#   Methods:
+#       1       HTTP:Tiny           Perl module     (default)
+#       2       LWP::UserAgent      Perl module
+#       3       curl/wget           set location at bottom of /etc/csf/csf.conf
 #	
-#	Routes a URL download request to the appropriate HTTP method based on the global
-#	$GET_METHOD value.
-#	
-#	Options:
-#		1. Perl module HTTP::Tiny
-#		2. Perl module LWP::UserAgent
-#		3. CURL/WGET (set location at the bottom of csf.conf if installed)
-#	
-#	All methods take a URL, output file path, and quiet flag.
+#   @note       Use sub { urlget() }, do not call this sub.
+#   
+#   @usage      Return response body:
+#                   my ( $status, $text ) = _route_url( "https://download.configserver.dev/csf/version.txt" );
+#   
+#               Save to file, show progress:
+#                   my ( $status, $text ) = _route_url( $url, "/tmp/csf.tgz" );
+#   
+#               Save to file, quiet
+#                   my ( $status, $text ) = _route_url( $url, "/tmp/csf.tgz", 1 );
+#                   
+#   @params     url             str             url to request
+#               file            str|undef       (Optional) Path to save response to
+#                                                   undef       Return response body
+#               quiet           int|undef       (Optional) Hide progress output
+#                                                   0           Show Progress
+#                                                   1           Quiet Progress
+#   @return     status          int             Response status
+#                                                   0           Success
+#                                                   1           Fail
+#               text            str             Response body, saved file path, err msg
 # #
 
 sub _route_url
 {
     my ( $url, $file, $quiet ) = @_;
-    $file //= '';
-    my $url_sanitized = _url_sanitize( $url );
+
+    $file = ''
+        if !defined( $file );
+
     my $url_redacted = _redact( $url );
 
     if ( $GET_METHOD == 3 )
@@ -579,18 +716,28 @@ sub _route_url
 }
 
 # #
-#	Wrapper; runs a given reference and returns ($status, $text) result.
-#	
-#	If $timeout is a positive integer, code will be interrupted return a failure status
-#	if it doesn't complete in time.
-#	
-#	If $timeout missing; code runs normally with no time limit.
+#	URLGet › Alarm Timeout
+#   
+#	Run code ref with optional alarm timeout.
+#   Return failure if code dies or doesn't complete before timeout.
+#   
+#   Runs without alarm protection if timeout not valid.
+#   
+#   @params     timeout         int|undef       Max secs to wait
+#               code            coderef         Code to run
+#               url             str|undef       (Optional) Url for logging
+#   @return     status          int|undef       Code status
+#                                                   0       Successfully
+#                                                   1       Fail, timeout, code died
+#                                                   other   Status returned by code
+#                                                   undef   No status returned
+#               text            str|undef       Code result or fail message
 # #
 
 sub _with_alarm_timeout
 {
-    my ( $timeout, $code, $url ) = @_;  		# $url is optional third argument; only used for logging
-    my $url_sanitized = _url_sanitize( $url );
+    my ( $timeout, $code, $url ) = @_;  		# $url optional; used for logging
+
     my $url_redacted = _redact( $url );
 
     # No timeout; legacy behavior
@@ -640,13 +787,61 @@ sub _with_alarm_timeout
 }
 
 # #
-#	URLGet.pm › Get
+#	URLGet › Get
+#   
+#   Validate url and save storage path. Request url using the set
+#   method, proxy, agent from URLGet->new().
+#   
+#   Returns response body, or saves to file.
+#   
+#   Rejection:
+#       Urls with control chars
+#       Urls longer than 2048 chars
+#       Urls scheme that don't start with http:// or https://
+#       Save path with control chars
+#   
+#   Args:
+#       Can be be passed in order, or via a hashref with only the
+#       options needed.
+#   
+#   @usage      Return response body:
+#                   my ( $status, $text ) = $urlget->urlget( "https://download.configserver.dev/csf/version.txt" );
+#   
+#               Save to file, show progress:
+#                   my ( $status, $text ) = $urlget->urlget( $url, "/tmp/csf.tgz" );
+#   
+#               Save to file, quiet:
+#                   my ( $status, $text ) = $urlget->urlget( $url, "/tmp/csf.tgz", 1 );
+#   
+#               Return response body, 30s timeout:
+#                   my ( $status, $text ) = $urlget->urlget( $url, undef, undef, 30 );
+#   
+#               Hashref Args:
+#                   my ( $status, $text ) = $urlget->urlget( $url, { timeout => 30 } );
+#                   my ( $status, $file ) = $urlget->urlget( $url, { file => "/tmp/csf.tgz", quiet => 1, timeout => 120 } );
+#   
+#               Check Results:
+#                   my ( $status, text ) = $urlget->urlget( $url );
+#                   if ( $status ) { print "Failed: $text" };
+#                   
+#   @params     url             str             url to request
+#               file            str|undef       (Optional) Path to save response to
+#                                                   undef       Return response body
+#               quiet           int|undef       (Optional) Hide progress output
+#                                                   0           Show Progress
+#                                                   1           Quiet Progress
+#               timeout         int|undef       (Optional) Max secs for entire request
+#                                                   undef       No timeout
+#   @return     status          int             Response status
+#                                                   0           Success
+#                                                   1           Fail
+#               text            str             Response body, saved file path, err msg.
+#                                                   undef       Empty list
 # #
 
 sub urlget
 {
-    my $self 	= shift;
-    my $url  	= shift;
+    my ( $self, $url, @args ) = @_;
 
     if ( !defined $url )
     {
@@ -672,30 +867,30 @@ sub urlget
     #	Restrict URL length
     # #
 
-    if ( length( $url ) > $GET_URL_LEN_MAX )
+    if ( length( $url ) > GET_URL_LEN_MAX )
     {
         ConfigServer::Logger::logfile(
-            __PACKAGE__ . " :: Rejected URL exceeding maximum length (" . length( $url ) . " > $GET_URL_LEN_MAX)"
+            __PACKAGE__ . " :: Rejected URL exceeding maximum length (" . length( $url ) . " > " . GET_URL_LEN_MAX . ")"
         ) if $config{DEBUG};
 
         return ( 1, "Invalid URL: exceeds maximum length" );
     }
 
-    unless ( $url =~ m{^https?://}i )
+    if ( $url !~ m{^https?://}i )
     {
         return ( 1, "Invalid URL: only HTTP and HTTPS URLs are allowed" );
     }
 
     my $url_redacted = _redact( $url );
-
     my %p;
-    if ( @_ and ref( $_[0] ) eq 'HASH' )
+
+    if ( @args and ref( $args[ 0 ] ) eq 'HASH' )
     {
-        %p = %{ shift() };
+        %p = %{ $args[ 0 ] };
     }
     else
     {
-        @p{qw(file quiet timeout)} = @_;
+        @p{qw(file quiet timeout)} = @args;
     }
 
     # #
