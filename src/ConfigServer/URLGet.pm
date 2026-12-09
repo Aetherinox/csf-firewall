@@ -401,6 +401,13 @@ sub _method_curlwget
             __PACKAGE__ . " :: CMD [" . join( ' ', map { _redact( $_ ) } @cmd, $url ) . "]"
         ) if $config{DEBUG};
 
+        # #
+        #   Remove leftover tmp file, don't let failed run reuse it
+        # #
+
+        unlink( "$file.tmp" )
+            if $file;
+
         my ( $childin, $childout );
         my $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
         close( $childin ) if defined $childin;
@@ -432,6 +439,7 @@ sub _method_curlwget
             }
             else
             {
+                unlink( "$file.tmp" );
                 if ( $GET_METHOD == 3 )
                 {
                     return (
