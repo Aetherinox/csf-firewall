@@ -1,10 +1,4 @@
 <div align="center">
-
-🕙 `Last Sync: 02/06/2026 12:18 UTC`
-
-</div>
-
-<div align="center">
 <h6>♾️ Continuation of development for Config Server Firewall (CSF) ♾️</h1>
 </div>
 
