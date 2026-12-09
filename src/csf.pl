@@ -981,13 +981,7 @@ sub doversion
 {
 	my $is_tty = -t STDOUT;
 	
-	my $generic 				= " (cPanel)";
-	if ( $config{GENERIC} )		{ $generic = " (generic)" }
-	if ( $config{DIRECTADMIN} )	{ $generic = " (DirectAdmin)" }
-	if ( $config{INTERWORX} ) 	{ $generic = " (InterWorx)" }
-	if ( $config{CYBERPANEL} ) 	{ $generic = " (CyberPanel)" }
-	if ( $config{CWP} )			{ $generic = " (Control Web Panel)" }
-	if ( $config{VESTA} )		{ $generic = " (VestaCP)" }
+    my $control_pnl = ConfigServer::Config->getCodename( );
 
 	my $licenseValid 			= userLicenseStatus();
 	my $licenseStatus 			= $licenseValid ? "${greenl}Valid${end}" : "${yellowl}None${end}";
@@ -1007,7 +1001,7 @@ sub doversion
 	{
 		my @lines = (
 			"ConfigServer Security & Firewall",
-			"v" . sanitize($version) . sanitize($generic),
+			"v" . sanitize( $version ) . " (" . sanitize( $control_pnl ) . ")",
 			"License: " . sanitize($licenseStatus),
 			"Channel: " . sanitize($releaseChannelSingle),
 		);
@@ -1019,13 +1013,14 @@ sub doversion
 
 	log_label	( "" );
 	log_info	( "${yellowd}ConfigServer Security & Firewall" );
-	log_label	( "${greenl}v${version}${bluel}$generic${end}" );
+	log_label	( "${greenl}v${version}${bluel} (${control_pnl}) ${end}" );
 	log_label	( "${greyd}License: ${licenseStatus}" );
 	log_label	( "${releaseChannel}" );
 	log_label	( "" );
 
 	return;
 }
+
 
 # end doversion
 ###############################################################################
@@ -2677,16 +2672,14 @@ sub doakill
 
 sub dohelp
 {
-	my $generic 					= " (cPanel)";
-	if ( $config{GENERIC} ) 		{ $generic = " (generic)" }
-	if ( $config{DIRECTADMIN} )		{ $generic = " (DirectAdmin)" }
+    my $control_pnl = ConfigServer::Config->getCodename( );
 
-	log_label	( "" );
+	log_label   ( "" );
 	log_info	( "${yellowd}ConfigServer Security & Firewall" );
-	log_label	( "${greenl}v${version}${bluel}$generic${end}" );
+	log_label	( "${greenl}v${version}${bluel} (${control_pnl}) ${end}" );
 	log_label	( "" );
 
-	open (my $IN, "<", "/usr/local/csf/lib/csf.help");
+	open ( my $IN, "<", "/usr/local/csf/lib/csf.help" );
 	flock ($IN, LOCK_SH);
 	print <$IN>;
 	close ($IN);
