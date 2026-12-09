@@ -367,6 +367,7 @@ sub _method_curlwget
     my $errormsg 	= shift;
     my @cmd;
     my $cmd_label;
+    my $stdin;
 
     # #
     #	@note		v15.10		Build argv as list, not a shell string.
@@ -381,8 +382,11 @@ sub _method_curlwget
         ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
 
         @cmd = $file
-            ? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", $url )
-            : ( $config{CURL}, '-skLf', '-m', '120', $url );
+            ? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", '-K', '-' )
+            : ( $config{CURL}, '-skLf', '-m', '120', '-K', '-' );
+
+        ( my $url_conf = $url ) =~ s/([\\"])/\\$1/g;
+        $stdin = "url = \"$url_conf\"\n";
     }
     elsif ( -e $config{WGET} )
     {
@@ -391,8 +395,10 @@ sub _method_curlwget
         ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" ) if $config{DEBUG};
 
         @cmd = $file
-            ? ( $config{WGET}, '-T', '120', '-O', "$file.tmp", $url )
-            : ( $config{WGET}, '-qT', '120', '-O-', $url );
+            ? ( $config{WGET}, '-t', '2', '-T', '120', '-O', "$file.tmp", '-i', '-' )
+            : ( $config{WGET}, '-q', '-t', '2', '-T', '120', '-O-', '-i', '-' );
+
+        $stdin = "$url\n";
     }
 
     if ( @cmd )
@@ -410,13 +416,19 @@ sub _method_curlwget
 
         my ( $childin, $childout );
         my $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
-        close( $childin ) if defined $childin;
+        
+        if ( defined( $childin ) )
+        {
+            print $childin $stdin;
+            close( $childin );
+        }
 
         my @output = <$childout>;
-        close( $childout ) if defined $childout;
+        close( $childout )
+            if defined $childout;
         waitpid( $cmdpid, 0 );
-        my $exit = ( $? == -1 ) ? -1 : ( $? >> 8 );
 
+        my $exit = ( $? == -1 ) ? -1 : ( $? >> 8 );
 
         ConfigServer::Logger::logfile(
             __PACKAGE__ . " :: exit=$exit bytes=" . length( join( '', @output ) )
