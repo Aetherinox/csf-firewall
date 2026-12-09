@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.05.2026
+#   @updated            12.08.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -35,6 +35,7 @@ use Carp;
 use IPC::Open3;
 use ConfigServer::Config;
 use ConfigServer::Logger;
+use ConfigServer::Secrets ( );
 
 # #
 #	URLGet.pm › Declare › Version
@@ -89,32 +90,31 @@ my $GET_TIMEOUT_CONNECT	= 300;
 my $GET_TIMEOUT_ALARM	= 600;
 
 # #
-#	URLGet.pm › Redact sensitive query params
+#	URLGet › Redact Secrets
 #	
-#	Prevent license/API secrets from being exposed in URLs.
-#	Case-insensitive.
+#	Redact secrets using Secrets module.
 #	
-#	Monitored params:		key, license, secret, secrets
-#	Example:				https://url.tld/?license=key-here => https://domain.tld/?license=REDACTED
+#   @params     text            str         Url or text to redact
+#   @return     text            str         Redacted text
 # #
 
-sub _url_sanitize
+sub _redact
 {
-    my ( $url ) = @_;
-    return '' unless defined $url && $url ne '';
+    my ( $text ) = @_;
 
-    my $safe = $url;
+    return ''
+        if !defined( $text ) or $text eq '';
 
-    $safe =~ s{
-        ([?&#])
-        (key|license|secret|secrets|token|access_token|refresh_token|apikey|api_key|auth|authorization|password|passwd|pwd)
-        =
-        ([^&#]*)
-    }{$1$2=REDACTED}gix;
-
-    return $safe;
+    return ConfigServer::Secrets::redact_obj_str( $text );
 }
 
+# #
+#	URLGet › Method › HTTP::Tiny (1)
+#   
+#   Request url using HTTP::Tiny. Fall back to curl/wget if request
+#   fails.
+#                   
+#   @params     url             str             url to request
 # #
 #	URLGet.pm › Method › HTTP::Tiny (1)
 # #
@@ -398,7 +398,7 @@ sub _method_curlwget
     if ( @cmd )
     {
         ConfigServer::Logger::logfile(
-            __PACKAGE__ . " :: CMD [" . join( ' ', map { _url_sanitize( $_ ) } @cmd ) . "]"
+            __PACKAGE__ . " :: CMD [" . join( ' ', map { _redact( $_ ) } @cmd, $url ) . "]"
         ) if $config{DEBUG};
 
         my ( $childin, $childout );
@@ -414,7 +414,7 @@ sub _method_curlwget
         ConfigServer::Logger::logfile(
             __PACKAGE__ . " :: exit=$exit bytes=" . length( join( '', @output ) )
             . " file_exists=" . ( ( $file && -e "$file.tmp" ) ? 1 : 0 )
-            . " out=[" . _url_sanitize( join( '', @output ) ) . "]"
+            . " out=[" . _redact( join( '', @output ) ) . "]"
         ) if $config{DEBUG};
 
         if ( $file )
@@ -422,7 +422,7 @@ sub _method_curlwget
             if ( !( $quiet and $GET_METHOD != 3 ) )
             {
                 print "Using fallback [$cmd_label]\n";
-                print @output;
+                print map { _redact( $_ ) . "\n" } split( /\r?\n/, join( '', @output ) );
             }
 
             if ( -e "$file.tmp" )
@@ -436,15 +436,15 @@ sub _method_curlwget
                 {
                     return (
                         1,
-                        "Unable to download: ["
-                        . join( ' ', map { _url_sanitize($_) } @cmd )
+                        "Unable to download ( exit $exit ): ["
+                        . join( ' ', map { _redact( $_ ) } @cmd, $url )
                         . "]"
-                        . _url_sanitize( join( "", @output ) )
+                        . _redact( join( "", @output ) )
                     );
                 }
                 else
                 {
-                    return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
+                    return ( 1, "Unable to download: " . _redact( $errmsg ) );
                 }
             }
         }
@@ -461,20 +461,20 @@ sub _method_curlwget
                     return (
                         1,
                         "Unable to download: ["
-                        . join( ' ', map { _url_sanitize($_) } @cmd )
+                        . join( ' ', map { _redact( $_ ) } @cmd, $url )
                         . "]"
-                        . _url_sanitize( join( "", @output ) )
+                        . _redact( join( "", @output ) )
                     );
                 }
                 else
                 {
-                    return ( 1, "Unable to download: " . _url_sanitize( $errormsg ) );
+                    return ( 1, "Unable to download: " . _redact( $errmsg ) );
                 }
             }
         }
     }
 
-    my $detail = $GET_METHOD == 3 ? "" : ": " . _url_sanitize( $errormsg );
+    my $detail = $GET_METHOD == 3 ? "" : ": " . _redact( $errmsg );
     return ( 1, "Unable to download (CURL/WGET also not present, see csf.conf) $detail" );
 }
 
@@ -536,20 +536,24 @@ sub _route_url
     my ( $url, $file, $quiet ) = @_;
     $file //= '';
     my $url_sanitized = _url_sanitize( $url );
+    my $url_redacted = _redact( $url );
 
     if ( $GET_METHOD == 3 )
     {
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method curl/wget ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method curl/wget ($GET_METHOD) on url $url_redacted from file $file" )
+            if $config{DEBUG};
         return _method_curlwget( $url, $file, $quiet );
     }
     elsif ( $GET_METHOD == 2 )
     {
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method LWP::UserAgent ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method LWP::UserAgent ($GET_METHOD) on url $url_redacted from file $file" )
+            if $config{DEBUG};
         return _method_lwp( $url, $file, $quiet );
     }
     else
     {
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method HTTP::Tiny ($GET_METHOD) on url $url_sanitized from file $file" ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: Routing method HTTP::Tiny ($GET_METHOD) on url $url_redacted from file $file" )
+            if $config{DEBUG};
         return _method_tiny( $url, $file, $quiet );
     }
 }
@@ -567,11 +571,13 @@ sub _with_alarm_timeout
 {
     my ( $timeout, $code, $url ) = @_;  		# $url is optional third argument; only used for logging
     my $url_sanitized = _url_sanitize( $url );
+    my $url_redacted = _redact( $url );
 
     # No timeout; legacy behavior
     if ( !defined $timeout or $timeout !~ /^\d+$/ or $timeout <= 0 )
     {
-        ConfigServer::Logger::logfile( __PACKAGE__ . " :: No valid timeout provided; execute using default behavior without alarm protection or timeout." ) if $config{DEBUG};
+        ConfigServer::Logger::logfile( __PACKAGE__ . " :: No valid timeout provided; execute using default behavior without alarm protection or timeout." )
+            if $config{DEBUG};
         return $code->();
     }
 
@@ -594,20 +600,21 @@ sub _with_alarm_timeout
         if ( $err eq "timeout\n" )
         {
             ConfigServer::Logger::logfile(
-                __PACKAGE__ . " :: TIMEOUT after $timeout seconds for URL $url_sanitized"
+                __PACKAGE__ . " :: TIMEOUT after $timeout seconds for URL $url_redacted"
             ) if $config{DEBUG};
         }
         else
         {
             ConfigServer::Logger::logfile(
-                __PACKAGE__ . " :: ERROR fetching URL $url_sanitized :: $err"
+                __PACKAGE__ . " :: ERROR fetching URL $url_redacted :: $err"
             ) if $config{DEBUG};
         }
 
-        return ( 1, "Request failed or timed out: " . _url_sanitize( $err ) );
+        return ( 1, "Request failed or timed out: " . _redact( $err ) );
     };
 
-    ConfigServer::Logger::logfile( __PACKAGE__ . " :: Completed Request for URL $url_sanitized in under $timeout seconds" ) if $config{DEBUG};
+    ConfigServer::Logger::logfile( __PACKAGE__ . " :: Completed Request for URL $url_redacted in under $timeout seconds" )
+        if $config{DEBUG};
 
     return ( $status, $text );
 }
@@ -659,7 +666,7 @@ sub urlget
         return ( 1, "Invalid URL: only HTTP and HTTPS URLs are allowed" );
     }
 
-    my $url_sanitized = _url_sanitize( $url );
+    my $url_redacted = _redact( $url );
 
     my %p;
     if ( @_ and ref( $_[0] ) eq 'HASH' )
@@ -685,7 +692,7 @@ sub urlget
     }
 
     ConfigServer::Logger::logfile(
-        __PACKAGE__ . " :: Start Request for url $url_sanitized"
+        __PACKAGE__ . " :: Start Request for url $url_redacted"
     ) if $config{DEBUG};
 
     my ( $status, $text ) = _with_alarm_timeout(
@@ -695,7 +702,7 @@ sub urlget
     );
 
     ConfigServer::Logger::logfile(
-        __PACKAGE__ . " :: Completed Request for url $url_sanitized"
+        __PACKAGE__ . " :: Completed Request for url $url_redacted"
     ) if $config{DEBUG};
 
     return ( $status, $text );
