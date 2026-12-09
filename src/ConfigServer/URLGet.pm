@@ -426,6 +426,14 @@ sub _method_curlwget
     my $stdin;
 
     # #
+    #   Proxy › Reject control chars
+    # #
+
+    my $proxy = ( defined( $GET_PROXY ) and $GET_PROXY ne '' ) ? $GET_PROXY : '';
+    return ( 1, "Rejected proxy options: control characters not allowed" )
+        if $proxy =~ /[\x00-\x1F\x7F]/;
+
+    # #
     #	@note       v15.10      Build argv as list, not a shell string.
     # #
 
@@ -469,6 +477,18 @@ sub _method_curlwget
 
         unlink( "$file.tmp" )
             if $file;
+
+        # #
+        #   Proxy › Pass to curl/wget through env.
+        # #
+
+        local %ENV = %ENV;
+
+        if ( $proxy ne '' )
+        {
+            $ENV{http_proxy}    = $proxy;
+            $ENV{https_proxy}   = $proxy;
+        }
 
         my ( $childin, $childout );
         my $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
