@@ -100,6 +100,19 @@ my $GET_PROXY           = "";
 #   
 #   GET_TIMEOUT_ALARM
 #       Overall perl alarm protection
+#   
+#   GET_VERIFY_SSL
+#       Some servers may have issues updating CSF or contacting
+#       websites with this setting enabled.
+#   
+#       Turning it off means any site can be hit without error, but
+#       it dramatically reduces security.
+#   
+#           0       disabled: HTTP::Tiny uses version default
+#                   curl uses -k
+#           1       Enabled: HTTP::Tiny verify_SSL => 1, curl without -k
+#       
+#       @note       LWP and wget always verify SSLs (default).
 # #
 
 use constant
@@ -107,6 +120,7 @@ use constant
     GET_URL_LEN_MAX         => 2048,
     GET_TIMEOUT_CONNECT     => 300,
     GET_TIMEOUT_ALARM       => 600,
+    GET_VERIFY_SSL          => 1,
 };
 
 # #
@@ -161,12 +175,22 @@ sub _method_tiny
 
     my $proxy = ( defined( $GET_PROXY ) and $GET_PROXY ne "" ) ? $GET_PROXY : undef;
 
-    my $ua = HTTP::Tiny->new(
-        'agent' 	=> $GET_AGENT,
-        'timeout' 	=> GET_TIMEOUT_CONNECT,
-        'proxy' 	=> $proxy
+    my %opts =
+    (
+        'agent' 	    => $GET_AGENT,
+        'timeout' 	    => GET_TIMEOUT_CONNECT,
+        'proxy' 	    => $proxy,
     );
     
+    # #
+    #   SSL › Only use SSL when constant is set '1'. 
+    #   HTTP::Tiny already verifies by default. 
+    # #
+
+    $opts{verify_SSL} = 1
+        if GET_VERIFY_SSL;
+
+    my $ua = HTTP::Tiny->new( %opts );
     my $res;
     my $text;
 
@@ -435,6 +459,10 @@ sub _method_curlwget
 
     # #
     #	@note       v15.10      Build argv as list, not a shell string.
+    #   
+    #   @note       Test commands below are for me to diagnose servers that may
+    #               have issues with SSL being enabled. SSL could be a problem
+    #               on older systems.
     # #
 
     if ( -e $config{CURL} )
@@ -444,9 +472,20 @@ sub _method_curlwget
         ConfigServer::Logger::logfile( __PACKAGE__ . " :: Running $cmd_label to process url" )
             if $config{DEBUG};
 
+        # #
+        #   SSL › option -k skips cert verification.
+        #   
+        #   Out of box, added a constant to control SSL. I found
+        #   issues on older machines which SSL broke URLGet.
+        #   
+        #   It should work fine on newer distros.
+        # #
+
+        my $insecure = GET_VERIFY_SSL ? '' : 'k';
+
         @cmd = $file
-            ? ( $config{CURL}, '-kLf', '-m', '120', '-o', "$file.tmp", '-K', '-' )
-            : ( $config{CURL}, '-skLf', '-m', '120', '-K', '-' );
+            ? ( $config{CURL}, "-${insecure}Lf", '-m', '120', '-o', "$file.tmp", '-K', '-' )
+            : ( $config{CURL}, "-s${insecure}Lf", '-m', '120', '-K', '-' );
 
         ( my $url_conf = $url ) =~ s/([\\"])/\\$1/g;
         $stdin = "url = \"$url_conf\"\n";
@@ -600,7 +639,7 @@ sub _method_curlwget
 #   
 #               LWP not installed, fall back to HTTP:Tiny:
 #                   my $urlget = ConfigServer::URLGet->new( 2, "csf/$version", $proxy )
-#                       || ConfigServer::URLGet->( 1, "csf/$version", $proxy );
+#                       || ConfigServer::URLGet->new( 1, "csf/$version", $proxy );
 #   
 #               Fetch:
 #                   my $urlget              = ConfigServer::URLGet->new( 2, "csf/$version" );
