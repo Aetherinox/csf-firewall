@@ -6263,51 +6263,66 @@ sub processtracking
 
 		foreach my $proto ( "udp","tcp","udp6","tcp6" )
 		{
-			open (my $IN, "<", "/proc/net/$proto");
-			flock ($IN, LOCK_SH);
-			while (<$IN>)
+            # #
+            #   tcp6/udp6 missing on kernels without ip6
+            # #
+
+			open ( my $IN, "<", "/proc/net/$proto" ) or do
+            {
+                logfile( "debug:2", "info", "PT cannot read /proc/net/$proto: $!" );
+                next;
+            };
+
+			flock ( $IN, LOCK_SH );
+			while ( <$IN> )
 			{
 				my @rec = split();
-				if ( $rec[9] =~ /uid/ )
+				if ( $rec[ 9 ] =~ /uid/ )
 				{
 					next
 				}
 
-				my ( $dip, $dport )	= split( /:/,$rec[2] );
-				$dport				= hex( $dport );
+                my ( $dip_hex, $dport ) = split( /:/, $rec[ 2 ] );
+                $dport                  = defined( $dport ) ? hex( $dport ) : 0;
 
-				my ( $sip, $sport )	= split( /:/,$rec[1] );
-				$sport 				= hex( $sport );
+                my ( $sip_hex, $sport ) = split( /:/, $rec[ 1 ] );
+                $sport                  = defined( $sport ) ? hex( $sport ) : 0;
 
-				if ( $dip == 0 or $sip == 0 )
+                # #
+                #   /proc/net/tcp* hex is in cpu byte order; swap using host_order.
+                #   Convert ip4 mapped ip6 => ip4
+                # #
+
+                my $dip = ConfigServer::CheckIP::addr_hex_to_ip( $dip_hex, undef, { host_order => 1 } );
+                my $sip = ConfigServer::CheckIP::addr_hex_to_ip( $sip_hex, undef, { host_order => 1 } );
+
+				if ( !defined( $dip ) or !defined( $sip ) )
 				{
 					next
 				}
 
-				$dip = ConfigServer::GetIPs::hex2ip( $dip );
-				if ( $dip =~ /^0:0:0:0:0:ffff:(.*)$/ )
+                $dip = ConfigServer::CheckIP::addr_normalize( $dip );
+                $sip = ConfigServer::CheckIP::addr_normalize( $sip );
+                # #
+                #   @since      CSF 16.02
+                #               Old compare on raw hex dropped addr starting with
+                #               letter.
+                # #
+
+				if ( $dip eq '0.0.0.0' or $dip eq '::' or $sip eq '0.0.0.0' or $sip eq '::' )
 				{
-					my $embed = ConfigServer::GetIPs::ipv4in6( $dip );
-					if ( $embed =~ /^$ipv4reg$/ )
-					{
-						$dip = $embed
-					}
+					next
 				}
 
-				$sip = ConfigServer::GetIPs::hex2ip($sip);
-				if ($sip =~ /^0:0:0:0:0:ffff:(.*)$/) {
-					my $embed = ConfigServer::GetIPs::ipv4in6($sip);
-					if ($embed =~ /^$ipv4reg$/) {$sip = $embed}
-				}
+				if ( $sip eq '0.0.0.1' ) { next }
 
-				if ($sip eq '0.0.0.1') { next }
+				$net{$rec[9]}{proto}    = $proto;
+				$net{$rec[9]}{sport}    = $sport;
+				$net{$rec[9]}{sip}      = $sip;
+				$net{$rec[9]}{dport}    = $dport;
+				$net{$rec[9]}{dip}      = $dip;
 
-				$net{$rec[9]}{proto} = $proto;
-				$net{$rec[9]}{sport} = $sport;
-				$net{$rec[9]}{sip} = $sip;
-				$net{$rec[9]}{dport} = $dport;
-				$net{$rec[9]}{dip} = $dip;
-				if ($config{DEBUG} >= 4) {logfile("debug: PT $proto: $sip:$sport -> $dip:$dport")}
+                logfile( "debug:4", "info", "PT $proto: $sip:$sport => $dip:$dport" );
 			}
 			close ($IN);
 		}
