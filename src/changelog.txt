@@ -14,10 +14,17 @@
 
 ChangeLog:
 
-16.01 - fix(packages): use config object instead of invalid class call
-        ref #150
+16.02 - fix(lfd): 'process tracking' ignored 40% of all client IPs;
+        misread as 0.0.0.0 and skipped.
 
-        fix(csf): declare package ConfigServer::Packages ref #150
+        fix(license): users with 'Sponsor' license now only checked
+        once at CSF startup.
+
+16.01 - fix(csf): undefined subroutine 'Packages::getcommand'
+        (ref #150).
+
+        fix(packages): global symbol '$config_obj' requires explicit package
+        name (ref #150).
 
 16.00 - feat(ui): reintroduce the CSF upgrade interface in the web UI.
 
