@@ -19,8 +19,8 @@ tags:
 
 ### <!-- md:version stable- --> 16.01 <small>Dec 08 2026</small> { id="16.01" }
 
-- `feat(packages)`: Use config object instead of invalid class call (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
-- `fix(csf)`: Declare package `ConfigServer::Packages` ref (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
+- `fix(csf)`: Undefined subroutine `Packages::getcommand` (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
+- `fix(packages)`: Global symbol `$config_obj` requires explicit package name (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))
 
 <br />
 
