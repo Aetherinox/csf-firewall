@@ -3,13 +3,13 @@ date: 2026-02-24
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v15.x
-    - cyberpanel
-    - directadmin
-    - webmin
-    - vestacp
+    - ver:15.x
+    - cp:cyberpanel
+    - cp:directadmin
+    - cp:webmin
+    - cp:vestacp
 description: >
     Details regarding CSF release v15.10
 title: >

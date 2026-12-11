@@ -3,9 +3,9 @@ date: 2026-12-10
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v16.x
+    - ver:16.x
 description: >
     Details regarding CSF release v16.01
 title: >

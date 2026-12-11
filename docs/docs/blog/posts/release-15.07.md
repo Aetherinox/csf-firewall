@@ -3,10 +3,10 @@ date: 2025-10-23
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v15.x
-    - cyberpanel
+    - ver:15.x
+    - cp:cyberpanel
 description: >
     Details regarding CSF release v15.07
 title: >

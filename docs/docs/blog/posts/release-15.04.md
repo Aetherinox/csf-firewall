@@ -3,11 +3,11 @@ date: 2025-10-15
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v15.x
-    - webmin
-    - csfajaxtail
+    - ver:15.x
+    - cp:webmin
+    - component:csfajaxtail
 description: >
     Details regarding CSF release v15.04
 title: >

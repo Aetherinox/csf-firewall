@@ -1311,14 +1311,61 @@
 
     .md-nav--secondary .md-nav__title
     {
-        background: #FFFFFF;
+        background: none !important;
         box-shadow: none;
     }
 
     .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav__link
     {
-        background: #FFFFFF;
+        background: none !important;
         box-shadow: none;
+    }
+
+    /*
+        HL for each blog on summary page
+    */
+
+    .md-post--excerpt:not(:last-of-type)
+    {
+        border-bottom: 1px dashed hsla(222.9, 13.7%, 90%, 0.21);
+        margin-bottom: 1.5rem;
+        padding-bottom: 1.5rem;
+    }
+
+    /*
+        Blog Summary > Continue Reading
+    */
+
+    .md-post__content .md-post__action a::before
+    {
+        background-color: currentColor;
+        content: "";
+        height: 14px;
+        mask: var(--book-icon) center / contain no-repeat;
+        -webkit-mask: var(--book-icon) center / contain no-repeat;
+        width: 14px;
+    }
+
+    .md-post__content .md-post__action a
+    {
+        font-size: 10pt;
+        --book-icon: url( "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 512'%3E%3Cdefs%3E%3Cstyle%3E.fa-secondary%7Bopacity:.4%7D%3C/style%3E%3C/defs%3E%3Cpath class='fa-primary' d='M496 512a144 144 0 1 0 0-288 144 144 0 1 0 0 288zm19.3-211.3l56 56c6.2 6.2 6.2 16.4 0 22.6l-56 56c-6.2 6.2-16.4 6.2-22.6 0s-6.2-16.4 0-22.6L521.4 384H432c-8.8 0-16-7.2-16-16s7.2-16 16-16h89.4l-28.7-28.7c-6.2-6.2-6.2-16.4 0-22.6s16.4-6.2 22.6 0z'/%3E%3Cpath class='fa-secondary' d='M0 96C0 43 43 0 96 0H384h32c17.7 0 32 14.3 32 32V198.6C374.1 219.5 320 287.4 320 368c0 5.4 .2 10.7 .7 16H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H339.2c13.1 25.6 32.2 47.6 55.6 64H384 96c-53 0-96-43-96-96V96z'/%3E%3C/svg%3E" );
+        align-items: center;
+        border-radius: 6px;
+        color: #737373;
+        display: inline-flex;
+        gap: 6px;
+        margin-top: 20px;
+    }
+
+    .md-post__content .md-post__action a:hover
+    {
+        color: #f91d5b;
+    }
+
+    .md-post--excerpt .md-post__content > h2:first-child
+    {
+        margin-top: 0;
     }
 
 }
@@ -1335,13 +1382,13 @@
 
     --md-primary-fg-color:              #7b1234;
     --md-default-bg-color:              #151515;
-    --md-table-head-bg-color:           #860038;
+    --md-table-head-bg-color:           #6e0c2c;
     --md-table-head-text-color:         #FFF;
     --md-table-body-text-color:         rgb(231, 231, 231);
 
     --md-navigation-header-link:        #ffffff59;
 
-    --md-header-tabs-bg:                #860038;
+    --md-header-tabs-bg:                #6e0c2c;
 
     --md-tooltip-width:                 400px;
     --glow-color:                       hsl(186 100% 69%);
@@ -1406,7 +1453,7 @@
 
     .md-header
     {
-        background-color: #99143f;
+        background-color: #800d32;
     }
 
     /*
@@ -2194,9 +2241,9 @@
 
     .md-typeset code
     {
-        background-color: var( --md-code-bg-color );
+        background-color: #2b2b2b;
         border: none;
-        border: 1px solid rgb(64, 64, 64);
+        border: 1px solid rgb(54, 54, 54);
         border-radius: 4px;
     }
 
@@ -2605,15 +2652,63 @@
 
     .md-nav--secondary .md-nav__title
     {
-        background: #390c1b;
+        background: none !important;
         box-shadow: none;
     }
-    
+
     .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav__link
     {
-        background: #390c1b;
+        background: none !important;
         box-shadow: none;
     }
+
+    /*
+        HL for each blog on summary page
+    */
+
+    .md-post--excerpt:not(:last-of-type)
+    {
+        border-bottom: 1px dashed hsla(222.9, 13.7%, 90%, 0.21);
+        margin-bottom: 1.5rem;
+        padding-bottom: 1.5rem;
+    }
+
+    /*
+        Blog Summary > Continue Reading
+    */
+
+    .md-post__content .md-post__action a::before
+    {
+        background-color: currentColor;
+        content: "";
+        height: 14px;
+        mask: var(--book-icon) center / contain no-repeat;
+        -webkit-mask: var(--book-icon) center / contain no-repeat;
+        width: 14px;
+    }
+
+    .md-post__content .md-post__action a
+    {
+        font-size: 10pt;
+        --book-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M96 0C43 0 0 43 0 96v320c0 53 43 96 96 96h384c17.7 0 32-14.3 32-32s-14.3-32-32-32v-64c17.7 0 32-14.3 32-32V32c0-17.7-14.3-32-32-32H96zm0 384h320v64H96c-17.7 0-32-14.3-32-32s14.3-32 32-32zm32-240c0-8.8 7.2-16 16-16h224c8.8 0 16 7.2 16 16s-7.2 16-16 16H144c-8.8 0-16-7.2-16-16z'/%3E%3C/svg%3E");
+        align-items: center;
+        border-radius: 6px;
+        color: #737373;
+        display: inline-flex;
+        gap: 6px;
+        margin-top: 20px;
+    }
+
+    .md-post__content .md-post__action a:hover
+    {
+        color: #f91d5b;
+    }
+
+    .md-post--excerpt .md-post__content > h2:first-child
+    {
+        margin-top: 0;
+    }
+
 }
 
 /*
@@ -4510,7 +4605,7 @@ table .csf-logo, .grid.cards .csf-logo
 
 details > :last-child
 {
-    margin-bottom: 0 !important;
+
 }
 
 summary, .admonition-title

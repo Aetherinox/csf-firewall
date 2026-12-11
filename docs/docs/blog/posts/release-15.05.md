@@ -3,10 +3,10 @@ date: 2025-10-16
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v15.x
-    - csp
+    - ver:15.x
+    - security:csp
     - init.d
 description: >
     Details regarding CSF release v15.05

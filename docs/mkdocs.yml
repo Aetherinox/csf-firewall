@@ -372,12 +372,13 @@ plugins:
                   case: lower
           post_slugify_separator: "-"
           post_excerpt_max_authors: 2
+          post_excerpt_max_categories: 2
           post_readtime: true
           post_readtime_words_per_minute: 265
           archive: true
           archive_name: Archive
           archive_date_format: MMMM yyyy
-          archive_url_date_format: yyyy
+          archive_url_date_format: yyyy/MM
           archive_url_format: "{date}"
           archive_toc: true
           categories: true

@@ -3,16 +3,16 @@ date: 2025-10-13
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
+    - build:insiders
     - changelog
-    - v15.x
-    - web-inteface
-    - web-login
-    - web-theme-dark
-    - release-alpha
-    - vestacp
-    - cyberpanel
-    - download.configserver.dev
+    - ver:15.x
+    - web:design
+    - web:login
+    - web:theme
+    - cp:vestacp
+    - cp:cyberpanel
+    - service:download
 description: >
     Details regarding CSF release v15.02
 title: >

@@ -36,8 +36,6 @@
 *[Middlewares]: A component in Traefik that modifies requests or responses before they reach a service or client.
 *[Entrypoints]: In Traefik, entrypoints define where and how incoming requests arrive at the proxy (e.g., <code>:80</code> for HTTP or <code>:443</code> for HTTPS). They bind Traefik to specific ports/protocols and are the starting point for routing traffic into the system.
 *[entrypoints]: In Traefik, entrypoints define where and how incoming requests arrive at the proxy (e.g., <code>:80</code> for HTTP or <code>:443</code> for HTTPS). They bind Traefik to specific ports/protocols and are the starting point for routing traffic into the system.
-*[Services]: In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).
-*[services]: In Traefik, services represent the backend applications or containers that ultimately handle requests. A service defines how Traefik connects to your app (load balancing, health checks, servers list, etc.).
 *[routers]: In Traefik, routers match incoming requests (from entrypoints) to the correct service. They evaluate rules (like hostnames, paths, headers) and then forward the traffic to the appropriate service, optionally applying middlewares along the way.
 *[Routers]: In Traefik, routers match incoming requests (from entrypoints) to the correct service. They evaluate rules (like hostnames, paths, headers) and then forward the traffic to the appropriate service, optionally applying middlewares along the way.
 *[whm]: WebHost Manager; an app from the same developers as cPanel used to manage web servers through a control panel.

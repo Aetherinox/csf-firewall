@@ -3,11 +3,11 @@ date: 2025-10-17
 authors:
     - aetherinox
 categories:
-    - release
+    - build:stable
     - changelog
-    - v15.x
-    - webmin
-    - ui
+    - ver:15.x
+    - cp:webmin
+    - web:design
 description: >
     Details regarding CSF release v15.06
 title: >
