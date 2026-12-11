@@ -17,6 +17,13 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.02 <small>Dec 11 2026</small> { id="16.02" }
+
+- `fix(lfd)`: Process tracking ignored IPs whose hexadecimal notation starts with a letter, or with one or more zeros followed by a letter.
+- `docs(blog)`: Update overall design to be easier to navigate.
+
+<br />
+
 ### <!-- md:version stable- --> 16.01 <small>Dec 08 2026</small> { id="16.01" }
 
 - `fix(csf)`: Undefined subroutine `Packages::getcommand` (ref: [#150](https://github.com/Aetherinox/csf-firewall/issues/150))

@@ -1,6 +1,3 @@
-{#-
-    This file was automatically generated - do not edit
--#}
 {% extends "base.html" %}
 
 {% block extrahead %}
@@ -8,7 +5,16 @@
 {% endblock %}
 
 {% block announce %}
-    <span class="csf-alert">Official documentation under development</span>
+    <a href="https://download.configserver.dev" class="mdx-announcement">
+        <span class="mdx-announcement__label">December 11</span>
+        <span class="mdx-announcement__message">
+            <strong>ConfigServer</strong>
+            <span class="mdx-announcement__separator" aria-hidden="true"> – </span>
+            <span class="mdx-announcement__content">New Release</span>
+            <span class="mdx-announcement__separator" aria-hidden="true"> – </span>
+            <span class="mdx-announcement__action">v16.02</span>
+        </span>
+    </a>
 {% endblock %}
 
 {% block outdated %}

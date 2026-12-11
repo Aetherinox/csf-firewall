@@ -319,7 +319,7 @@ function newAvatar( name, seed = null, styleName = 'pixel-art' )
     const colorIndex    = Array.from( name ).reduce( ( sum, c ) => sum + c.charCodeAt( 0 ), 0 ) % colors.length;
     const color         = colors[ colorIndex ];
 
-    return `${ urlAvBuyMeACoffee }/${ color }/${ initials }.png@200w_0e.webp`;
+    return `${ urlAvBuyMeACoffee }/${ color }/${ initials }.png`;
 }
 
 /*
