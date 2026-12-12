@@ -33,22 +33,22 @@ ConfigServer::Sanitize - Sanitize strings and html output
 
 Compare uri_escape implementations:
 
-	perl -I "/usr/local/csf/lib" -e '
-	use ConfigServer::Sanitize ();
-	use ConfigServer::Perl::URI ();
+    perl -I "/usr/local/csf/lib" -e '
+    use ConfigServer::Sanitize ();
+    use ConfigServer::Perl::URI ();
 
-	my $test = "sanitize=config&server fw";
+    my $test = "sanitize=config&server fw";
 
-	print "Sanitize: " . ConfigServer::Sanitize::uri_escape($test) . "\n";
-	print "URI:      " . ConfigServer::Perl::URI::uri_escape($test) . "\n";
+    print "Sanitize: " . ConfigServer::Sanitize::uri_escape($test) . "\n";
+    print "URI:      " . ConfigServer::Perl::URI::uri_escape($test) . "\n";
 
-	print(
-		ConfigServer::Sanitize::uri_escape($test)
-			eq ConfigServer::Perl::URI::uri_escape($test)
-		? "MATCH\n"
-		: "MISMATCH\n"
-	);
-	'
+    print(
+        ConfigServer::Sanitize::uri_escape($test)
+            eq ConfigServer::Perl::URI::uri_escape($test)
+        ? "MATCH\n"
+        : "MISMATCH\n"
+    );
+    '
 
 
 =cut
@@ -82,13 +82,13 @@ our @EXPORT_OK		= qw(html_safe html_escape uri_escape strip_ansi);
 # #
 
 my %HTML_WHITELIST_TAGS = (
-	b		=> 1,
-	u		=> 1,
-	i		=> 1,
-	em		=> 1,
-	strong	=> 1,
-	code	=> 1,
-	span	=> { class => 1 },
+    b		=> 1,
+    u		=> 1,
+    i		=> 1,
+    em		=> 1,
+    strong	=> 1,
+    code	=> 1,
+    span	=> { class => 1 },
 );
 
 # #
@@ -113,87 +113,87 @@ sub html_safe
 {
     my ($line) = @_;
 
-	# #
+    # #
     #	escape
-	# #
+    # #
 
     $line =~ s/&/&amp;/g;
     $line =~ s/</&lt;/g;
     $line =~ s/>/&gt;/g;
 
-	# #
+    # #
     #	restore allowed tags
-	# #
+    # #
 
     foreach my $tag ( keys %HTML_WHITELIST_TAGS )
-	{
-		my $allowed = $HTML_WHITELIST_TAGS{$tag};
-		
-		if ( ref($allowed) eq 'HASH' )
-		{
-			# #
-			#	tag: allow specific attribs
-			#	
-			#	Regex sub; run replacement code
-			# #
-			
-			$line =~ s{&lt;($tag)(\s+[^&]+?)&gt;}{
-				my $tagname			= $1;
-				my $attrib_escape	= $2;
+    {
+        my $allowed = $HTML_WHITELIST_TAGS{$tag};
+        
+        if ( ref($allowed) eq 'HASH' )
+        {
+            # #
+            #	tag: allow specific attribs
+            #	
+            #	Regex sub; run replacement code
+            # #
+            
+            $line =~ s{&lt;($tag)(\s+[^&]+?)&gt;}{
+                my $tagname			= $1;
+                my $attrib_escape	= $2;
 
-				# unescape the attribs portion to parse
-				$attrib_escape =~ s/&amp;/&/g;
-				$attrib_escape =~ s/&lt;/</g;
-				$attrib_escape =~ s/&gt;/>/g;
-				$attrib_escape =~ s/&quot;/"/g;
+                # unescape the attribs portion to parse
+                $attrib_escape =~ s/&amp;/&/g;
+                $attrib_escape =~ s/&lt;/</g;
+                $attrib_escape =~ s/&gt;/>/g;
+                $attrib_escape =~ s/&quot;/"/g;
 
-				# extract safe attribs
-				my @attrib_safe;
-				while ( $attrib_escape =~ /(\w+)\s*=\s*["']([^"']*)["']/g )
-				{
-					my ( $attr_name, $attr_val ) = ( lc($1), $2 );
+                # extract safe attribs
+                my @attrib_safe;
+                while ( $attrib_escape =~ /(\w+)\s*=\s*["']([^"']*)["']/g )
+                {
+                    my ( $attr_name, $attr_val ) = ( lc($1), $2 );
 
-					# skip dangerous attribs
-					next if $attr_name =~ /^on/i;                    # event handlers
-					next if $attr_name eq 'style';                   # css injection
-					next if $attr_name eq 'href' && $attr_val =~ /^\s*javascript:/i;
-					next if $attr_name eq 'src' && $attr_val =~ /^\s*javascript:/i;
+                    # skip dangerous attribs
+                    next if $attr_name =~ /^on/i;                    # event handlers
+                    next if $attr_name eq 'style';                   # css injection
+                    next if $attr_name eq 'href' && $attr_val =~ /^\s*javascript:/i;
+                    next if $attr_name eq 'src' && $attr_val =~ /^\s*javascript:/i;
 
-					# only allow whitelisted attributes for this tag
-					if ( $allowed->{$attr_name} )
-					{
-						# escape the value for safe output
-						$attr_val =~ s/"/&quot;/g;
-						push @attrib_safe, qq{$attr_name="$attr_val"};
-					}
-				}
+                    # only allow whitelisted attributes for this tag
+                    if ( $allowed->{$attr_name} )
+                    {
+                        # escape the value for safe output
+                        $attr_val =~ s/"/&quot;/g;
+                        push @attrib_safe, qq{$attr_name="$attr_val"};
+                    }
+                }
 
-				if ( @attrib_safe )
-				{
-					'<' . $tagname . ' ' . join(' ', @attrib_safe) . '>';
-				}
-				else
-				{
-					'<' . $tagname . '>';
-				}
-			}gei;
-		}
-		else
-		{
-			# #
-			#	unescape opening tags with no attribs.
-			#		&lt;tagname&gt; => <tagname>
-			# #
-			
-			$line =~ s/&lt;($tag)&gt;/<$1>/gi;
-		}
-		
-		# #
-		#	unescape closing tags with no attribs.
-		#		&lt;/tagname&gt; => </tagname>
-		# #
+                if ( @attrib_safe )
+                {
+                    '<' . $tagname . ' ' . join(' ', @attrib_safe) . '>';
+                }
+                else
+                {
+                    '<' . $tagname . '>';
+                }
+            }gei;
+        }
+        else
+        {
+            # #
+            #	unescape opening tags with no attribs.
+            #		&lt;tagname&gt; => <tagname>
+            # #
+            
+            $line =~ s/&lt;($tag)&gt;/<$1>/gi;
+        }
+        
+        # #
+        #	unescape closing tags with no attribs.
+        #		&lt;/tagname&gt; => </tagname>
+        # #
 
-		$line =~ s/&lt;\/($tag)&gt;/<\/$1>/gi;
+        $line =~ s/&lt;\/($tag)&gt;/<\/$1>/gi;
     }
 
     return $line;
@@ -221,11 +221,11 @@ sub html_safe
 # #
 
 my %HTML_ESCAPE_MAP = (
-	'&' => '&amp;',
-	'<' => '&lt;',
-	'>' => '&gt;',
-	'"' => '&quot;',
-	"'" => '&#39;'
+    '&' => '&amp;',
+    '<' => '&lt;',
+    '>' => '&gt;',
+    '"' => '&quot;',
+    "'" => '&#39;'
 );
 
 sub html_escape
@@ -265,12 +265,12 @@ sub html_escape
 
 sub strip_ansi
 {
-	my ( $text ) = @_;
-	return '' unless defined $text;
+    my ( $text ) = @_;
+    return '' unless defined $text;
 
-	$text =~ s/\e\[[0-9;]*m//g;
+    $text =~ s/\e\[[0-9;]*m//g;
 
-	return $text;
+    return $text;
 }
 
 # #
@@ -295,13 +295,13 @@ sub strip_ansi
 
 sub uri_escape
 {
-	my ( $str ) = @_;
-	return undef unless defined $str;
+    my ( $str ) = @_;
+    return undef unless defined $str;
 
-	utf8::encode( $str ) if utf8::is_utf8( $str );
-	$str =~ s/([^A-Za-z0-9\-\.\_\~])/sprintf( "%%%02X", ord( $1 ) )/ge;
+    utf8::encode( $str ) if utf8::is_utf8( $str );
+    $str =~ s/([^A-Za-z0-9\-\.\_\~])/sprintf( "%%%02X", ord( $1 ) )/ge;
 
-	return $str;
+    return $str;
 }
 
 1;

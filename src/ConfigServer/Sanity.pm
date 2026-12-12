@@ -65,7 +65,7 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
     close $IN;
 
     for my $line ( @data )
-	{
+    {
         my ( $name, $value, $def ) 	= split /=/, $line, 3;
         $sanity_current{$name}	= $value;
         $sanity_default{$name}	= $def;
@@ -78,8 +78,8 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
 
 if ( $config{IPSET} )
 {
-	delete $sanity_current{"DENY_IP_LIMIT"};
-	delete $sanity_default{"DENY_IP_LIMIT"};
+    delete $sanity_current{"DENY_IP_LIMIT"};
+    delete $sanity_default{"DENY_IP_LIMIT"};
 }
 
 # #
@@ -88,34 +88,34 @@ if ( $config{IPSET} )
 
 sub sanity
 {
-	my $ident		= shift;
-	my $value 		= shift;
-	my $insane		= 0;
+    my $ident		= shift;
+    my $value 		= shift;
+    my $insane		= 0;
 
-	$ident 			=~ s/\s//g;
-	$value 			= '' unless defined $value;
-	$value 			=~ s/\s//g;
+    $ident 			=~ s/\s//g;
+    $value 			= '' unless defined $value;
+    $value 			=~ s/\s//g;
 
-	if ( defined $sanity_current{$ident} )
-	{
-		$insane = 1;
-		foreach my $check ( split(/\|/, $sanity_current{$ident} ) )
-		{
-			if ($check =~ /-/)
-			{
-				my ( $from,$to) = split( /\-/, $check );
-				if ( ( $value >= $from ) and ( $value <= $to ) ) { $insane = 0 }
-			}
-			else
-			{
-				if ( $value eq $check) { $insane = 0 }
-			}
-		}
-	
-		$sanity_current{$ident} =~ s/\|/ or /g;
-	}
+    if ( defined $sanity_current{$ident} )
+    {
+        $insane = 1;
+        foreach my $check ( split(/\|/, $sanity_current{$ident} ) )
+        {
+            if ($check =~ /-/)
+            {
+                my ( $from,$to) = split( /\-/, $check );
+                if ( ( $value >= $from ) and ( $value <= $to ) ) { $insane = 0 }
+            }
+            else
+            {
+                if ( $value eq $check) { $insane = 0 }
+            }
+        }
+    
+        $sanity_current{$ident} =~ s/\|/ or /g;
+    }
 
-	return ( $insane, $sanity_current{$ident}, $sanity_default{$ident} );
+    return ( $insane, $sanity_current{$ident}, $sanity_default{$ident} );
 }
 
 1;
