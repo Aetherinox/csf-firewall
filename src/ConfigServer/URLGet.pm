@@ -70,7 +70,7 @@ $SIG{PIPE} 		= 'IGNORE';
 #	URLGet › Declare › Settings
 #	
 #	GET_METHOD
-#       1       HTTP:Tiny           Perl module     (default)
+#       1       HTTP::Tiny          Perl module     (default)
 #       2       LWP::UserAgent      Perl module
 #       3       curl/wget           set location at bottom of /etc/csf/csf.conf
 #	
@@ -170,12 +170,12 @@ sub _redact
 #   
 #   Create new empty temp file to download into.
 #   
-#   Remove anything already there, then create the file completely new.
-#   Does not follow symlinks, and fails if something else recreates
+#   Remove any existing file contents, then create new file.
+#   Does not follow symlinks. Fails if something else recreates
 #   the path inbetween the process.
 #   
 #   @note       Prevent attacker from planting a link that root could
-#               overwrite.
+#               write over.
 #   
 #   @params     path            str             Tmp file path
 #   @return     fh              handle|undef    Tmp file handle
@@ -189,7 +189,11 @@ sub _tmp_open
 
     unlink( $path );
 
-    my $nofollow = eval { Fcntl::O_NOFOLLOW( ) } || 0;
+    my $nofollow = eval
+    {
+        Fcntl::O_NOFOLLOW( )
+    } || 0;
+
     sysopen( my $fh, $path, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_EXCL( ) | $nofollow, 0666 )
         or return;
 
@@ -220,7 +224,7 @@ sub _timeout_limit
 #   
 #   Figure out remaining time on current request.
 #   
-#   If HTTP:Tiny or LWP fail, the same request will trigger curl/wget.
+#   If HTTP::Tiny or LWP fail, the same request will trigger curl/wget.
 #   Subtract the time already used up so the request stays within
 #   the limit
 #   
@@ -285,8 +289,10 @@ sub _method_tiny
     # #
     #   Force certificate checks when GET_VERIFY_SSL = "1"
     #   
-    #   @note       Older versions of HTTP::Tiny ( pre-0.083 ) do not
-    #               check by default
+    #   @note       Older versions of HTTP::Tiny ( pre v0.083 | 2023-06-11 )
+    #               do not set 'verify_SSL = 1' by default. (CVE-2023-31486)
+    #   
+    #   @ref        https://metacpan.org/dist/HTTP-Tiny/changes
     # #
 
     $opts{verify_SSL} = 1
@@ -298,14 +304,18 @@ sub _method_tiny
 
     ( $status, $text ) = eval
     {
-        local $SIG{__DIE__}     = undef;
-        local $SIG{'ALRM'}      = sub { die "Download timeout after $timeout seconds \n" };
+        local $SIG{__DIE__} = undef;
+        local $SIG{'ALRM'}  = sub
+        {
+            die "Download timeout after $timeout seconds \n"
+        };
     
         alarm( $timeout );
 
         if ( $file )
         {
             local $|=1;
+
             my $expect_len;
             my $bytes_received  = 0;
             my $percent         = 0;
@@ -367,8 +377,8 @@ sub _method_tiny
         {
             if ( $file )
             {
-                rename ( "$file\.tmp","$file" )
-                    or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
+                rename ( "$file.tmp", "$file" )
+                    or return ( 1, "Unable to rename file [ $file.tmp ] to $file: $!" );
 
                 return ( 0, $file );
             }
@@ -448,8 +458,10 @@ sub _method_lwp
     }
 
     # #
-    #   LWP: Only allow certain protocols: http / https.
-    #   Required otherwise LWP can support other protocols:
+    #   LWP: Only allow certain protocols:
+    #       http / https
+    #   
+    #   Required, LWP supports other protocols:
     #       'file', 'mailto', 'ssh', 'ftp', 'http', 'https'
     #   
     #   @ref        https://metacpan.org/pod/LWP::UserAgent
@@ -533,8 +545,8 @@ sub _method_lwp
         {
             if ( $file )
             {
-                rename ( "$file\.tmp","$file" )
-                    or return ( 1, "Unable to rename $file\.tmp to $file: $!" );
+                rename ( "$file.tmp", "$file" )
+                    or return ( 1, "Unable to rename file [ $file.tmp ] to $file: $!" );
 
                 return ( 0, $file );
             }
@@ -700,7 +712,7 @@ sub _method_curlwget
     }
 
     # #
-    #   Command to run successfully built
+    #   Command built; run it
     # #
 
     if ( @cmd )
@@ -710,7 +722,7 @@ sub _method_curlwget
         ) if $config{DEBUG};
 
         # #
-        #   Create .tmp file before curl/wget write to it.
+        #   Create .tmp file before curl/wget write to it:
         #       _tmp_open()
         # #
 
@@ -844,7 +856,7 @@ sub _method_curlwget
             if ( $exit == 0 and -e "$file.tmp" )
             {
                 rename ( "$file.tmp", "$file" )
-                    or return ( 1, "Unable to rename $file.tmp to $file: $!" );
+                    or return ( 1, "Unable to rename file [ $file.tmp ] to $file: $!" );
 
                 return ( 0, $file );
             }
@@ -936,7 +948,7 @@ sub _method_curlwget
 #               HTTP::Tiny, custom proxy with login:
 #                   my $urlget = ConfigServer::URLGet->new( 1, undef, "http://user:pass\@proxy.configserver.dev:8080" );
 #   
-#               LWP not installed, fallback to HTTP:Tiny:
+#               LWP not installed, fallback to HTTP::Tiny:
 #                   my $urlget = ConfigServer::URLGet->new( 2, "csf/$version", $proxy )
 #                       || ConfigServer::URLGet->new( 1, "csf/$version", $proxy );
 #   
@@ -946,8 +958,8 @@ sub _method_curlwget
 #                   my ( $status, $file )   = $urlget->urlget( $url, "/tmp/csf.tgz", 1 );
 #   
 #   @params     method          int|undef       (Optional) Request method
-#                                                   undef       HTTP:Tiny (1)
-#                                                   1           HTTP:Tiny
+#                                                   undef       HTTP::Tiny (1)
+#                                                   1           HTTP::Tiny
 #                                                   2           LWP::UserAgent
 #                                                   3           curl/wget
 #               agent           str|undef       (Optional) Custom user agent
@@ -994,7 +1006,7 @@ sub new
     }
 
     # #
-    #   Method 1: HTTP:Tiny
+    #   Method 1: HTTP::Tiny
     # #
 
     else
@@ -1016,7 +1028,7 @@ sub new
 #       URLGet->new()
 #   
 #   Methods:
-#       1       HTTP:Tiny           Perl module     (default)
+#       1       HTTP::Tiny          Perl module     (default)
 #       2       LWP::UserAgent      Perl module
 #       3       curl/wget           set location at bottom of /etc/csf/csf.conf
 #   
@@ -1082,7 +1094,7 @@ sub _route_url
     }
 
     # #
-    #   Method 1: HTTP:Tiny
+    #   Method 1: HTTP::Tiny
     # #
 
     else
@@ -1755,7 +1767,7 @@ sub _post_curl
 #   Send POST to method defined in $GET_METHOD.
 #   
 #   Methods:
-#       1       HTTP:Tiny           Perl module     (default)
+#       1       HTTP::Tiny          Perl module     (default)
 #       2       LWP::UserAgent      Perl module
 #       3       curl/wget           set location at bottom of /etc/csf/csf.conf
 #   

@@ -70,93 +70,93 @@ my %config = $config->config();
 
 sub abuseip
 {
-	my $ip = shift;
-	my $abuse = "";
-	my $netip;
-	my $reversed_ip;
+    my $ip = shift;
+    my $abuse = "";
+    my $netip;
+    my $reversed_ip;
 
-	if ( checkip(\$ip) )
-	{
+    if ( checkip(\$ip) )
+    {
 
-		# #
-		#   Attempt to create a Net::IP object and generate a reverse-DNS formatted
-		#   address. Any fatal errors are trapped so invalid IPs do not terminate
-		#   execution.
-		# #
+        # #
+        #   Attempt to create a Net::IP object and generate a reverse-DNS formatted
+        #   address. Any fatal errors are trapped so invalid IPs do not terminate
+        #   execution.
+        # #
 
-		eval
-		{
-			local $SIG{__DIE__} = undef;
-			$netip 			= Net::IP->new( $ip );
-			$reversed_ip 	= $netip->reverse_ip( );
-		};
-		
-		# #
-		#   Normalize the reverse IP by stripping common DNS suffixes.
-		#   Handles both IPv4 (in-addr.arpa) and IPv6 (ip6.arpa) formats,
-		#   including cases where additional data may precede the suffix.
-		# #
+        eval
+        {
+            local $SIG{__DIE__} = undef;
+            $netip 			= Net::IP->new( $ip );
+            $reversed_ip 	= $netip->reverse_ip( );
+        };
+        
+        # #
+        #   Normalize the reverse IP by stripping common DNS suffixes.
+        #   Handles both IPv4 (in-addr.arpa) and IPv6 (ip6.arpa) formats,
+        #   including cases where additional data may precede the suffix.
+        # #
 
-		if ( $reversed_ip =~ /^(\S+)\.in-addr\.arpa/)
-		{
-			$reversed_ip = $1
-		}
+        if ( $reversed_ip =~ /^(\S+)\.in-addr\.arpa/)
+        {
+            $reversed_ip = $1
+        }
 
-		if ( $reversed_ip =~ /^(\S+)\s+(\S+)\.in-addr\.arpa/)
-		{
-			$reversed_ip = $2
-		}
+        if ( $reversed_ip =~ /^(\S+)\s+(\S+)\.in-addr\.arpa/)
+        {
+            $reversed_ip = $2
+        }
 
-		if ( $reversed_ip =~ /^(\S+)\.ip6\.arpa/)
-		{
-			$reversed_ip = $1
-		}
+        if ( $reversed_ip =~ /^(\S+)\.ip6\.arpa/)
+        {
+            $reversed_ip = $1
+        }
 
-		if ( $reversed_ip =~ /^(\S+)\s+(\S+)\.ip6\.arpa/)
-		{
-			$reversed_ip = $2
-		}
+        if ( $reversed_ip =~ /^(\S+)\s+(\S+)\.ip6\.arpa/)
+        {
+            $reversed_ip = $2
+        }
 
-		if ( $reversed_ip ne "" )
-		{
-			$reversed_ip .= ".abuse-contacts.abusix.org";
+        if ( $reversed_ip ne "" )
+        {
+            $reversed_ip .= ".abuse-contacts.abusix.org";
 
-			my $cmdpid;
-			eval
-			{
-				local $SIG{__DIE__} = undef;
-				local $SIG{'ALRM'} = sub { die };
-	
-				alarm( 10 );
-				my ( $childin, $childout );
-				$cmdpid = open3( $childin, $childout, $childout, $config{HOST},"-W","5","-t","TXT",$reversed_ip );
-				close $childin;
-				my @results = <$childout>;
-				waitpid ( $cmdpid, 0 );
-				chomp @results;
-				if ( $results[ 0 ] =~ /^${reversed_ip}.+"(.*)"$/ )
-				{
-					$abuse = $1
-				}
-				alarm( 0 );
-			};
-	
-			alarm( 0 );
-			if ( $cmdpid =~ /\d+/ and $cmdpid > 1 and kill( 0, $cmdpid ) )
-			{
-				kill( 9, $cmdpid )
-			}
+            my $cmdpid;
+            eval
+            {
+                local $SIG{__DIE__} = undef;
+                local $SIG{'ALRM'} = sub { die };
+    
+                alarm( 10 );
+                my ( $childin, $childout );
+                $cmdpid = open3( $childin, $childout, $childout, $config{HOST},"-W","5","-t","TXT",$reversed_ip );
+                close $childin;
+                my @results = <$childout>;
+                waitpid ( $cmdpid, 0 );
+                chomp @results;
+                if ( $results[ 0 ] =~ /^${reversed_ip}.+"(.*)"$/ )
+                {
+                    $abuse = $1
+                }
+                alarm( 0 );
+            };
+    
+            alarm( 0 );
+            if ( $cmdpid =~ /\d+/ and $cmdpid > 1 and kill( 0, $cmdpid ) )
+            {
+                kill( 9, $cmdpid )
+            }
 
-			if ( $abuse ne "" )
-			{
-				my $msg 	= $abusemsg;
-				$msg 		=~ s/\[ip\]/$ip/g;
-				$msg 		=~ s/\[contact\]/$abuse/g;
+            if ( $abuse ne "" )
+            {
+                my $msg 	= $abusemsg;
+                $msg 		=~ s/\[ip\]/$ip/g;
+                $msg 		=~ s/\[contact\]/$abuse/g;
 
-				return $abuse, $msg;
-			}
-		}
-	}
+                return $abuse, $msg;
+            }
+        }
+    }
 }
 
 1;
