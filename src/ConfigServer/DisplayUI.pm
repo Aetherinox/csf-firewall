@@ -189,15 +189,15 @@ sub main
 
     if ( ( $FORM{ip} ne "" ) and ( $FORM{ip} ne "all" ) and ( !checkip(\$FORM{ip} ) ) )
     {
-        print "[$FORM{ip}] is not a valid IP/CIDR";
+        print "[" . html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
     }
     elsif ( ( $FORM{ignorefile} ne "" ) and ( $FORM{ignorefile} =~ /[^\w\.]/ ) )
     {
-        print "[$FORM{ignorefile}] is not a valid file";
+        print "[" . html_escape( $FORM{ignorefile} ) . "] is not a valid file";
     }
     elsif ( ( $FORM{template} ne "" ) and ( $FORM{template} =~ /[^\w\.]/ ) )
     {
-        print "[$FORM{template}] is not a valid file";
+        print "[" . html_escape( $FORM{template} ) . "] is not a valid file";
     }
     elsif ( $FORM{action} eq "manualcheck" )
     {
@@ -364,7 +364,8 @@ sub main
                 next
             }
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            $time = $timeout - (time - $time);
+            $_      = html_escape( $_ ) for ( $port, $inout, $message );
+            $time   = $timeout - (time - $time);
             if ($port eq "")
             {
                 $port = "*"
@@ -411,7 +412,8 @@ sub main
             }
 
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            $time = $timeout - (time - $time);
+            $_      = html_escape( $_ ) for ( $port, $inout, $message );
+            $time   = $timeout - (time - $time);
             if ($port eq "")
             {
                 $port = "*"
@@ -504,7 +506,7 @@ sub main
             $FORM{ports} = "*"
         }
 
-        print "<div><p>Temporarily $FORM{do}ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
+        print "<div><p>Temporarily " . html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
         if ($FORM{do} eq "block")
         {
             &printcmd("/usr/sbin/csf","-td",$FORM{ip},$FORM{timeout},"-p",$FORM{ports},$FORM{comment});
@@ -1072,7 +1074,7 @@ EOF
                                 $total += length $line;
                             }
                             waitpid ($pid, 0);
-                            unless ($total) {print "<---- No matches found for \"$FORM{grep}\" in $file ---->\n"}
+                            unless ($total) {print "<---- No matches found for \"" . html_escape( $FORM{grep} ) . "\" in $file ---->\n"}
                             alarm(0);
                         }
                     }
@@ -1105,7 +1107,7 @@ EOF
                         waitpid ($pid, 0);
                         unless ($total)
                         {
-                            print "<---- No matches found for \"$FORM{grep}\" in $logfile ---->\n"
+                            print "<---- No matches found for \"" . html_escape( $FORM{grep} ) . "\" in $logfile ---->\n"
                         }
                         alarm(0);
                     }
@@ -1131,7 +1133,7 @@ EOF
 
         foreach my $line (@readme)
         {
-            print html_escape( $line, '<>' )."\n";
+            print html_escape( $line, '&<>' )."\n";
         }
 
         print "</pre>\n";
@@ -1475,7 +1477,7 @@ EOF
             if ($line =~ /^Temporary Blocks: IP:(\S+)\s*/) {$unblock = 1}
             if ($line =~ /^csf.allow:\s(\S+)\s*/) {$unallow = 1}
             if ($line =~ /^Temporary Allows: IP:(\S+)\s*/) {$unallow = 1}
-            print $_;
+            print html_escape( $_ );
         }
         waitpid ($pid, 0);
         print "</pre>\n<p>...<b>Done</b>.</p></div>\n";
@@ -1511,28 +1513,28 @@ EOF
     }
     elsif ($FORM{action} eq "cflist")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare list $FORM{type} rules for user(s) $FORM{domains}:</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare list " . html_escape( $FORM{type} ) . " rules for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","list",$FORM{type},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cftempdeny")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare $FORM{do} $FORM{target} for user(s) $FORM{domains}:</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare " . html_escape( $FORM{do} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>\n";
         &printcmd("/usr/sbin/csf","--cloudflare","tempadd",$FORM{do},$FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cfadd")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Add $FORM{type} $FORM{target} for user(s) $FORM{domains}:</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Add " . html_escape( $FORM{type} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","add",$FORM{type},$FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cfremove")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Delete $FORM{type} $FORM{target} for user(s) $FORM{domains}:</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Delete " . html_escape( $FORM{type} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","del", $FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
@@ -1551,7 +1553,7 @@ EOF
         if ($FORM{dur} eq "days") {$FORM{timeout} = $FORM{timeout} * 60 * 60 * 24}
         if ($FORM{ports} eq "") {$FORM{ports} = "*"}
     
-        print "<div><p>cluster Temporarily $FORM{do}ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
+        print "<div><p>cluster Temporarily " . html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
     
         if ($FORM{do} eq "block")
         {
@@ -1596,7 +1598,7 @@ EOF
         my $start = 0;
         while (<$childout>)
         {
-            my $line = $_;
+            my $line = html_escape( $_ );
             if ($line =~ /^====/)
             {
                 if ($start)
@@ -1637,7 +1639,7 @@ EOF
         }
         if ($restricted{$FORM{option}})
         {
-            print "<div>Option $FORM{option} cannot be set with RESTRICT_UI enabled</div>\n";
+            print "<div>Option " . html_escape( $FORM{option} ) . " cannot be set with RESTRICT_UI enabled</div>\n";
             exit;
         }
     
@@ -1952,12 +1954,17 @@ EOF
         if ( $header_found )
         {
             print "<div class='header-block' style='padding-top: 1.6rem'>\n";
-            print "<div class='" . ( $codename eq 'webmin' ? 'section' : 'header' ) . "'>$header_title</div>\n";
+            print "<div class='" . ( $codename eq 'webmin' ? 'section' : 'header' ) . "'>" . html_escape( $header_title ) . "</div>\n";
             print "<div class='" . ( $codename eq 'webmin' ? 'comment' : 'header-body' ) . "' style='padding-top:0px !important;margin-block-end: 3em !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
 
             my $first_line = 1;
             foreach my $hl ( @header_lines )
             {
+                # #
+                #	Sanitize line; allow only whitelisted tags
+                # #
+
+                $hl = html_safe( $hl );
 
                 # #
                 #	Count leading spaces/tabs
@@ -1992,7 +1999,7 @@ EOF
         #	Loop all setting descriptions
         # #
 
-        my $first_line_comment = 1;
+        my $is_first_line = 1;
         for ( my $i = 0; $i <= $#confdata; $i++ )
         {
             my $line = $confdata[$i];
@@ -2183,7 +2190,8 @@ EOF
         
                 if ( $line =~ /^\#\s*SECTION:(.*)/ )
                 {
-                    my $section_name = $1;
+                    my $section_name        = $1;
+                    my $section_name_html   = html_escape( $section_name );
 
                     # section anchors
                     my $section_id = lc $section_name;
@@ -2254,7 +2262,7 @@ EOF
                         # #
 
                         print "<div id='$section_id' class='section-block' style='margin-block-start: 3em !important;'>\n";
-                        print "<div class='section'>$section_name</div>\n";
+                        print "<div class='section'>$section_name_html</div>\n";
                         print "<div class='" . ( $codename eq 'webmin' ? 'value-other' : 'section-body' ) . "' style='padding: 10px !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;margin-block-end:1em !important;'>";
 
                         my @desc_lines;
@@ -2278,7 +2286,7 @@ EOF
                     else
                     {
                         print "<div id='$section_id' class='section-block'>\n";
-                        print "<div class='section'>$section_name</div>\n";
+                        print "<div class='section'>$section_name_html</div>\n";
                         print "</div>\n";
                     }
 
@@ -2292,8 +2300,8 @@ EOF
 
                 if ( $line =~ /^\# / and $comment == 0 )
                 {
-                    $comment = 1;
-                    my $first_line_comment = 1;
+                    $comment        = 1;
+                    $is_first_line  = 1;
                     print "<div class='comment' style='padding-top:0px !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
                 }
 
@@ -2301,8 +2309,8 @@ EOF
                 #	Capture indentation (spaces/tabs *after* #)
                 # #
 
-                my ( $spaces ) = $line =~ /^\s*#+([ \t]*)/;
-                my $nbsp = '';
+                my ( $spaces )  = $line =~ /^\s*#+([ \t]*)/;
+                my $nbsp        = '';
 
                 # #
                 #	Convert indentation to &nbsp; only if > 4 spaces
@@ -2314,28 +2322,25 @@ EOF
                 }
 
                 # #
-                #	Remove leading hashes and one space (after capturing indent)
+                #	Generate hyperlink
+                #   
+                #   Allow plain text str to be turned into url,
+                #   without using href. Must start with https
+                #   
+                #   Remove leading hashes and one space
+                #   (after capturing indent)
                 # #
     
                 $line =~ s/^\s*#+\s*//;
-
-                # #
-                #   Sanitize line but allow only whitelisted tags
-                # #
-
-                $line = html_safe( $line );
-
-                # #
-                #	Convert URLs to clickable links
-                # #
-
-                if ($line =~ m{^\s*https?://})
+                if ( $line =~ m{^(https?://[^\s"'<>`]+)(.*)$}s )
                 {
-                    $line = "<a href=\"$line\" target=\"_blank\" rel=\"noopener noreferrer\">$line</a>";
+                    my ( $text_url, $text_other )   = ( $1, $2 );
+                    my $text_url_esc                = html_escape( $text_url );
+                    $line                           = "<a href=\"$text_url_esc\" target=\"_blank\" rel=\"noopener noreferrer\">$text_url_esc</a>" . html_safe( $text_other );
                 }
                 else
                 {
-                    $line = $nbsp . $line;
+                    $line = $nbsp . html_safe( $line );
                 }
 
                 # #
@@ -2350,10 +2355,10 @@ EOF
 
                 $line =~ s/\n/<br \/>\n/g;
 
-                if ( $comment && $first_line_comment )
+                if ( $comment && $is_first_line )
                 {
                     print "$line<br />";
-                    $first_line_comment = 0;
+                    $is_first_line = 0;
                 }
                 else
                 {
@@ -2378,7 +2383,8 @@ EOD
         print "pagecontent.buildpagination(['paginatediv','paginatediv2'],[";
         foreach my $line (@divnames)
         {
-            print "'$line',"
+            ( my $line_js = $line ) =~ s/([\\'"<>&])/sprintf( '\\x%02x', ord $1 )/ge;
+            print "'$line_js',"
         }
 
         print "''])\npagecontent.showall();\n</script>\n";
@@ -2427,8 +2433,11 @@ EOD
                 }
                 else
                 {
-                    print $OUT "$start= \"$FORM{$name}\"\n";
-                    $end = $FORM{$name};
+                    my $val = defined( $FORM{$name} ) ? $FORM{$name} : '';
+                    $val    =~ s/["\r\n]//g;
+
+                    print   $OUT "$start= \"$val\"\n";
+                    $end    = $val;
                 }
             }
             else
@@ -2469,12 +2478,12 @@ EOD
 
             if ( $iptables[0] =~ /\|(\S+\s+\d+\s+\S+)/)
             {
-                $from = $1
+                $from = html_escape( $1 )
             }
     
             if ( $iptables[-1] =~ /\|(\S+\s+\d+\s+\S+)/)
             {
-                $to = $1
+                $to = html_escape( $1 )
             }
 
             print "<div class='pull-right'><button type='button' class='btn btn-primary glyphicon glyphicon-arrow-down' data-tooltip='tooltip' title='Expand All' onClick='\$(\".submenu\").show();'></button>\n";
@@ -2495,18 +2504,19 @@ EOD
                 my $line = $iptables[$x];
                 $divcnt++;
     
-                my ( $text,$log) = split(/\|/,$line);
-                my ( $time,$desc,$in,$out,$src,$dst,$spt,$dpt,$proto,$inout);
-                if ( $log =~ /IN=(\S+)/) {$in = $1}
-                if ( $log =~ /OUT=(\S+)/) {$out = $1}
-                if ( $log =~ /SRC=(\S+)/) {$src = $1}
-                if ( $log =~ /DST=(\S+)/) {$dst = $1}
-                if ( $log =~ /SPT=(\d+)/) {$spt = $1}
-                if ( $log =~ /DPT=(\d+)/) {$dpt = $1}
-                if ( $log =~ /PROTO=(\S+)/) {$proto = $1}
+                my ( $text, $log ) = split( /\|/, $line );
+                my ( $time, $desc, $in, $out, $src, $dst, $spt, $dpt, $proto, $inout );
+                if ( $log =~ /IN=(\S+)/)    { $in    = html_escape( $1 ) }
+                if ( $log =~ /OUT=(\S+)/)   { $out   = html_escape( $1 ) }
+                if ( $log =~ /SRC=(\S+)/)   { $src   = html_escape( $1 ) }
+                if ( $log =~ /DST=(\S+)/)   { $dst   = html_escape( $1 ) }
+                if ( $log =~ /SPT=(\d+)/)   { $spt   = $1 }
+                if ( $log =~ /DPT=(\d+)/)   { $dpt   = $1 }
+                if ( $log =~ /PROTO=(\S+)/) { $proto = html_escape( $1 ) }
 
                 if ( $text ne "" )
                 {
+                    $text = html_escape( $text );
                     $text =~ s/\(/\<br\>\(/g;
                     if ( $in and $src)
                     {
@@ -2520,7 +2530,7 @@ EOD
         
                 if ( $log =~ /^(\S+\s+\d+\s+\S+)/)
                 {
-                    $time = $1
+                    $time = html_escape( $1 )
                 }
 
                 $inout = "n/a";
@@ -2983,10 +2993,10 @@ EOF
     }
     elsif ( $FORM{action} eq "profilediff" )
     {
-        my $profile1 = $FORM{profile1};
-        my $profile2 = $FORM{profile2};
-        $profile2 =~ s/\W/_/g;
-        $profile2 =~ s/\W/_/g;
+        my $profile1    = $FORM{profile1};
+        my $profile2    = $FORM{profile2};
+        $profile1       =~ s/\W/_/g;
+        $profile2       =~ s/\W/_/g;
 
         print "<table class='table table-bordered table-striped'>\n";
 
@@ -3042,16 +3052,12 @@ EOF
                         $fopen .= "/6"} else {$fopen .= "/-"
                     }
 
-                    my $fcmd = ( $listen{$protocol}{$port}{$pid}{cmd});
-                    $fcmd =~ s/\</\&lt;/g;
-                    $fcmd =~ s/\&/\&amp;/g;
-
-                    my $fexe = $listen{$protocol}{$port}{$pid}{exe};
-                    $fexe =~ s/\</\&lt;/g;
-                    $fexe =~ s/\&/\&amp;/g;
+                    my $fcmd  = html_escape( $listen{$protocol}{$port}{$pid}{cmd} );
+                    my $fexe  = html_escape( $listen{$protocol}{$port}{$pid}{exe} );
+                    my $fuser = html_escape( $listen{$protocol}{$port}{$pid}{user} );
 
                     my $fconn = $listen{$protocol}{$port}{$pid}{conn};
-                    print "<tr><td>$port</td><td>$protocol</td><td>$fopen</td><td>$fconn</td><td>$pid</td><td>$listen{$protocol}{$port}{$pid}{user}</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fcmd</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fexe</td></tr>\n";
+                    print "<tr><td>$port</td><td>$protocol</td><td>$fopen</td><td>$fconn</td><td>$pid</td><td>$fuser</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fcmd</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fexe</td></tr>\n";
                 }
             }
         }
@@ -4491,8 +4497,7 @@ sub editfile
         print "# Do not remove or change this line as it is a safeguard for the UI editor\n";
         foreach my $line ( @confdata )
         {
-            $line =~ s/\</\&lt\;/g;
-            $line =~ s/\>/\&gt\;/g;
+            $line = html_escape( $line, '&<>' );
             print $line."\n";
         }
         print "</textarea><br></div>\n";
@@ -4613,8 +4618,7 @@ EOF
     
         foreach my $line ( @confdata )
         {
-            $line =~ s/\</\&lt\;/g;
-            $line =~ s/\>/\&gt\;/g;
+            $line = html_escape( $line, '&<>' );
             print $line."\n";
         }
     
