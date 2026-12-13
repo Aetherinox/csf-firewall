@@ -80,6 +80,42 @@ my $slurpreg = ConfigServer::Slurp->slurpreg;
 my $cleanreg = ConfigServer::Slurp->cleanreg;
 
 # #
+#   Declare › HTML › Highlight
+#   
+#   When a user clicks "Firewall Configuration" within the CSF web ui,
+#   a list of all csf.conf settings will be shown. Commented lines
+#    in csf.conf are turned into visual description headers that show
+#   for each setting / section within the CSF web ui.
+#   
+#   This map is a list of words that will have css highlighting within
+#   each setting desc, to make words stand out more for the user.
+#   
+#   Words not case sensitive.
+#   
+#   Can define a css color name, #hex, or css class name. 
+#   Use undef for '#ff6c6c' (light redish)
+#   
+#   @note       Webmin can only support existing CSS classes that are
+#               available within their CSF Authentic theme. Use hex
+#               to override.
+#   
+#   Eg:
+#       undef                                   Default '#ff6c6c'
+#       'blue'                                  CSS color name
+#       '#CC0000'                               CSS hex color
+#       { class => 'text-danger' }              CSS class
+#       { color => 'red', class => 'bold' }     CSS color and class
+# #
+
+my %MAP_HTML_HIGHLIGHT =
+(
+    '(recommended)'     => undef,
+    '(required)'        => '#CC0000',
+    '(optional)'        => '#30569d',
+    '(default)'         => '#1CAE65',
+);
+
+# #
 #	Alias › Output
 # #
 
@@ -1957,34 +1993,17 @@ EOF
             print "<div class='" . ( $codename eq 'webmin' ? 'section' : 'header' ) . "'>" . html_escape( $header_title ) . "</div>\n";
             print "<div class='" . ( $codename eq 'webmin' ? 'comment' : 'header-body' ) . "' style='padding-top:0px !important;margin-block-end: 3em !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
 
-            my $first_line = 1;
             foreach my $hl ( @header_lines )
             {
-                # #
-                #	Sanitize line; allow only whitelisted tags
-                # #
+                $hl = _html_highlight( $hl );               # highlight words
+                my ( $spaces_i ) = $hl =~ /^([ \t]*)/;      # count leading spaces/tabs (clean line)
 
-                $hl = html_safe( $hl );
-
-                # #
-                #	Count leading spaces/tabs
-                # #
-
-                my ($spaces) = $hl =~ /^([ \t]*)/;
-
-                # #
-                #	Convert to &nbsp; if more than 4 spaces
-                # #
-
-                if ( $spaces && length( $spaces ) > 4 )
+                # Spaces/tabs => &nbsp (if 5+ spaces)
+                if ( $spaces_i && length( $spaces_i ) > 4 )
                 {
-                    my $nbsp = '&nbsp;' x length( $spaces );
-                    $hl =~ s/^[ \t]+/$nbsp/;
+                    my $nbsp    = '&nbsp;' x length( $spaces_i );
+                    $hl         =~ s/^[ \t]+/$nbsp/;
                 }
-
-                # #
-                #	Skip printing \n only for the very first line
-                # #
 
                 print "${hl}\n";
             }
@@ -1995,8 +2014,8 @@ EOF
 
         # #
         #   Main configuration parsing loop
-        #	
-        #	Loop all setting descriptions
+        #   
+        #   Loop all setting descriptions
         # #
 
         my $is_first_line = 1;
@@ -2269,7 +2288,7 @@ EOF
                         foreach my $dl ( @section_desc )
                         {
                             $dl =~ s/^\s*#+\s*//;
-                            $dl = html_safe( $dl );
+                            $dl = _html_highlight( $dl );
                             push @desc_lines, $dl;
                         }
 
@@ -2337,10 +2356,11 @@ EOF
                     my ( $text_url, $text_other )   = ( $1, $2 );
                     my $text_url_esc                = html_escape( $text_url );
                     $line                           = "<a href=\"$text_url_esc\" target=\"_blank\" rel=\"noopener noreferrer\">$text_url_esc</a>" . html_safe( $text_other );
+                    $line = $text_link . _html_highlight( $text_other );
                 }
                 else
                 {
-                    $line = $nbsp . html_safe( $line );
+                    $line = $nbsp . _html_highlight( $line );
                 }
 
                 # #
@@ -4874,6 +4894,123 @@ sub confirmmodal
     print "});\n";
     print "</script>\n";
     return;
+}
+
+# #
+#   DisplayUI › HTML › Highlight
+#   
+#   Takes a defined word, and highlights it using html. Not case
+#   sensitive.
+#   
+#   Sanitizes html before processes and returning the result.
+#   
+#   Accepts css color names, hex colors, or a class name. Usees
+#   '#ff6c6c' when color missing/invalid.
+#   
+#   @usage      my $html = _html_highlight( $html );
+#   
+#   @params     html            str|undef       Html text
+#   @return     html            str             Html text with highlighted word
+#                                                   ''              Html undef
+# #
+
+sub _html_highlight
+{
+    my ( $html ) = @_;
+
+    return ''
+        if !defined( $html );
+
+    $html = ConfigServer::Sanitize::html_safe( $html );
+
+    my %rule_tag;
+    foreach my $texthl ( sort keys %MAP_HTML_HIGHLIGHT )
+    {
+        next
+            if $texthl eq '';
+
+        my $texthl_safe = ConfigServer::Sanitize::html_escape( $texthl, '&<>' );
+        my $rule        = $MAP_HTML_HIGHLIGHT{ $texthl };
+        my $clr;
+        my $class;
+
+        if ( ref( $rule ) eq 'HASH' )
+        {
+            $clr = $rule->{color}
+                if defined( $rule->{color} ) and !ref( $rule->{color} );
+
+            $class = $rule->{class}
+                if defined( $rule->{class} ) and !ref( $rule->{class} );
+        }
+        elsif ( defined( $rule ) and !ref( $rule ) )
+        {
+            $clr = $rule;
+        }
+
+        my $clr_valid = 0;
+        if ( defined( $clr ) )
+        {
+            $clr_valid = 1
+                if $clr =~ /\A[A-Za-z]{1,32}\z/
+                or $clr =~ /\A\#[0-9A-Fa-f]{3}\z/
+                or $clr =~ /\A\#[0-9A-Fa-f]{4}\z/
+                or $clr =~ /\A\#[0-9A-Fa-f]{6}\z/
+                or $clr =~ /\A\#[0-9A-Fa-f]{8}\z/;
+        }
+
+        my $class_valid = 0;
+        if ( defined( $class ) )
+        {
+            $class_valid = 1
+                if $class =~ /\A[A-Za-z0-9_-]+(?:[ \t]+[A-Za-z0-9_-]+)*\z/;
+        }
+
+        my $style   = 'font-weight:800;';
+        $style      = "color:$clr;$style"
+                        if $clr_valid;
+        $style      = "color:#ff6c6c;$style"
+                        if !$clr_valid and !$class_valid;
+
+        my $tag     = '<span';
+        if ( $class_valid )
+        {
+            $class          =~ s/[ \t]+/ /g;
+            my $class_safe  = ConfigServer::Sanitize::html_escape( $class );
+            $tag            .= ' class="' . $class_safe . '"';
+        }
+
+        $tag .= ' style="' . $style . '">';
+        $rule_tag{ lc( $texthl_safe ) } = $tag;
+    }
+
+    return $html
+        if !%rule_tag;
+
+    my @texthls     = sort { length( $b ) <=> length( $a ) } keys %rule_tag;
+    my $pattern     = join( '|', map { quotemeta( $_ ) } @texthls );
+    my @parts       = split( /(<[^>]+>)/, $html );
+
+    # #
+    #   $match      (recommended)
+    #   $tag        <span style="color:#ff6c6c;font-weight:800;">
+    #               <span style="color:#ff6c6c;font-weight:800;"></span>
+    # #
+
+    foreach my $part ( @parts )
+    {
+        next
+            if $part =~ /\A<[^>]+>\z/;
+
+        $part =~ s{($pattern)}
+        {
+            my $match   = $1;
+            my $tag     = $rule_tag{ lc( $match ) };
+
+            $tag . $match . '</span>';
+        }gei;
+    }
+
+    return join( '', @parts );
 }
 
 # #
