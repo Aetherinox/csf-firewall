@@ -2317,7 +2317,7 @@ EOF
                 #   Handle regular comments
                 # #
 
-                if ( $line =~ /^\# / and $comment == 0 )
+                if ( $line =~ /^\#[ \t]/ and $comment == 0 )
                 {
                     $comment        = 1;
                     $is_first_line  = 1;
