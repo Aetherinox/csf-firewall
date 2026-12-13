@@ -39,24 +39,24 @@ package ConfigServer::DisplayUI;
 
 use strict;
 use lib '/usr/local/csf/lib';
-use Fcntl qw(:DEFAULT :flock);
-use File::Basename;
-use File::Copy;
-use Net::CIDR::Lite;
-use IPC::Open3;
-use ConfigServer::Config;
-use ConfigServer::CheckIP qw(checkip);
-use ConfigServer::Ports;
-use ConfigServer::URLGet;
+use Fcntl ( );
+use File::Basename ( );
+use File::Copy ( );
+use Net::CIDR::Lite ( );
+use IPC::Open3 ( );
+use ConfigServer::Config ( );
+use ConfigServer::CheckIP ( );
+use ConfigServer::Ports ( );
+use ConfigServer::URLGet ( );
 use ConfigServer::License ( );
-use ConfigServer::Sanity;
-use ConfigServer::ServerCheck;
-use ConfigServer::ServerStats;
-use ConfigServer::Service;
-use ConfigServer::RBLCheck;
-use ConfigServer::GetEthDev;
-use ConfigServer::Slurp qw(slurp);
-use ConfigServer::Sanitize qw(html_safe html_escape strip_ansi);
+use ConfigServer::Sanity ( );
+use ConfigServer::ServerCheck ( );
+use ConfigServer::ServerStats ( );
+use ConfigServer::Service ( );
+use ConfigServer::RBLCheck ( );
+use ConfigServer::GetEthDev ( );
+use ConfigServer::Slurp ( );
+use ConfigServer::Sanitize ( );
 
 # #
 #   Declare › Export
@@ -223,17 +223,17 @@ sub main
         $FORM{ip} =~ s/(^\s+)|(\s+$)//g
     }
 
-    if ( ( $FORM{ip} ne "" ) and ( $FORM{ip} ne "all" ) and ( !checkip(\$FORM{ip} ) ) )
+    if ( ( $FORM{ip} ne "" ) and ( $FORM{ip} ne "all" ) and ( !ConfigServer::CheckIP::checkip(\$FORM{ip} ) ) )
     {
-        print "[" . html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
+        print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
     }
     elsif ( ( $FORM{ignorefile} ne "" ) and ( $FORM{ignorefile} =~ /[^\w\.]/ ) )
     {
-        print "[" . html_escape( $FORM{ignorefile} ) . "] is not a valid file";
+        print "[" . ConfigServer::Sanitize::html_escape( $FORM{ignorefile} ) . "] is not a valid file";
     }
     elsif ( ( $FORM{template} ne "" ) and ( $FORM{template} =~ /[^\w\.]/ ) )
     {
-        print "[" . html_escape( $FORM{template} ) . "] is not a valid file";
+        print "[" . ConfigServer::Sanitize::html_escape( $FORM{template} ) . "] is not a valid file";
     }
     elsif ( $FORM{action} eq "manualcheck" )
     {
@@ -321,7 +321,7 @@ sub main
         if ( $config{THIS_UI} )
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
-            sysopen (my $OUT, "/var/lib/csf/lfd.restart",, O_WRONLY | O_CREAT) or die "Unable to open file: $!";
+            sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or die "Unable to open file: $!";
             close ($OUT);
         }
         else
@@ -388,7 +388,7 @@ sub main
         if (! -z "/var/lib/csf/csf.tempban")
         {
             open (my $IN, "<", "/var/lib/csf/csf.tempban") or die $!;
-            flock ($IN, LOCK_SH);
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             @deny = <$IN>;
             chomp @deny;
             close ($IN);
@@ -400,7 +400,7 @@ sub main
                 next
             }
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            $_      = html_escape( $_ ) for ( $port, $inout, $message );
+            $_      = ConfigServer::Sanitize::html_escape( $_ ) for ( $port, $inout, $message );
             $time   = $timeout - (time - $time);
             if ($port eq "")
             {
@@ -434,7 +434,7 @@ sub main
         if (! -z "/var/lib/csf/csf.tempallow")
         {
             open (my $IN, "<", "/var/lib/csf/csf.tempallow") or die $!;
-            flock ($IN, LOCK_SH);
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             @allow = <$IN>;
             chomp @allow;
             close ($IN);
@@ -448,7 +448,7 @@ sub main
             }
 
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            $_      = html_escape( $_ ) for ( $port, $inout, $message );
+            $_      = ConfigServer::Sanitize::html_escape( $_ ) for ( $port, $inout, $message );
             $time   = $timeout - (time - $time);
             if ($port eq "")
             {
@@ -542,7 +542,7 @@ sub main
             $FORM{ports} = "*"
         }
 
-        print "<div><p>Temporarily " . html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
+        print "<div><p>Temporarily " . ConfigServer::Sanitize::html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
         if ($FORM{do} eq "block")
         {
             &printcmd("/usr/sbin/csf","-td",$FORM{ip},$FORM{timeout},"-p",$FORM{ports},$FORM{comment});
@@ -611,12 +611,12 @@ sub main
             $csfFromRight = 150;
         }
 
-        my @data = slurp("/etc/csf/csf.syslogs");
+        my @data = ConfigServer::Slurp::slurp("/etc/csf/csf.syslogs");
         foreach my $line ( @data )
         {
             if ( $line =~ /^Include\s*(.*)$/ )
             {
-                my @incfile = slurp($1);
+                my @incfile = ConfigServer::Slurp::slurp($1);
                 push @data,@incfile;
             }
         }
@@ -678,7 +678,7 @@ sub main
         print "var csfScript = '$script?action=logtailcmd';\n";
 
         open (my $AJAX, "<", "/usr/local/csf/lib/csfajaxtail.js");
-        flock ($AJAX, LOCK_SH);
+        flock ( $AJAX, Fcntl::LOCK_SH( ) );
         my @jsdata = <$AJAX>;
         close ($AJAX);
         print @jsdata;
@@ -744,12 +744,12 @@ EOF
             $FORM{lines} = 30
         }
 
-        my @data = slurp("/etc/csf/csf.syslogs");
+        my @data = ConfigServer::Slurp::slurp("/etc/csf/csf.syslogs");
         foreach my $line ( @data )
         {
             if ($line =~ /^Include\s*(.*)$/)
             {
-                my @incfile = slurp($1);
+                my @incfile = ConfigServer::Slurp::slurp($1);
                 push @data,@incfile;
             }
         }
@@ -826,10 +826,10 @@ EOF
                     alarm($timeout);
 
                     my ($childin, $childout);
-                    my $pid = open3($childin, $childout, $childout,$config{TAIL},"-$FORM{lines}",$logfile);
+                    my $pid = IPC::Open3::open3($childin, $childout, $childout,$config{TAIL},"-$FORM{lines}",$logfile);
                     while (<$childout>)
                     {
-                        my $line = html_escape( $_, '&<>' );
+                        my $line = ConfigServer::Sanitize::html_escape( $_, '&<>' );
                         print $line;
                     }
 
@@ -865,12 +865,12 @@ EOF
             $csfFromRight = 150;
         }
 
-        my @data = slurp( "/etc/csf/csf.syslogs" );
+        my @data = ConfigServer::Slurp::slurp( "/etc/csf/csf.syslogs" );
         foreach my $line ( @data )
         {
             if ($line =~ /^Include\s*(.*)$/)
             {
-                my @incfile = slurp($1);
+                my @incfile = ConfigServer::Slurp::slurp($1);
                 push @data,@incfile;
             }
         }
@@ -919,7 +919,7 @@ EOF
         $options .= "</select>\n";
         
         open (my $AJAX, "<", "/usr/local/csf/lib/csfajaxtail.js");
-        flock ($AJAX, LOCK_SH);
+        flock ( $AJAX, Fcntl::LOCK_SH( ) );
         my @jsdata = <$AJAX>;
         close ($AJAX);
         print "<script>\n";
@@ -982,12 +982,12 @@ EOF
     }
     elsif ($FORM{action} eq "loggrepcmd")
     {
-        my @data = slurp("/etc/csf/csf.syslogs");
+        my @data = ConfigServer::Slurp::slurp("/etc/csf/csf.syslogs");
         foreach my $line ( @data )
         {
             if ($line =~ /^Include\s*(.*)$/)
             {
-                my @incfile = slurp($1);
+                my @incfile = ConfigServer::Slurp::slurp($1);
                 push @data,@incfile;
             }
         }
@@ -1087,10 +1087,10 @@ EOF
                             print "\nSearching $file:\n";
                             alarm($timeout);
                             my ($childin, $childout);
-                            my $pid = open3($childin, $childout, $childout,$grepbin,@cmd,$file);
+                            my $pid = IPC::Open3::open3($childin, $childout, $childout,$grepbin,@cmd,$file);
                             while (<$childout>)
                             {
-                                my $line = html_escape( $_, '&<>' );
+                                my $line = ConfigServer::Sanitize::html_escape( $_, '&<>' );
                                 if ($FORM{grep} ne "")
                                 {
                                     eval
@@ -1110,7 +1110,7 @@ EOF
                                 $total += length $line;
                             }
                             waitpid ($pid, 0);
-                            unless ($total) {print "<---- No matches found for \"" . html_escape( $FORM{grep} ) . "\" in $file ---->\n"}
+                            unless ($total) {print "<---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in $file ---->\n"}
                             alarm(0);
                         }
                     }
@@ -1118,10 +1118,10 @@ EOF
                     {
                         alarm($timeout);
                         my ($childin, $childout);
-                        my $pid = open3($childin, $childout, $childout,$grepbin,@cmd,$logfile);
+                        my $pid = IPC::Open3::open3($childin, $childout, $childout,$grepbin,@cmd,$logfile);
                         while (<$childout>)
                         {
-                            my $line = html_escape( $_, '&<>' );
+                            my $line = ConfigServer::Sanitize::html_escape( $_, '&<>' );
                             if ($FORM{grep} ne "")
                             {
                                 eval
@@ -1143,7 +1143,7 @@ EOF
                         waitpid ($pid, 0);
                         unless ($total)
                         {
-                            print "<---- No matches found for \"" . html_escape( $FORM{grep} ) . "\" in $logfile ---->\n"
+                            print "<---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in $logfile ---->\n"
                         }
                         alarm(0);
                     }
@@ -1162,14 +1162,14 @@ EOF
         &resize("top");
         print "<pre id='output' class='comment' style='white-space: pre-wrap;height: 500px; overflow: auto; resize:both; clear:both'>\n";
         open (my $IN, "<", "/etc/csf/readme.txt") or die $!;
-        flock ($IN, LOCK_SH);
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @readme = <$IN>;
         close ($IN);
         chomp @readme;
 
         foreach my $line (@readme)
         {
-            print html_escape( $line, '&<>' )."\n";
+            print ConfigServer::Sanitize::html_escape( $line, '&<>' )."\n";
         }
 
         print "</pre>\n";
@@ -1181,8 +1181,8 @@ EOF
         if ( $FORM{fix} eq "services_disable" )
         {
             my ( $disabled, $failed ) 	= ConfigServer::ServerCheck::services_disable_automatic();
-            my $disabled_list 			= html_escape( join( ", ", @{$disabled} ) );
-            my $failed_list   			= html_escape( join( ", ", @{$failed} ) );
+            my $disabled_list 			= ConfigServer::Sanitize::html_escape( join( ", ", @{$disabled} ) );
+            my $failed_list   			= ConfigServer::Sanitize::html_escape( join( ", ", @{$failed} ) );
 
             if ( @{$failed} )
             {
@@ -1201,7 +1201,7 @@ EOF
         print ConfigServer::ServerCheck::report($FORM{verbose});
 
         open (my $IN, "<", "/etc/cron.d/csf-cron");
-        flock ($IN, LOCK_SH);
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @data = <$IN>;
         close ($IN);
         chomp @data;
@@ -1254,8 +1254,8 @@ EOF
         }
 
         unless ($email) {$freq = "never"; $extra = "(no valid email address supplied)";}
-        sysopen (my $CRON, "/etc/cron.d/csf-cron", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-        flock ($CRON, LOCK_EX);
+        sysopen (my $CRON, "/etc/cron.d/csf-cron", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $CRON, Fcntl::LOCK_EX( ) );
         my @data = <$CRON>;
         chomp @data;
         seek ($CRON, 0, 0);
@@ -1304,7 +1304,7 @@ EOF
         print "<br><div><form action='$script' method='post'><input type='hidden' name='action' value='rblcheckedit'><input type='submit' class='btn btn-default' value='Edit RBL Options'> Edit csf.rblconf to enable and disable IPs and RBLs</form></div>\n";
 
         open (my $IN, "<", "/etc/cron.d/csf-cron");
-        flock ($IN, LOCK_SH);
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @data = <$IN>;
         close ($IN);
         chomp @data;
@@ -1349,8 +1349,8 @@ EOF
             $freq = "never"; $extra = "(no valid email address supplied)";
         }
     
-        sysopen (my $CRON, "/etc/cron.d/csf-cron", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-        flock ($CRON, LOCK_EX);
+        sysopen (my $CRON, "/etc/cron.d/csf-cron", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $CRON, Fcntl::LOCK_EX( ) );
         my @data = <$CRON>;
         chomp @data;
         seek ($CRON, 0, 0);
@@ -1421,7 +1421,7 @@ EOF
         if ($config{THIS_UI})
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
-            sysopen (my $OUT, "/var/lib/csf/lfd.restart",, O_WRONLY | O_CREAT) or die "Unable to open file: $!";
+            sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
             close ($OUT);
         }
         else
@@ -1459,14 +1459,14 @@ EOF
     {
         print "<div><p>Ignoring $FORM{ip}...\n";
         open (my $OUT, ">>", "/etc/csf/csf.ignore");
-        flock ($OUT, LOCK_EX);
+        flock ( $OUT, Fcntl::LOCK_EX( ) );
         print $OUT "$FORM{ip}\n";
         close ($OUT);
         print "<b>Done</b>.</p></div>\n";
         if ($config{THIS_UI})
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
-            sysopen (my $OUT, "/var/lib/csf/lfd.restart",, O_WRONLY | O_CREAT) or die "Unable to open file: $!";
+            sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
             close ($OUT);
         }
         else
@@ -1503,7 +1503,7 @@ EOF
         &resize("top");
         print "<pre class='comment' style='white-space: pre-wrap; height: 500px; overflow: auto; resize:both; clear:both' id='output'>\n";
         my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, "/usr/sbin/csf","-g",$FORM{ip});
+        my $pid = IPC::Open3::open3($childin, $childout, $childout, "/usr/sbin/csf","-g",$FORM{ip});
         my $unblock;
         my $unallow;
         while (<$childout>)
@@ -1513,7 +1513,7 @@ EOF
             if ($line =~ /^Temporary Blocks: IP:(\S+)\s*/) {$unblock = 1}
             if ($line =~ /^csf.allow:\s(\S+)\s*/) {$unallow = 1}
             if ($line =~ /^Temporary Allows: IP:(\S+)\s*/) {$unallow = 1}
-            print html_escape( $_ );
+            print ConfigServer::Sanitize::html_escape( $_ );
         }
         waitpid ($pid, 0);
         print "</pre>\n<p>...<b>Done</b>.</p></div>\n";
@@ -1549,28 +1549,28 @@ EOF
     }
     elsif ($FORM{action} eq "cflist")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare list " . html_escape( $FORM{type} ) . " rules for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare list " . ConfigServer::Sanitize::html_escape( $FORM{type} ) . " rules for user(s) " . ConfigServer::Sanitize::html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","list",$FORM{type},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cftempdeny")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare " . html_escape( $FORM{do} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare " . ConfigServer::Sanitize::html_escape( $FORM{do} ) . " " . ConfigServer::Sanitize::html_escape( $FORM{target} ) . " for user(s) " . ConfigServer::Sanitize::html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>\n";
         &printcmd("/usr/sbin/csf","--cloudflare","tempadd",$FORM{do},$FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cfadd")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Add " . html_escape( $FORM{type} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Add " . ConfigServer::Sanitize::html_escape( $FORM{type} ) . " " . ConfigServer::Sanitize::html_escape( $FORM{target} ) . " for user(s) " . ConfigServer::Sanitize::html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","add",$FORM{type},$FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
     }
     elsif ($FORM{action} eq "cfremove")
     {
-        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Delete " . html_escape( $FORM{type} ) . " " . html_escape( $FORM{target} ) . " for user(s) " . html_escape( $FORM{domains} ) . ":</div>\n";
+        print "<div class='panel panel-info'><div class='panel-heading'>CloudFlare Delete " . ConfigServer::Sanitize::html_escape( $FORM{type} ) . " " . ConfigServer::Sanitize::html_escape( $FORM{target} ) . " for user(s) " . ConfigServer::Sanitize::html_escape( $FORM{domains} ) . ":</div>\n";
         print "<div class='panel-body'><pre class='comment' style='white-space: pre-wrap;'>";
         &printcmd("/usr/sbin/csf","--cloudflare","del", $FORM{target},$FORM{domains});
         print "</pre>\n</div></div>\n";
@@ -1589,7 +1589,7 @@ EOF
         if ($FORM{dur} eq "days") {$FORM{timeout} = $FORM{timeout} * 60 * 60 * 24}
         if ($FORM{ports} eq "") {$FORM{ports} = "*"}
     
-        print "<div><p>cluster Temporarily " . html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
+        print "<div><p>cluster Temporarily " . ConfigServer::Sanitize::html_escape( $FORM{do} ) . "ing $FORM{ip} for $FORM{timeout} seconds:</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
     
         if ($FORM{do} eq "block")
         {
@@ -1629,12 +1629,12 @@ EOF
         print "<div><p>Cluster GREP for $FORM{ip}...</p>\n";
         print "<pre class='comment' style='white-space: pre-wrap;'>\n";
         my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, "/usr/sbin/csf","-cg",$FORM{ip});
+        my $pid = IPC::Open3::open3($childin, $childout, $childout, "/usr/sbin/csf","-cg",$FORM{ip});
         my $unblock;
         my $start = 0;
         while (<$childout>)
         {
-            my $line = html_escape( $_ );
+            my $line = ConfigServer::Sanitize::html_escape( $_ );
             if ($line =~ /^====/)
             {
                 if ($start)
@@ -1664,8 +1664,8 @@ EOF
         my %restricted;
         if ($config{RESTRICT_UI})
         {
-            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-            flock ($IN, LOCK_SH);
+            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             while (my $entry = <$IN>)
             {
                 chomp $entry;
@@ -1675,7 +1675,7 @@ EOF
         }
         if ($restricted{$FORM{option}})
         {
-            print "<div>Option " . html_escape( $FORM{option} ) . " cannot be set with RESTRICT_UI enabled</div>\n";
+            print "<div>Option " . ConfigServer::Sanitize::html_escape( $FORM{option} ) . " cannot be set with RESTRICT_UI enabled</div>\n";
             exit;
         }
     
@@ -1817,8 +1817,8 @@ EOF
     }
     elsif ( $FORM{action} =~ /^(conf|settings)$/ )
     {
-        sysopen (my $IN, "/etc/csf/csf.conf", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-        flock ($IN, LOCK_SH);
+        sysopen (my $IN, "/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @confdata = <$IN>;
         close ($IN);
         chomp @confdata;
@@ -1826,8 +1826,8 @@ EOF
         my %restricted;
         if ($config{RESTRICT_UI})
         {
-            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-            flock ($IN, LOCK_SH);
+            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             while (my $entry = <$IN>)
             {
                 chomp $entry;
@@ -1849,7 +1849,7 @@ EOF
 
         print "<style>.hidepiece\{display:none\}</style>\n";
         open (my $DIV, "<", "/usr/local/csf/lib/csf.div");
-        flock ($DIV, LOCK_SH);
+        flock ( $DIV, Fcntl::LOCK_SH( ) );
         my @divdata = <$DIV>;
         close ($DIV);
         print @divdata;
@@ -1862,8 +1862,8 @@ EOF
         #	Process csf.conf config
         # #
 
-        my $first = 1;
-        my @divnames;
+        my $is_first_section = 1;
+        my @div_names;
         my $comment = 0;
 
         # #
@@ -1889,7 +1889,7 @@ EOF
 
         for ( my $i = 0; $i <= $#confdata; $i++ )
         {
-            my $line = $confdata[$i];
+            my $line = $confdata[ $i ];
 
             # #
             #	Match lines like "# HEADER:csf.conf" (any number of # and spaces)
@@ -1906,7 +1906,7 @@ EOF
                 # #
     
                 my $start = $i;
-                while ( $start > 0 && defined $confdata[$start - 1] && $confdata[$start - 1] =~ /^\s*[#\s]+\s*$/ )
+                while ( $start > 0 && defined $confdata[ $start - 1 ] && $confdata[ $start - 1 ] =~ /^\s*[#\s]+\s*$/ )
                 {
                     $start--;
                 }
@@ -1916,7 +1916,7 @@ EOF
                 # #
 
                 my $cur = $i + 1;
-                while ( $cur <= $#confdata && defined $confdata[$cur] && $confdata[$cur] =~ /^\s*\#/ )
+                while ( $cur <= $#confdata && defined $confdata[ $cur ] && $confdata[ $cur ] =~ /^\s*\#/ )
                 {
 
                     my $raw = $confdata[$cur];
@@ -1950,11 +1950,10 @@ EOF
                     #	@todo		investigate later post v15.10
                     # #
 
-                    $raw =~ s/^\s*#([ \t]*)//;
-
-                    my $indent = defined( $1 ) ? $1 : '';
-                    $indent =~ s/^[ \t]{0,3}//;
-                    $raw = $indent . $raw;
+                    $raw        =~ s/^\s*#([ \t]*)//;
+                    my $indent  = defined( $1 ) ? $1 : '';
+                    $indent     =~ s/^[ \t]{0,3}//;
+                    $raw        = $indent . $raw;
 
                     push @header_lines, $raw;
                     $cur++;
@@ -1990,7 +1989,7 @@ EOF
         if ( $header_found )
         {
             print "<div class='header-block' style='padding-top: 1.6rem'>\n";
-            print "<div class='" . ( $codename eq 'webmin' ? 'section' : 'header' ) . "'>" . html_escape( $header_title ) . "</div>\n";
+            print "<div class='" . ( $codename eq 'webmin' ? 'section' : 'header' ) . "'>" . ConfigServer::Sanitize::html_escape( $header_title ) . "</div>\n";
             print "<div class='" . ( $codename eq 'webmin' ? 'comment' : 'header-body' ) . "' style='padding-top:0px !important;margin-block-end: 3em !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
 
             foreach my $hl ( @header_lines )
@@ -2026,42 +2025,42 @@ EOF
             # SECTION:Initial Settings
             if ( ( $line !~ /^\#/ ) and ( $line =~ /=/ ) )
             {
-                # TESTING = "0" 
+                # TESTING = "0"
 
                 if ( $comment )
                 {
                     print "</div> <!-- end setting -->\n";
                 }
 
-                $comment 			= 0;
-                my ($start,$end) 	= split (/=/,$line,2);						# Split at equal, TESTING = "0"  => TESTING,"0"
-                my $name 			= $start;									# TESTING_
-                my $cleanname 		= $start;									# TESTING
-                $cleanname 			=~ s/\s//g;
-                $name 				=~ s/\s/\_/g;								# TESTING_
+                $comment            = 0;
+                my ( $start, $end ) = split ( /=/, $line, 2 );                  # Split at equal, TESTING = "0"  => TESTING,"0"
+                my $name            = $start;                                   # TESTING_
+                my $cleanname       = $start;                                   # TESTING
+                $cleanname          =~ s/\s//g;
+                $name               =~ s/\s/\_/g;                               # TESTING_
 
                 if ( $end =~ /\"(.*)\"/ )
                 {
                     $end = $1;
                 }
     
-                my $escaped_end 				= html_escape( $end );
-                my $size 						= length( $end ) + 4;
-                my $class 						= "value-default";
-                my $tip							= "";
-                my ($status,$range,$default) 	= ConfigServer::Sanity::sanity( $start, $end );
-                my $showrange 					= "";
+                my $escaped_end                     = ConfigServer::Sanitize::html_escape( $end );
+                my $size                            = length( $end ) + 4;
+                my $class                           = "value-default";
+                my $tip                             = "";
+                my ( $status, $range, $default )    = ConfigServer::Sanity::sanity( $start, $end );
+                my $showrange                       = "";
                 my $showfrom;
                 my $showto;
 
                 if ( $range =~ /^(\d+)-(\d+)$/ )
                 {
-                    $showfrom 	= $1;
-                    $showto 	= $2;
+                    $showfrom   = $1;
+                    $showto     = $2;
                 }
 
                 # #
-                #	Find modified settings with defined range
+                #   Find modified settings with defined range
                 # #
 
                 if ( $default ne "" )
@@ -2069,29 +2068,28 @@ EOF
                     $showrange = " Default: $default [$range]";
                     if ( $end ne $default )
                     {
-                        $class = "value-other";
-                        $tip = "Modified";
+                        $class  = "value-other";
+                        $tip    = "Modified";
                     }
                 }
     
                 # #
-                #	Value › Bad Value
-                #	
-                #		$status = 0		Valid
-                #		$status = 1		Invalid
+                #   Value › Bad Value
+                #       $status = 0		Valid
+                #       $status = 1		Invalid
                 # #
 
                 if ( $status )
                 {
-                    $class 		= "value-warning";
-                    $tip 		= "Warning. Invalid value specified.";
-                    $showrange	= " Recommended range: $range (Default: $default)";
+                    $class      = "value-warning";
+                    $tip        = "Warning. Invalid value specified.";
+                    $showrange  = " Recommended range: $range (Default: $default)";
                 }
     
                 # #
-                #	Value › Restricted
-                #	
-                #	Setting cannot be changed using web interface; only csf.conf file.
+                #   Value › Restricted
+                #   
+                #   Setting cannot be changed using web interface; only csf.conf file.
                 # #
 
                 if ( $config{RESTRICT_UI} and ( $cleanname eq "CLUSTER_KEY" or $cleanname eq "UI_PASS" or $cleanname eq "UI_USER" ) )
@@ -2100,9 +2098,9 @@ EOF
                 }
 
                 # #
-                #	Value › Disabled
-                #	
-                #	Setting disabled; cannot change.
+                #   Value › Disabled
+                #   
+                #   Setting disabled; cannot change.
                 # #
 
                 elsif ( $restricted{$cleanname} )
@@ -2114,20 +2112,20 @@ EOF
                     if ( $range eq "0-1" )
                     {
                         # #
-                        #	Value › Togglable (On/Off)
-                        #	
-                        #	Setting is toggable on/off with value of ether 0 or 1.
-                        #		AUTO_UPDATES
-                        #		LF_SPI
-                        #		IPV6
+                        #   Value › Togglable (On/Off)
+                        #   
+                        #   Setting is toggable on/off with value of ether 0 or 1.
+                        #       AUTO_UPDATES
+                        #       LF_SPI
+                        #       IPV6
                         # #
 
-                        my $switch_checked_0 = "";
-                        my $switch_checked_1 = "";
-                        my $switch_active_0 = "";
-                        my $switch_active_1 = "";
-                        if ($end == 0) {$switch_checked_0 = "checked"; $switch_active_0 = "active"}
-                        if ($end == 1) {$switch_checked_1 = "checked"; $switch_active_1 = "active"}
+                        my $switch_checked_0    = "";
+                        my $switch_checked_1    = "";
+                        my $switch_active_0     = "";
+                        my $switch_active_1     = "";
+                        if ( $end == 0 )        { $switch_checked_0 = "checked"; $switch_active_0 = "active" }
+                        if ( $end == 1 )        { $switch_checked_1 = "checked"; $switch_active_1 = "active" }
 
                         print "<div class='$class' style='margin-block-end:1em !important;padding-left:10px !important'>"
                             . ($tip ? "<span class='glyphicon glyphicon-cog' style='font-size:1.3em;' data-tooltip='tooltip' title='$tip'></span> " : "")
@@ -2145,12 +2143,12 @@ EOF
                     elsif ( $range =~ /^(\d+)-(\d+)$/ and !( -e "/etc/csuibuttondisable" ) and ( $showto - $showfrom <= 20 ) and $end >= $showfrom and $end <= $showto )
                     {
                         # #
-                        #	Value › Custom Input Without Range
-                        #	
-                        #	Setting accepts custom input, but with no defaults.
-                        #		CC_LOOKUPS
-                        #		URLGET 
-                        #		LF_CXS
+                        #   Value › Custom Input Without Range
+                        #   
+                        #   Setting accepts custom input, but with no defaults.
+                        #       CC_LOOKUPS
+                        #       URLGET 
+                        #       LF_CXS
                         # #
 
                         my $selected = "";
@@ -2176,14 +2174,14 @@ EOF
                     else
                     {
                         # #
-                        #	Value › Custom Input With Range
-                        #	
-                        #	Setting with defined range [0-50], [1-2]
-                        #	Does NOT include toggable on/off settings [0-1]
-                        #		LF_CXS_PERM
-                        #		CC_SRC
-                        #		CC_DENY
-                        #		CC_ALLOW
+                        #   Value › Custom Input With Range
+                        #   
+                        #   Setting with defined range [0-50], [1-2]
+                        #   Does NOT include toggable on/off settings [0-1]
+                        #       LF_CXS_PERM
+                        #       CC_SRC
+                        #       CC_DENY
+                        #       CC_ALLOW
                         # #
 
                         print "<div class='$class' style='margin-block-end:1em !important;padding-left:10px !important'>"
@@ -2199,9 +2197,9 @@ EOF
                 #   Skip decorative comments with "# #" and blank lines
                 # #
         
-                if ( $line =~ /^\#\s*\#/ ) { next }
-                if ( $line =~ /^\#\#/ ) { next }
-                if ( $line =~ /^\s*$/ ) { next }
+                if ( $line =~ /^\#\s*\#/ )  { next }
+                if ( $line =~ /^\#\#/ )     { next }
+                if ( $line =~ /^\s*$/ )     { next }
 
                 # #
                 #   Stylize SECTION tags
@@ -2210,17 +2208,17 @@ EOF
                 if ( $line =~ /^\#\s*SECTION:(.*)/ )
                 {
                     my $section_name        = $1;
-                    my $section_name_html   = html_escape( $section_name );
+                    my $section_name_html   = ConfigServer::Sanitize::html_escape( $section_name );
 
-                    # section anchors
+                    # create html id="" value for each section
                     my $section_id = lc $section_name;
-                    $section_id =~ s/^\s+|\s+$//g;			# trim
-                    $section_id =~ s/[^a-z0-9]+/-/g;		# replace crap with hyphen
-                    $section_id =~ s/-{2,}/-/g;				# collapse hyphens
-                    $section_id =~ s/^-|-$//g;				# trim hyphens
+                    $section_id =~ s/^\s+|\s+$//g;          # trim
+                    $section_id =~ s/[^a-z0-9]+/-/g;        # replace crap with hyphen
+                    $section_id =~ s/-{2,}/-/g;             # collapse hyphens
+                    $section_id =~ s/^-|-$//g;              # trim hyphens
 
-                    push @divnames, $section_name;
-                    unless ( $first )
+                    push @div_names, $section_name;
+                    if ( !$is_first_section )
                     {
                         print "</div>\n"
                     }
@@ -2228,44 +2226,50 @@ EOF
                     print "<div class='virtualpage hidepiece'>\n";
 
                     # #
-                    #	Perform look-ahead for optional section description.
-                    #	
-                    #	If a comment block immediately follows after SECTION:
-                    #	by another comment block, treat as a description.
-                    #	
-                    #	Ensures users running CSF v10.08 or OLDER have backward
-                    #	compatibility.
+                    #   Look for two comment blocks immediately after
+                    #   SECTION:
+                    #   
+                    #   If two blocks exist:
+                    #       1st block: SECTION: desc
+                    #       2nd block: first setting desc
+                    #   
+                    #   If one block exists:
+                    #       1st block: first setting desc
+                    #   
+                    #   @note       Backward compatibility: CSF v10.08 or older
                     # #
 
                     my @section_desc;
                     my $j = $i + 1;
 
                     # #
-                    #	Skip all the decorative "# #" lines after SECTION:
+                    #	Skip all decorative lines with just "# #"
+                    #   after SECTION:
                     # #
 
-                    while ( $j <= $#confdata && $confdata[$j] =~ /^\s*#\s*#\s*$/ )
+                    while ( $j <= $#confdata && $confdata[ $j ] =~ /^\s*#\s*#\s*$/ )
                     {
                         $j++;
                     }
 
                     # #
-                    #	Collect description lines
+                    #	Collect desc lines
                     # #
 
                     while ( $j <= $#confdata )
                     {
-                        last if $confdata[$j] =~ /^\s*#\s*#\s*$/;
-                        last if $confdata[$j] =~ /^\s*$/;
-                        last unless $confdata[$j] =~ /^\#/;
+                        last if $confdata[ $j ] =~ /^\s*#\s*#\s*$/;
+                        last if $confdata[ $j ] =~ /^\s*$/;
+                        last if $confdata[ $j ] !~ /^\#/;
 
-                        push @section_desc, $confdata[$j];
+                        push @section_desc, $confdata[ $j ];
                         $j++;
                     }
 
                     # #
-                    #	See what follows: skip all "# #" and blank lines, then see if
-                    #	the next meaningful line is a comment.
+                    #	See what follows: skip all "# #" and blank
+                    #   lines, then see if the next meaningful line
+                    #   is a comment.
                     # #
 
                     my $k = $j;
@@ -2277,7 +2281,7 @@ EOF
                     if ( @section_desc && $k <= $#confdata && $confdata[$k] =~ /^\#\s/ )
                     {
                         # #
-                        #	SECTION: has description
+                        #	SECTION: has desc
                         # #
 
                         print "<div id='$section_id' class='section-block' style='margin-block-start: 3em !important;'>\n";
@@ -2299,7 +2303,7 @@ EOF
                     }
 
                     # #
-                    #	SECTION: has no description; just show section name and move on
+                    #	SECTION: has no desc; just show section name and move on
                     # #
 
                     else
@@ -2309,7 +2313,7 @@ EOF
                         print "</div>\n";
                     }
 
-                    $first = 0;
+                    $is_first_section = 0;
                     next;
                 }
 
@@ -2324,20 +2328,14 @@ EOF
                     print "<div class='comment' style='padding-top:0px !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
                 }
 
-                # #
-                #	Capture indentation (spaces/tabs *after* #)
-                # #
+                # count leading spaces/tabs (after #)
+                my ( $spaces_i )    = $line =~ /^\s*#+([ \t]*)/;
+                my $nbsp            = '';
 
-                my ( $spaces )  = $line =~ /^\s*#+([ \t]*)/;
-                my $nbsp        = '';
-
-                # #
-                #	Convert indentation to &nbsp; only if > 4 spaces
-                # #
-    
-                if ( $spaces && length( $spaces ) > 4 )
+                # Spaces/tabs => &nbsp (if 5+ spaces)
+                if ( $spaces_i && length( $spaces_i ) > 4 )
                 {
-                    $nbsp = '&nbsp;' x length( $spaces );
+                    $nbsp = '&nbsp;' x length( $spaces_i );
                 }
 
                 # #
@@ -2354,8 +2352,9 @@ EOF
                 if ( $line =~ m{^(https?://[^\s"'<>`]+)(.*)$}s )
                 {
                     my ( $text_url, $text_other )   = ( $1, $2 );
-                    my $text_url_esc                = html_escape( $text_url );
-                    $line                           = "<a href=\"$text_url_esc\" target=\"_blank\" rel=\"noopener noreferrer\">$text_url_esc</a>" . html_safe( $text_other );
+                    my $text_url_esc                = ConfigServer::Sanitize::html_escape( $text_url );
+                    my $text_link                   = "<a href=\"$text_url_esc\" target=\"_blank\" rel=\"noopener noreferrer\">$text_url_esc</a>";
+
                     $line = $text_link . _html_highlight( $text_other );
                 }
                 else
@@ -2363,16 +2362,7 @@ EOF
                     $line = $nbsp . _html_highlight( $line );
                 }
 
-                # #
-                #	Prepend indentation (only if > 4 spaces)
-                # #
-    
-                # $line = $nbsp . $line;
-
-                # #
-                #	Replace newlines with <br>
-                # #
-
+                # Replace newlines with <br>
                 $line =~ s/\n/<br \/>\n/g;
 
                 if ( $comment && $is_first_line )
@@ -2401,7 +2391,7 @@ var pagecontent=new virtualpaginate({
 });
 EOD
         print "pagecontent.buildpagination(['paginatediv','paginatediv2'],[";
-        foreach my $line (@divnames)
+        foreach my $line ( @div_names )
         {
             ( my $line_js = $line ) =~ s/([\\'"<>&])/sprintf( '\\x%02x', ord $1 )/ge;
             print "'$line_js',"
@@ -2414,8 +2404,8 @@ EOD
     }
     elsif ($FORM{action} eq "saveconf")
     {
-        sysopen (my $IN, "/etc/csf/csf.conf", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-        flock ($IN, LOCK_SH);
+        sysopen (my $IN, "/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @confdata = <$IN>;
         close ($IN);
         chomp @confdata;
@@ -2423,8 +2413,8 @@ EOD
         my %restricted;
         if ($config{RESTRICT_UI})
         {
-            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-            flock ($IN, LOCK_SH);
+            sysopen (my $IN, "/usr/local/csf/lib/restricted.txt", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             while (my $entry = <$IN>)
             {
                 chomp $entry;
@@ -2433,8 +2423,8 @@ EOD
             close ($IN);
         }
 
-        sysopen (my $OUT, "/etc/csf/csf.conf", O_WRONLY | O_CREAT) or die "Unable to open file: $!";
-        flock ($OUT, LOCK_EX);
+        sysopen (my $OUT, "/etc/csf/csf.conf", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $OUT, Fcntl::LOCK_EX( ) );
         seek ($OUT, 0, 0);
         truncate ($OUT, 0);
         for (my $x = 0; $x < @confdata;$x++)
@@ -2485,7 +2475,7 @@ EOD
         if (-e "/var/lib/csf/stats/iptables_log")
         {
             open (my $IN, "<", "/var/lib/csf/stats/iptables_log" ) or die "Unable to open file: $!";
-            flock ( $IN, LOCK_SH);
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             my @iptables = <$IN>;
             close ( $IN);
             chomp @iptables;
@@ -2498,12 +2488,12 @@ EOD
 
             if ( $iptables[0] =~ /\|(\S+\s+\d+\s+\S+)/)
             {
-                $from = html_escape( $1 )
+                $from = ConfigServer::Sanitize::html_escape( $1 )
             }
     
             if ( $iptables[-1] =~ /\|(\S+\s+\d+\s+\S+)/)
             {
-                $to = html_escape( $1 )
+                $to = ConfigServer::Sanitize::html_escape( $1 )
             }
 
             print "<div class='pull-right'><button type='button' class='btn btn-primary glyphicon glyphicon-arrow-down' data-tooltip='tooltip' title='Expand All' onClick='\$(\".submenu\").show();'></button>\n";
@@ -2526,17 +2516,17 @@ EOD
     
                 my ( $text, $log ) = split( /\|/, $line );
                 my ( $time, $desc, $in, $out, $src, $dst, $spt, $dpt, $proto, $inout );
-                if ( $log =~ /IN=(\S+)/)    { $in    = html_escape( $1 ) }
-                if ( $log =~ /OUT=(\S+)/)   { $out   = html_escape( $1 ) }
-                if ( $log =~ /SRC=(\S+)/)   { $src   = html_escape( $1 ) }
-                if ( $log =~ /DST=(\S+)/)   { $dst   = html_escape( $1 ) }
+                if ( $log =~ /IN=(\S+)/)    { $in    = ConfigServer::Sanitize::html_escape( $1 ) }
+                if ( $log =~ /OUT=(\S+)/)   { $out   = ConfigServer::Sanitize::html_escape( $1 ) }
+                if ( $log =~ /SRC=(\S+)/)   { $src   = ConfigServer::Sanitize::html_escape( $1 ) }
+                if ( $log =~ /DST=(\S+)/)   { $dst   = ConfigServer::Sanitize::html_escape( $1 ) }
                 if ( $log =~ /SPT=(\d+)/)   { $spt   = $1 }
                 if ( $log =~ /DPT=(\d+)/)   { $dpt   = $1 }
-                if ( $log =~ /PROTO=(\S+)/) { $proto = html_escape( $1 ) }
+                if ( $log =~ /PROTO=(\S+)/) { $proto = ConfigServer::Sanitize::html_escape( $1 ) }
 
                 if ( $text ne "" )
                 {
-                    $text = html_escape( $text );
+                    $text = ConfigServer::Sanitize::html_escape( $text );
                     $text =~ s/\(/\<br\>\(/g;
                     if ( $in and $src)
                     {
@@ -2550,7 +2540,7 @@ EOD
         
                 if ( $log =~ /^(\S+\s+\d+\s+\S+)/)
                 {
-                    $time = html_escape( $1 )
+                    $time = ConfigServer::Sanitize::html_escape( $1 )
                 }
 
                 $inout = "n/a";
@@ -2575,8 +2565,8 @@ EOD
     }
     elsif ( $FORM{action} eq "sips")
     {
-        sysopen (my $IN, "/etc/csf/csf.sips", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-        flock ( $IN, LOCK_SH);
+        sysopen (my $IN, "/etc/csf/csf.sips", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @confdata = <$IN>;
         close ( $IN);
         chomp @confdata;
@@ -2587,7 +2577,7 @@ EOD
 
         my %sips;
         open (my $SIPS, "<","/etc/csf/csf.sips");
-        flock ( $SIPS, LOCK_SH);
+        flock ( $SIPS, Fcntl::LOCK_SH( ) );
         my @data = <$SIPS>;
         close ( $SIPS);
         chomp @data;
@@ -2642,13 +2632,13 @@ EOD
     elsif ( $FORM{action} eq "sipsave" )
     {
         open (my $IN,"<","/etc/csf/csf.sips");
-        flock ( $IN, LOCK_SH);
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @data = <$IN>;
         close ( $IN);
         chomp @data;
 
         open (my $OUT,">","/etc/csf/csf.sips");
-        flock ( $OUT, LOCK_EX);
+        flock ( $OUT, Fcntl::LOCK_EX( ) );
         foreach my $line ( @data )
         {
             if ( $line =~ /^\#/) {print $OUT "$line\n"} else {last}
@@ -2815,7 +2805,7 @@ EOF
             &resize("bot",1);
 
             open (my $IN, "<", "/etc/csf/version.txt") or die $!;
-            flock ( $IN, LOCK_SH);
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             $myv = <$IN>;
             close ( $IN);
             chomp $myv;
@@ -2844,7 +2834,7 @@ EOF
         $text =~ s/\r\n/\n/g;
         $text =~ s/[^\n]*\r//g;
 
-        print "<pre id='csf-upgrade-log' style='display:none'>" . html_escape( strip_ansi( $text ) ) . "</pre>\n";
+        print "<pre id='csf-upgrade-log' style='display:none'>" . ConfigServer::Sanitize::html_escape( ConfigServer::Sanitize::strip_ansi( $text ) ) . "</pre>\n";
     }
     elsif ( $FORM{action} eq "denyf" )
     {
@@ -2876,11 +2866,11 @@ EOF
         print "<thead><tr><th>Preconfigured Profiles</th><th style='border-left:1px solid #990000'>&nbsp;</th></tr></thead>\n";
         foreach my $profile (@profiles)
         {
-            my ( $file, undef) = fileparse( $profile);
+            my ( $file, undef) = File::Basename::fileparse( $profile );
             $file =~ s/\.conf$//;
             my $text;
             open (my $IN, "<", $profile);
-            flock ( $IN, LOCK_SH);
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             my @profiledata = <$IN>;
             close ( $IN);
             chomp @profiledata;
@@ -2921,7 +2911,7 @@ EOF
 
         foreach my $backup (@backups)
         {
-            my ( $file, undef ) = fileparse( $backup );
+            my ( $file, undef ) = File::Basename::fileparse( $backup );
             my ( $stamp, undef ) = split(/_/,$file );
             print "<optgroup label='".localtime( $stamp).":'><option>$file</option></optgroup>\n";
         }
@@ -2939,7 +2929,7 @@ EOF
 
         foreach my $profile (@profiles)
         {
-            my ( $file, undef) = fileparse( $profile);
+            my ( $file, undef) = File::Basename::fileparse( $profile );
             $file =~ s/\.conf$//;
             print "<option>$file</option>\n";
         }
@@ -2947,7 +2937,7 @@ EOF
         print "</optgroup>\n";
         foreach my $backup (@backups)
         {
-            my ( $file, undef ) = fileparse( $backup );
+            my ( $file, undef ) = File::Basename::fileparse( $backup );
             my ( $stamp,undef ) = split(/_/, $file );
             print "<optgroup label='".localtime( $stamp).":'><option>$file</option></optgroup>\n";
         }
@@ -2959,7 +2949,7 @@ EOF
 
         foreach my $profile (@profiles)
         {
-            my ( $file, undef) = fileparse( $profile);
+            my ( $file, undef) = File::Basename::fileparse( $profile );
             $file =~ s/\.conf$//;
             print "<option>$file</option>\n";
         }
@@ -2968,7 +2958,7 @@ EOF
 
         foreach my $backup (@backups)
         {
-            my ( $file, undef ) = fileparse( $backup );
+            my ( $file, undef ) = File::Basename::fileparse( $backup );
             my ( $stamp, undef ) = split( /_/, $file );
             print "<optgroup label='".localtime( $stamp).":'><option>$file</option></optgroup>\n";
         }
@@ -3021,7 +3011,7 @@ EOF
         print "<table class='table table-bordered table-striped'>\n";
 
         my ( $childin, $childout);
-        my $pid = open3( $childin, $childout, $childout, "/usr/sbin/csf","--profile","diff",$profile1,$profile2);
+        my $pid = IPC::Open3::open3( $childin, $childout, $childout, "/usr/sbin/csf","--profile","diff",$profile1,$profile2);
         while (<$childout>)
         {
             $_ =~ s/\[|\]//g;
@@ -3072,9 +3062,9 @@ EOF
                         $fopen .= "/6"} else {$fopen .= "/-"
                     }
 
-                    my $fcmd  = html_escape( $listen{$protocol}{$port}{$pid}{cmd} );
-                    my $fexe  = html_escape( $listen{$protocol}{$port}{$pid}{exe} );
-                    my $fuser = html_escape( $listen{$protocol}{$port}{$pid}{user} );
+                    my $fcmd  = ConfigServer::Sanitize::html_escape( $listen{$protocol}{$port}{$pid}{cmd} );
+                    my $fexe  = ConfigServer::Sanitize::html_escape( $listen{$protocol}{$port}{$pid}{exe} );
+                    my $fuser = ConfigServer::Sanitize::html_escape( $listen{$protocol}{$port}{$pid}{user} );
 
                     my $fconn = $listen{$protocol}{$port}{$pid}{conn};
                     print "<tr><td>$port</td><td>$protocol</td><td>$fopen</td><td>$fconn</td><td>$pid</td><td>$fuser</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fcmd</td><td style='overflow: hidden;text-overflow: ellipsis; width:50%'>$fexe</td></tr>\n";
@@ -3192,9 +3182,9 @@ EOF
             my $cpconf = Cpanel::Config::loadcpconf();
             if ( $cpconf->{ftpserver} eq "pure-ftpd" )
             {
-                copy("/etc/pure-ftpd.conf","/etc/pure-ftpd.conf-".time."_prefixpasvftp");
-                sysopen (my $PUREFTP,"/etc/pure-ftpd.conf", O_RDWR | O_CREAT);
-                flock ( $PUREFTP, LOCK_EX);
+                File::Copy::copy("/etc/pure-ftpd.conf","/etc/pure-ftpd.conf-".time."_prefixpasvftp");
+                sysopen (my $PUREFTP,"/etc/pure-ftpd.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+                flock ( $PUREFTP, Fcntl::LOCK_EX( ) );
                 my @ftp = <$PUREFTP>;
                 chomp @ftp;
                 seek ( $PUREFTP, 0, 0);
@@ -3235,9 +3225,9 @@ EOF
             $config{TCP_IN} .= ",30000:35000";
             $config{TCP6_IN} .= ",30000:35000";
 
-            copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixpasvftp" );
-            sysopen ( my $CSFCONF,"/etc/csf/csf.conf", O_RDWR | O_CREAT );
-            flock ( $CSFCONF, LOCK_EX );
+            File::Copy::copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixpasvftp" );
+            sysopen ( my $CSFCONF,"/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+            flock ( $CSFCONF, Fcntl::LOCK_EX( ) );
             my @csf = <$CSFCONF>;
             chomp @csf;
             seek ( $CSFCONF, 0, 0 );
@@ -3284,9 +3274,9 @@ EOF
         print "<div class='panel-heading panel-heading'>Disabling LF_SPI:</div>\n";
         print "<div class='panel-body'>";
 
-        copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixspi" );
-        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", O_RDWR | O_CREAT );
-        flock ( $CSFCONF, LOCK_EX );
+        File::Copy::copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixspi" );
+        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        flock ( $CSFCONF, Fcntl::LOCK_EX( ) );
         my @csf = <$CSFCONF>;
         chomp @csf;
         seek ( $CSFCONF, 0, 0 );
@@ -3319,9 +3309,9 @@ EOF
         print "<div class='panel-heading panel-heading'>Disabling PT_USERKILL:</div>\n";
         print "<div class='panel-body'>";
 
-        copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixkill" );
-        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", O_RDWR | O_CREAT );
-        flock ( $CSFCONF, LOCK_EX);
+        File::Copy::copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixkill" );
+        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        flock ( $CSFCONF, Fcntl::LOCK_EX( ) );
         my @csf = <$CSFCONF>;
         chomp @csf;
         seek ( $CSFCONF, 0, 0 );
@@ -3352,9 +3342,9 @@ EOF
         print "<div class='panel-heading panel-heading'>Disabling SMTP_BLOCK:</div>\n";
         print "<div class='panel-body'>";
 
-        copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixsmtp" );
-        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", O_RDWR | O_CREAT );
-        flock ( $CSFCONF, LOCK_EX );
+        File::Copy::copy( "/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixsmtp" );
+        sysopen ( my $CSFCONF,"/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        flock ( $CSFCONF, Fcntl::LOCK_EX( ) );
         my @csf = <$CSFCONF>;
         chomp @csf;
         seek ( $CSFCONF, 0, 0 );
@@ -3388,7 +3378,7 @@ EOF
 
         &resize("top");
         print "<pre class='comment' style='white-space: pre-wrap; height: 500px; overflow: auto; resize:both; clear:both' id='output'>\n";
-        copy("/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixalerts");
+        File::Copy::copy("/etc/csf/csf.conf","/var/lib/csf/backup/".time."_prefixalerts");
         &printcmd("/usr/sbin/csf","--profile","apply","disable_alerts");
         print "</pre>\n";
         &resize("bot",1);
@@ -3406,8 +3396,8 @@ EOF
         print "<div class='panel-body'>";
 
         my $time = time;
-        sysopen ( my $REINSTALL, "/usr/src/reinstall_$time.sh", O_WRONLY | O_CREAT | O_TRUNC );
-        flock ( $REINSTALL, LOCK_EX );
+        sysopen ( my $REINSTALL, "/usr/src/reinstall_$time.sh", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ) );
+        flock ( $REINSTALL, Fcntl::LOCK_EX( ) );
         print $REINSTALL <<EOF;
 #!/usr/bin/bash
 bash /etc/csf/uninstall.sh
@@ -3435,7 +3425,7 @@ EOF
     {
         if ( defined $ENV{WEBMIN_VAR} and defined $ENV{WEBMIN_CONFIG} and -e "module.info" )
         {
-            my @data = slurp("module.info");
+            my @data = ConfigServer::Slurp::slurp("module.info");
             foreach my $line ( @data )
             {
                 if ( $line =~ /^name=csf$/)
@@ -3462,7 +3452,7 @@ EOF
 
         &getethdev;
         my ( $childin, $childout);
-        my $pid 		= open3( $childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n");
+        my $pid 		= IPC::Open3::open3( $childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n");
         my @iptstatus 	= <$childout>;
 
         waitpid ( $pid, 0 );
@@ -3501,8 +3491,8 @@ EOF
         my $tempcnt = 0;
         if (! -z "/var/lib/csf/csf.tempban")
         {
-            sysopen ( my $IN, "/var/lib/csf/csf.tempban", O_RDWR );
-            flock ( $IN, LOCK_EX );
+            sysopen ( my $IN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) );
+            flock ( $IN, Fcntl::LOCK_EX( ) );
             my @data = <$IN>;
             close ( $IN );
             chomp @data;
@@ -3513,8 +3503,8 @@ EOF
         $tempcnt = 0;
         if (! -z "/var/lib/csf/csf.tempallow")
         {
-            sysopen (my $IN, "/var/lib/csf/csf.tempallow", O_RDWR);
-            flock ( $IN, LOCK_EX);
+            sysopen (my $IN, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ));
+            flock ( $IN, Fcntl::LOCK_EX( ) );
             my @data = <$IN>;
             close ( $IN);
             chomp @data;
@@ -3525,8 +3515,8 @@ EOF
         my $permcnt = 0;
         if (! -z "/etc/csf/csf.deny")
         {
-            sysopen (my $IN, "/etc/csf/csf.deny", O_RDWR);
-            flock ( $IN, LOCK_SH);
+            sysopen (my $IN, "/etc/csf/csf.deny", Fcntl::O_RDWR( ));
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             while (my $line = <$IN>)
             {
                 chomp $line;
@@ -3540,8 +3530,8 @@ EOF
         $permcnt = 0;
         if (! -z "/etc/csf/csf.allow")
         {
-            sysopen (my $IN, "/etc/csf/csf.allow", O_RDWR);
-            flock ( $IN, LOCK_SH);
+            sysopen (my $IN, "/etc/csf/csf.allow", Fcntl::O_RDWR( ));
+            flock ( $IN, Fcntl::LOCK_SH( ) );
             while (my $line = <$IN>)
             {
                 chomp $line;
@@ -3795,8 +3785,8 @@ EOF
                     my %restricted;
                     if ( $config{RESTRICT_UI} )
                     {
-                        sysopen ( my $IN, "/usr/local/csf/lib/restricted.txt", O_RDWR | O_CREAT ) or die "Unable to open file: $!";
-                        flock ( $IN, LOCK_SH );
+                        sysopen ( my $IN, "/usr/local/csf/lib/restricted.txt", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or die "Unable to open file: $!";
+                        flock ( $IN, Fcntl::LOCK_SH( ) );
                         while ( my $entry = <$IN> )
                         {
                             chomp $entry;
@@ -4144,11 +4134,11 @@ sub printcmd
 
     my ( $childin, $childout );
     my $text;
-    my $pid 		= open3( $childin, $childout, $childout, @command );
+    my $pid 		= IPC::Open3::open3( $childin, $childout, $childout, @command );
 
     while ( <$childout> )
     {
-        $_ = strip_ansi( $_ );
+        $_ = ConfigServer::Sanitize::strip_ansi( $_ );
 
         # #
         #   Handle \r like terminal does; keep only text after last \r.
@@ -4159,7 +4149,7 @@ sub printcmd
         s/\r\n/\n/g;
         s/^.*\r//s;
 
-        print html_escape( $_ );
+        print ConfigServer::Sanitize::html_escape( $_ );
         $text .= $_;
     }
 
@@ -4272,12 +4262,12 @@ sub chart
     my $STATS;
     if (-e "/var/lib/csf/stats/lfdstats")
     {
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", O_RDWR | O_CREAT );
+        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
     elsif (-e "/var/lib/csf/stats/lfdmain")
     {
-        sysopen ( my $OLDSTATS,"/var/lib/csf/stats/lfdmain", O_RDWR | O_CREAT );
-        flock ($OLDSTATS, LOCK_EX);
+        sysopen ( my $OLDSTATS,"/var/lib/csf/stats/lfdmain", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        flock ( $OLDSTATS, Fcntl::LOCK_EX( ) );
         my @stats = <$OLDSTATS>;
         chomp @stats;
 
@@ -4291,8 +4281,8 @@ sub chart
             $cnt++;
         }
 
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", O_RDWR | O_CREAT );
-        flock ( $STATS, LOCK_EX );
+        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        flock ( $STATS, Fcntl::LOCK_EX( ) );
         seek ( $STATS, 0, 0 );
         truncate ( $STATS, 0 );
     
@@ -4304,14 +4294,14 @@ sub chart
 
         rename "/var/lib/csf/stats/lfdmain", "/var/lib/csf/stats/lfdmain.".time;
         close ( $OLDSTATS );
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", O_RDWR | O_CREAT );
+        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
     else
     {
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", O_RDWR | O_CREAT );
+        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
 
-    flock ($STATS, LOCK_SH);
+    flock ( $STATS, Fcntl::LOCK_SH( ) );
     my @stats = <$STATS>;
     chomp @stats;
     close ($STATS);
@@ -4386,8 +4376,8 @@ sub systemstats
         $imghddir = "";
     }
 
-    sysopen (my $STATS,"/var/lib/csf/stats/system", O_RDWR | O_CREAT);
-    flock ($STATS, LOCK_SH);
+    sysopen (my $STATS,"/var/lib/csf/stats/system", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+    flock ( $STATS, Fcntl::LOCK_SH( ) );
     my @stats = <$STATS>;
     chomp @stats;
     close ($STATS);
@@ -4484,13 +4474,13 @@ sub systemstats
 sub editfile
 {
     my $file 		= shift;
-    my $filename 	= basename($file);   # $filename = "my.blocklist"
+    my $filename 	= File::Basename::basename( $file );   # $filename = "my.blocklist"
     my $save 		= shift;
     my $extra 		= shift;
     my $ace 		= 0;
 
-    sysopen ( my $IN, $file, O_RDWR | O_CREAT ) or die "Unable to open file: $!";
-    flock ( $IN, LOCK_SH );
+    sysopen ( my $IN, $file, Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or die "Unable to open file: $!";
+    flock ( $IN, Fcntl::LOCK_SH( ) );
     my @confdata = <$IN>;
     close ( $IN );
     chomp @confdata;
@@ -4517,7 +4507,7 @@ sub editfile
         print "# Do not remove or change this line as it is a safeguard for the UI editor\n";
         foreach my $line ( @confdata )
         {
-            $line = html_escape( $line, '&<>' );
+            $line = ConfigServer::Sanitize::html_escape( $line, '&<>' );
             print $line."\n";
         }
         print "</textarea><br></div>\n";
@@ -4638,7 +4628,7 @@ EOF
     
         foreach my $line ( @confdata )
         {
-            $line = html_escape( $line, '&<>' );
+            $line = ConfigServer::Sanitize::html_escape( $line, '&<>' );
             print $line."\n";
         }
     
@@ -4671,8 +4661,8 @@ sub savefile
         $FORM{formdata} =~ s/^# Do not remove or change this line as it is a safeguard for the UI editor\n//g;
     }
 
-    sysopen (my $OUT, $file, O_WRONLY | O_CREAT) or die "Unable to open file: $!";
-    flock ($OUT, LOCK_EX);
+    sysopen (my $OUT, $file, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+    flock ( $OUT, Fcntl::LOCK_EX( ) );
     seek ($OUT, 0, 0);
     truncate ($OUT, 0);
     if ($FORM{formdata} !~ /\n$/)
@@ -4909,6 +4899,9 @@ sub confirmmodal
 #   
 #   @usage      my $html = _html_highlight( $html );
 #   
+#   @test       Note:           Validate def, hex / named clrs, case insensitive matching, repeated text, and html safe
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::DisplayUI -e 'my $failed = 0; my $default = q{<span style="color:#ff6c6c;font-weight:800;">}; my $required = q{<span style="color:#CC0000;font-weight:800;">}; my $optional = q{<span style="color:blue;font-weight:800;">}; my $warning = q{<span style="color:orange;font-weight:800;">}; my @tests = ([q{undefined},undef,q{}],[q{empty},q{},q{}],[q{plain text},q{plain text},q{plain text}],[q{default color},q{Use (recommended)},q{Use }.$default.q{(recommended)</span>}],[q{case insensitive},q{Use (ReComMenDed)},q{Use }.$default.q{(ReComMenDed)</span>}],[q{hex color},q{This is (required)},q{This is }.$required.q{(required)</span>}],[q{named color},q{This is (optional)},q{This is }.$optional.q{(optional)</span>}],[q{warning color},q{WARNING message},$warning.q{WARNING</span> message}],[q{multiple matches},q{(required) warning (optional)},$required.q{(required)</span> }.$warning.q{warning</span> }.$optional.q{(optional)</span>}],[q{repeated matches},q{warning and WARNING},$warning.q{warning</span> and }.$warning.q{WARNING</span>}],[q{allowed html},q{<b>(recommended)</b>},q{<b>}.$default.q{(recommended)</span></b>}],[q{unsafe html},q{<script>warning</script>},q{&lt;script&gt;}.$warning.q{warning</span>&lt;/script&gt;}],[q{class unchanged},q{<span class="warning">warning</span>},q{<span class="warning">}.$warning.q{warning</span></span>}],[q{event removed},q{<span class="safe" onclick="alert(1)">warning</span>},q{<span class="safe">}.$warning.q{warning</span></span>}],[q{no match},q{Nothing configured},q{Nothing configured}]); for my $test (@tests) { my ($name,$input,$expected) = @{$test}; my $actual = ConfigServer::DisplayUI::_html_highlight($input); my $actual_out = $actual eq q{} ? q{<empty>} : $actual; my $expected_out = $expected eq q{} ? q{<empty>} : $expected; my $status = $actual eq $expected ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-24s => %s [%s]\n",$name,$actual_out,$status; printf "%-24s => %s\n",q{expected},$expected_out if $status eq q{FAILED}; } printf "%-24s => %s\n",q{result},($failed ? q{FAILED} : q{OK}); exit($failed ? 1 : 0);'
+#   
 #   @params     html            str|undef       Html text
 #   @return     html            str             Html text with highlighted word
 #                                                   ''              Html undef
@@ -5015,17 +5008,18 @@ sub _html_highlight
 
 # #
 #	DisplayUI › Version › Get
+#   
+#   Gets current version of CSF running on the server, pass as $ver,
+#   compare that to the latest version available (generated by CSGET
+#   cron via):
+#       /etc/cron.daily/csget
+#   
+#   Files:      /etc/csf/version.txt
+#                   Stores installed CSF version. Passed as $ver.
 #
-#   Gets the current version of CSF running on the server, pass as
-#   $ver, and compares that to the latest version available, generated
-#   by CSGet cron job.
-#
-#   /etc/csf/version.txt
-#       Stores installed CSF version. Passed as $ver.
-#
-#   /var/lib/configserver/csf.txt
-#       Stores latest downloadable CSF version. Retrieved by
-#       /etc/cron.daily/csget.
+#               /var/lib/configserver/csf.txt
+#                   Stores latest downloadable CSF version. Retrieved
+#                   by /etc/cron.daily/csget.
 # #
 
 sub version_get
@@ -5047,7 +5041,7 @@ sub version_get
     if ( -e $file_app_err )
     {
         open( my $VERSION, "<", $file_app_err );
-        flock( $VERSION, LOCK_SH );
+        flock( $VERSION, Fcntl::LOCK_SH( ) );
         $ver_new = <$VERSION>;
         close( $VERSION );
         chomp $ver_new;
@@ -5065,7 +5059,7 @@ sub version_get
     elsif ( -e $file_app )
     {
         open( my $VERSION, "<", $file_app );
-        flock( $VERSION, LOCK_SH );
+        flock( $VERSION, Fcntl::LOCK_SH( ) );
 
         $ver_new = <$VERSION>;
 
@@ -5120,7 +5114,7 @@ sub version_get
     elsif ( -e $file_err_fallback )
     {
         open( my $VERSION, "<", $file_err_fallback );
-        flock( $VERSION, LOCK_SH );
+        flock( $VERSION, Fcntl::LOCK_SH( ) );
 
         $ver_new = <$VERSION>;
 
@@ -5171,7 +5165,7 @@ sub version_manual
     my $url_log         = ConfigServer::License::url_redact( $url_vertxt );
 
     print "<div><pre class='comment' style='white-space: pre-wrap;'>\n";
-    print "Connecting to " . html_escape( $url_log ) . "\n";
+    print "Connecting to " . ConfigServer::Sanitize::html_escape( $url_log ) . "\n";
     print "Fetching <code>csf/version.txt</code> from update server\n";
 
     my ( $get_status, $ver_new ) = $urlget->urlget( $url_vertxt );
