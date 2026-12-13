@@ -54,84 +54,84 @@ if ($sysinit ne "systemd") {$sysinit = "init"}
 ###############################################################################
 # start type
 sub type {
-	return $sysinit;
+    return $sysinit;
 }
 # end type
 ###############################################################################
 # start startlfd
 sub startlfd {
-	if ($sysinit eq "systemd") {
-		&printcmd($config{SYSTEMCTL},"start","lfd.service");
-		&printcmd($config{SYSTEMCTL},"status","lfd.service");
-	} else {
-		&printcmd("/etc/init.d/lfd","start");
-	}
+    if ($sysinit eq "systemd") {
+        &printcmd($config{SYSTEMCTL},"start","lfd.service");
+        &printcmd($config{SYSTEMCTL},"status","lfd.service");
+    } else {
+        &printcmd("/etc/init.d/lfd","start");
+    }
 
-	return;
+    return;
 }
 # end startlfd
 ###############################################################################
 # start stoplfd
 sub stoplfd {
-	if ($sysinit eq "systemd") {
-		&printcmd($config{SYSTEMCTL},"stop","lfd.service");
-	}
-	else {
-		&printcmd("/etc/init.d/lfd","stop");
-	}
+    if ($sysinit eq "systemd") {
+        &printcmd($config{SYSTEMCTL},"stop","lfd.service");
+    }
+    else {
+        &printcmd("/etc/init.d/lfd","stop");
+    }
 
-	return;
+    return;
 }
 # end stoplfd
 ###############################################################################
 # start restartlfd
 sub restartlfd {
-	if ($sysinit eq "systemd") {
-		&printcmd($config{SYSTEMCTL},"restart","lfd.service");
-		&printcmd($config{SYSTEMCTL},"status","lfd.service");
-	}
-	else {
-		&printcmd("/etc/init.d/lfd","restart");
-	}
+    if ($sysinit eq "systemd") {
+        &printcmd($config{SYSTEMCTL},"restart","lfd.service");
+        &printcmd($config{SYSTEMCTL},"status","lfd.service");
+    }
+    else {
+        &printcmd("/etc/init.d/lfd","restart");
+    }
 
-	return;
+    return;
 }
 # end restartlfd
 ###############################################################################
 # start restartlfd
 sub statuslfd {
-	if ($sysinit eq "systemd") {
-		&printcmd($config{SYSTEMCTL},"status","lfd.service");
-	}
-	else {
-		&printcmd("/etc/init.d/lfd","status");
-	}
+    if ($sysinit eq "systemd") {
+        &printcmd($config{SYSTEMCTL},"status","lfd.service");
+    }
+    else {
+        &printcmd("/etc/init.d/lfd","status");
+    }
 
-	return 0
+    return 0
 }
 # end restartlfd
 ###############################################################################
 # start printcmd
 sub printcmd {
-	my @command = @_;
+    my @command = @_;
 
-	if ($config{DIRECTADMIN}) {
-		my $doublepid = fork;
-		if ($doublepid == 0) {
-			my ($childin, $childout);
-			my $pid = open3($childin, $childout, $childout, @command);
-			while (<$childout>) {print $_}
-			waitpid ($pid, 0);
-			exit;
-		}
-		waitpid ($doublepid, 0);
-	} else {
-		my ($childin, $childout);
-		my $pid = open3($childin, $childout, $childout, @command);
-		while (<$childout>) {print $_}
-		waitpid ($pid, 0);
-	}
-	return;
+    if ($config{DIRECTADMIN}) {
+        my $doublepid = fork;
+        if ($doublepid == 0) {
+            my ($childin, $childout);
+            my $pid = open3($childin, $childout, $childout, @command);
+            while (<$childout>) {print $_}
+            waitpid ($pid, 0);
+            exit;
+        }
+        waitpid ($doublepid, 0);
+    } else {
+        my ($childin, $childout);
+        my $pid = open3($childin, $childout, $childout, @command);
+        while (<$childout>) {print $_}
+        waitpid ($pid, 0);
+    }
+    return;
 }
 # end printcmd
 ###############################################################################

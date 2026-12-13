@@ -200,13 +200,13 @@ our @EXPORT_OK  = qw(uri_escape uri_escape_utf8 uri_unescape escape_char %escape
 our %escapes;
 for ( 0..255 )
 {
-	$escapes{chr( $_ )} = sprintf( "%%%02X", $_ );
+    $escapes{chr( $_ )} = sprintf( "%%%02X", $_ );
 }
 
 my %subst;
 my %Unsafe = (
-	RFC2732 => qr/[^A-Za-z0-9\-_.!~*'()]/,
-	RFC3986 => qr/[^A-Za-z0-9\-\._~]/,
+    RFC2732 => qr/[^A-Za-z0-9\-_.!~*'()]/,
+    RFC3986 => qr/[^A-Za-z0-9\-\._~]/,
 );
 
 # #
@@ -236,9 +236,9 @@ sub uri_escape
 
     my $re;
     if ( defined $patn )
-	{
+    {
         if ( ref $patn eq 'Regexp' )
-		{
+        {
             $text =~ s{($patn)}{
                 join('', map +($escapes{$_} || _failure_Escape($_)), split //, "$1")
             }ge;
@@ -247,34 +247,34 @@ sub uri_escape
 
         $re = $subst{$patn};
         if ( !defined $re )
-		{
+        {
             $re = $patn;
-	
-			# #
+    
+            # #
             #	escape [] characters, except for those used in posix classes.
-			#	if prefixed by backslash, allow them through unmodified.
-			# #
-	
+            #	if prefixed by backslash, allow them through unmodified.
+            # #
+    
             $re =~ s{(\[:\w+:\])|(\\)?([\[\]]|\\\z)}{
                 defined $1 ? $1 : defined $2 ? "$2$3" : "\\$3"
             }ge;
             eval
-			{
-				# #
+            {
+                # #
                 #	disable warnings, since they will trigger later when used.
-				#	Only allow them to appear once per call, but every time the
-				#	same pattern is used.
-				# #
+                #	Only allow them to appear once per call, but every time the
+                #	same pattern is used.
+                # #
 
                 no warnings 'regexp';
                 $re = $subst{$patn} = qr{[$re]};
                 1;
             }
-		    or Carp::croak( "uri_escape: $@" );
+            or Carp::croak( "uri_escape: $@" );
         }
     }
     else
-	{
+    {
         $re = $Unsafe{RFC3986};
     }
 
@@ -343,20 +343,20 @@ sub uri_escape_utf8
 
 sub uri_unescape
 {
-	# #
+    # #
     #	RFC1630:
-	#		"Sequences which start with a percent sign but are not followed by
-	#		two hexadecimal characters are reserved for future extension"
-	#	
-	#	@ref		https://datatracker.ietf.org/doc/html/rfc1630
-	# #
+    #		"Sequences which start with a percent sign but are not followed by
+    #		two hexadecimal characters are reserved for future extension"
+    #	
+    #	@ref		https://datatracker.ietf.org/doc/html/rfc1630
+    # #
 
     my $str = shift;
     if ( @_ && wantarray )
-	{
+    {
         my @str = ( $str, @_ );
         for ( @str )
-		{
+        {
             s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
         }
 
@@ -385,10 +385,10 @@ sub uri_unescape
 
 sub escape_char
 {
-	my ( $str ) = @_;
-	return '' unless defined $str;
-	utf8::encode( $str ) if utf8::is_utf8( $str );
-	return join '', map { $escapes{$_} } split //, $str;
+    my ( $str ) = @_;
+    return '' unless defined $str;
+    utf8::encode( $str ) if utf8::is_utf8( $str );
+    return join '', map { $escapes{$_} } split //, $str;
 }
 
 1;

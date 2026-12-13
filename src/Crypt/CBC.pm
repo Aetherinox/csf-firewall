@@ -23,14 +23,14 @@ sub new {
     elsif ($_[0] =~ /^-[a-zA-Z_]{1,20}$/) {
       my %tmp = @_;
       while ( my($key,$value) = each %tmp) {
-	$key =~ s/^-//;
-	$options->{lc $key} = $value;
+    $key =~ s/^-//;
+    $options->{lc $key} = $value;
       }
     }
 
     else {
-	$options->{key}    = shift;
-	$options->{cipher} = shift;
+    $options->{key}    = shift;
+    $options->{cipher} = shift;
     }
 
     my $cipher_object_provided = $options->{cipher} && ref $options->{cipher};
@@ -41,7 +41,7 @@ sub new {
 
     if ($cipher_object_provided) {
       carp "Both a key and a pre-initialized Crypt::* object were passed. The key will be ignored"
-	if defined $pass;
+    if defined $pass;
       $pass ||= '';
     }
     elsif (!defined $pass) {
@@ -112,35 +112,35 @@ sub new {
     if ($padding && ref($padding) eq 'CODE') {
       # check to see that this code does its padding correctly
       for my $i (1..$bs-1) {
-	my $rbs = length($padding->(" "x$i,$bs,'e'));
-	croak "padding method callback does not behave properly: expected $bs bytes back, got $rbs bytes back." 
-	  unless ($rbs == $bs);
+    my $rbs = length($padding->(" "x$i,$bs,'e'));
+    croak "padding method callback does not behave properly: expected $bs bytes back, got $rbs bytes back." 
+      unless ($rbs == $bs);
       }
     } else {
       $padding = $padding eq 'none'           ? \&_no_padding
-	        :$padding eq 'null'           ? \&_null_padding
-	        :$padding eq 'space'          ? \&_space_padding
-		:$padding eq 'oneandzeroes'   ? \&_oneandzeroes_padding
-		:$padding eq 'rijndael_compat'? \&_rijndael_compat
+            :$padding eq 'null'           ? \&_null_padding
+            :$padding eq 'space'          ? \&_space_padding
+        :$padding eq 'oneandzeroes'   ? \&_oneandzeroes_padding
+        :$padding eq 'rijndael_compat'? \&_rijndael_compat
                 :$padding eq 'standard'       ? \&_standard_padding
-	        :croak "'$padding' padding not supported.  See perldoc Crypt::CBC for instructions on creating your own.";
+            :croak "'$padding' padding not supported.  See perldoc Crypt::CBC for instructions on creating your own.";
     }
 
     # CONSISTENCY CHECKS
     # HEADER consistency
     if ($header_mode eq 'salt') {
       croak "Cannot use salt-based key generation if literal key is specified"
-	if $options->{literal_key};
+    if $options->{literal_key};
       croak "Cannot use salt-based IV generation if literal IV is specified"
-	if exists $options->{iv};
+    if exists $options->{iv};
     }
     elsif ($header_mode eq 'randomiv') {
       croak "Cannot encrypt using a non-8 byte blocksize cipher when using randomiv header mode"
-	unless $bs == 8 || $legacy_hack;
+    unless $bs == 8 || $legacy_hack;
     }
     elsif ($header_mode eq 'none') {
       croak "You must provide an initialization vector using -iv when using -header=>'none'"
-	unless exists $options->{iv};
+    unless exists $options->{iv};
     }
 
     # KEYSIZE consistency
@@ -155,20 +155,20 @@ sub new {
 
 
     return bless {'cipher'      => $cipher,
-		  'passphrase'  => $pass,
-		  'key'         => $key,
-		  'iv'          => $iv,
-		  'salt'        => $salt,
-		  'padding'     => $padding,
-		  'blocksize'   => $bs,
-		  'keysize'     => $ks,
+          'passphrase'  => $pass,
+          'key'         => $key,
+          'iv'          => $iv,
+          'salt'        => $salt,
+          'padding'     => $padding,
+          'blocksize'   => $bs,
+          'keysize'     => $ks,
                   'header_mode' => $header_mode,
-		  'legacy_hack' => $legacy_hack,
+          'legacy_hack' => $legacy_hack,
                   'literal_key' => $literal_key,
                   'pcbc'        => $pcbc,
-		  'make_random_salt' => $random_salt,
-		  'make_random_iv'   => $random_iv,
-		  },$class;
+          'make_random_salt' => $random_salt,
+          'make_random_iv'   => $random_iv,
+          },$class;
 }
 
 sub encrypt (\$$) {
@@ -231,11 +231,11 @@ sub crypt (\$$){
 
     croak "When using no padding, plaintext size must be a multiple of $bs"
       if $self->{'padding'} eq \&_no_padding
-	and length($data) % $bs;
+    and length($data) % $bs;
 
     croak "When using rijndael_compat padding, plaintext size must be a multiple of $bs"
       if $self->{'padding'} eq \&_rijndael_compat
-	and length($data) % $bs;
+    and length($data) % $bs;
 
     return $result unless (length($self->{'buffer'}) >= $bs);
 
@@ -250,10 +250,10 @@ sub crypt (\$$){
 
     foreach my $block (@blocks) {
       if ($d) { # decrypting
-	$result .= $iv = $iv ^ $self->{'crypt'}->decrypt($block);
-	$iv = $block unless $self->{pcbc};
+    $result .= $iv = $iv ^ $self->{'crypt'}->decrypt($block);
+    $iv = $block unless $self->{pcbc};
       } else { # encrypting
-	$result .= $iv = $self->{'crypt'}->encrypt($iv ^ $block);
+    $result .= $iv = $self->{'crypt'}->encrypt($iv ^ $block);
       }
       $iv = $iv ^ $block if $self->{pcbc};
     }
@@ -271,14 +271,14 @@ sub finish (\$) {
 
     my $result;
     if ($self->{'decrypt'}) { #decrypting
-	$block = length $block ? pack("a$bs",$block) : ''; # pad and truncate to block size
-	
-	if (length($block)) {
-	  $result = $self->{'civ'} ^ $self->{'crypt'}->decrypt($block);
-	  $result = $self->{'padding'}->($result, $bs, 'd');
-	} else {
-	  $result = '';
-	}
+    $block = length $block ? pack("a$bs",$block) : ''; # pad and truncate to block size
+    
+    if (length($block)) {
+      $result = $self->{'civ'} ^ $self->{'crypt'}->decrypt($block);
+      $result = $self->{'padding'}->($result, $bs, 'd');
+    } else {
+      $result = '';
+    }
 
     } else { # encrypting
       $block  = $self->{'padding'}->($block,$bs,'e') || '';
@@ -339,7 +339,7 @@ sub _generate_iv_and_cipher_from_datastream {
   # now we can generate the crypt object itself
   $self->{crypt} = ref $self->{cipher} ? $self->{cipher}
                                        : $self->{cipher}->new($self->{key})
-					 or croak "Could not create $self->{cipher} object: $@";
+                     or croak "Could not create $self->{cipher} object: $@";
   return '';
 }
 
@@ -382,7 +382,7 @@ sub _generate_iv_and_cipher_from_options {
   $self->_taintcheck($self->{key});
   $self->{crypt} = ref $self->{cipher} ? $self->{cipher}
                                        : $self->{cipher}->new($self->{key})
-					 or croak "Could not create $self->{cipher} object: $@";
+                     or croak "Could not create $self->{cipher} object: $@";
   return $result;
 }
 
@@ -396,16 +396,16 @@ sub _taintcheck {
 
 
     if ($has_scalar_util) {
-	$tainted = Scalar::Util::tainted($key);
+    $tainted = Scalar::Util::tainted($key);
     } else {
-	local($@, $SIG{__DIE__}, $SIG{__WARN__});
-	local $^W = 0;
-	eval { kill 0 * $key };
-	$tainted = $@ =~ /^Insecure/;
+    local($@, $SIG{__DIE__}, $SIG{__WARN__});
+    local $^W = 0;
+    eval { kill 0 * $key };
+    $tainted = $@ =~ /^Insecure/;
     }
 
     croak "Taint checks are turned on and your key is tainted. Please untaint the key and try again"
-	if $tainted;
+    if $tainted;
 }
 
 sub _key_from_key {
@@ -594,8 +594,8 @@ Crypt::CBC - Encrypt Data with Cipher Block Chaining Mode
 
   use Crypt::CBC;
   $cipher = Crypt::CBC->new( -key    => 'my secret key',
-			     -cipher => 'Blowfish'
-			    );
+                 -cipher => 'Blowfish'
+                );
 
   $ciphertext = $cipher->encrypt("This data is hush hush");
   $plaintext  = $cipher->decrypt($ciphertext);
@@ -643,15 +643,15 @@ operate on a whole data value at once.
 =head2 new()
 
   $cipher = Crypt::CBC->new( -key    => 'my secret key',
-			     -cipher => 'Blowfish',
-			   );
+                 -cipher => 'Blowfish',
+               );
 
   # or (for compatibility with versions prior to 2.13)
   $cipher = Crypt::CBC->new( {
                               key    => 'my secret key',
-			      cipher => 'Blowfish'
+                  cipher => 'Blowfish'
                              }
-			   );
+               );
 
 
   # or (for compatibility with versions prior to 2.0)
@@ -687,7 +687,7 @@ The new() method creates a new Crypt::CBC object. It accepts a list of
   -literal_key    If true, the key provided by "key" is used directly
                       for encryption/decryption.  Otherwise the actual
                       key used will be a hash of the provided key.
-		      (default false)
+              (default false)
 
   -pcbc           Whether to use the PCBC chaining algorithm rather than
                     the standard CBC algorithm (default false).

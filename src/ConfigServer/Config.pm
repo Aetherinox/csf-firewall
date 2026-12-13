@@ -58,7 +58,7 @@ use ConfigServer::JSON qw( );
 use ConfigServer::Perl::URI qw( );
 
 # #
-#	Config › Declare › Export
+#   Declare › Export
 # #
 
 use Exporter 	qw( import );
@@ -68,13 +68,7 @@ our @EXPORT_OK	= qw( );
 #	Declare › Version
 # #
 
-our $VERSION    = 15.11;
-
-# #
-#   Declare › License
-# #
-
-use constant LICENSE_URL => 'https://license.configserver.dev/';
+our $VERSION    = '16.02';
 
 # #
 #   Declare › IP Regex
@@ -1033,118 +1027,6 @@ sub systemcmd
 	};
 
 	return @result;
-}
-
-# #
-#	Config › Get › License Key
-#	
-#	Returns the sponsor license key from config.
-#	Uses internal %config hash; call after loadconfig().
-#	
-#	@return			str
-# #
-
-sub getLicense
-{
-	return $config{SPONSOR_LICENSE};
-}
-
-# #
-#	Config › Get › License Status
-#	
-#	Returns both the license status of a user, as well as any errors that
-#	may return from the validation process.
-#	
-#	License fetching utilizes URLGET, which can be changed in csf.conf.
-#	Three options available:
-#   	1.  Perl module HTTP::Tiny
-#   	2.  Perl module LWP::UserAgent
-#   	3.  CURL/WGET (set location at the bottom of csf.conf if installed)
-#	
-#	If URLGET = "2"; requires LWP
-#		yum install perl-libwww-perl.noarch perl-LWP-Protocol-https.noarch
-#		apt-get install libwww-perl liblwp-protocol-https-perl
-#	
-#	Without these packages, license response only understands 200 and non-200 codes.
-#	Will not return message.response from json.
-#	
-#	@return			int			isValid		0,1
-#					str			errorMsg
-# #
-
-sub getLicenseStatus
-{
-	my $timeout 	= 3;
-	my $license 	= getLicense();	
-	if ( !$license )
-	{
-		return ( 0, 'No license configured' );
-	}
-
-    # #
-    #   avoid circular dependency
-    # #
-
-	require ConfigServer::URLGet;
-
-	my $urlget = ConfigServer::URLGet->new( $config{URLGET}, "csf/$VERSION", $config{URLPROXY} );
-	if ( !defined $urlget )
-	{
-		$urlget = ConfigServer::URLGet->new( 1, "csf/$VERSION", $config{URLPROXY} );
-	}
-
-	if ( !$urlget )
-	{
-		return ( 0, 'Unable to initialize URL fetcher' );
-	}
-
-	my $licenseEnc = ConfigServer::Perl::URI::uri_escape( $license );
-	my ( $statusCode, $resp );
-
-	eval
-	{
-		local $SIG{__DIE__} 	= undef;
-		local $SIG{'ALRM'} 		= sub { die "timeout\n" };
-		alarm( $timeout );
-	
-		( $statusCode, $resp )  = $urlget->urlget( LICENSE_URL . "?license=$licenseEnc" );
-		alarm( 0 );
-	};
-	alarm( 0 );
-
-	# #
-	#	Add timeout in case something goes wrong, 
-	#	the user should not be stuck waiting.
-	# #
-
-	if ( $@ )
-	{
-		if ( $@ eq "timeout\n" )
-		{
-			return ( 0, 'License server timeout' );
-		}
-		return ( 0, 'License check failed' );
-	}
-
-	return ( 0, 'Invalid license key' ) if $statusCode;
-
-	my $data = ConfigServer::JSON::decode_json( $resp );
-	if ( !defined $data )
-	{
-		return ( 0, 'Invalid response from license server' );
-	}
-
-	my $valid 	= $data->{message}{valid} ? 1 : 0;
-	my $msg 	= $data->{message}{response};
-	$msg 		= 'Unknown error'
-                    if !defined( $msg );
-
-	$msg        = "$msg";
-	$msg        =~ s/[\x00-\x1F\x7F]//g;
-	$msg        =~ s/\s+/ /g;
-	$msg        = substr( $msg, 0, 200 );
-
-	return ( $valid, $msg );
 }
 
 # #

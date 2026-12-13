@@ -106,11 +106,11 @@ use Exporter qw( import );
 # #
 
 our @EXPORT_OK = qw(
-	resolve_username
-	validate_filter_chars
-	validate_port
-	validate_owner
-	validate_username
+    resolve_username
+    validate_filter_chars
+    validate_port
+    validate_owner
+    validate_username
 );
 
 # #
@@ -241,23 +241,23 @@ our $VERSION = 15.11;
 
 use constant
 {
-	COMMENT_BYTES_DEFAULT       => 512,
-	COMMENT_BYTES_MAX           => 4 * 1024,
-	PREFIX_LENGTH_MAX           => 1 * 1024,
-	USERNAME_LENGTH_MAX         => 256,
+    COMMENT_BYTES_DEFAULT       => 512,
+    COMMENT_BYTES_MAX           => 4 * 1024,
+    PREFIX_LENGTH_MAX           => 1 * 1024,
+    USERNAME_LENGTH_MAX         => 256,
     USERNAME_VALUE_REGEX        => qr/\A([A-Za-z0-9_.][A-Za-z0-9_.-]*\$?)\z/,
-	OWNER_LENGTH_MAX            => 256,
-	OWNER_ID_DIGIT_MAX          => 10,
-	OWNER_ID_VALUE_MAX          => 4_294_967_294,
-	PORT_LENGTH_MAX             => 128,
-	PORT_MULTIPORT_OPT_MAX      => 15,
+    OWNER_LENGTH_MAX            => 256,
+    OWNER_ID_DIGIT_MAX          => 10,
+    OWNER_ID_VALUE_MAX          => 4_294_967_294,
+    PORT_LENGTH_MAX             => 128,
+    PORT_MULTIPORT_OPT_MAX      => 15,
     PORT_VALUE_MAX              => 65_535,
-	PORT_VALUE_REGEX            => qr{\A[A-Za-z0-9_,:/][A-Za-z0-9_,:/-]*\z},
+    PORT_VALUE_REGEX            => qr{\A[A-Za-z0-9_,:/][A-Za-z0-9_,:/-]*\z},
     TEXT_FRAG_BYTES_MIN         => 4,
     TEXT_FRAG_BYTES_DEFAULT     => 512,
-	TEXT_FRAG_BYTES_MAX         => 6 * 1024,
-	TEXT_FRAG_INPUT_CHARS_MAX   => 16 * 1024,
-	TEXT_FRAG_INPUT_BYTES_MAX   => 64 * 1024,
+    TEXT_FRAG_BYTES_MAX         => 6 * 1024,
+    TEXT_FRAG_INPUT_CHARS_MAX   => 16 * 1024,
+    TEXT_FRAG_INPUT_BYTES_MAX   => 64 * 1024,
     TEXT_FRAG_TRUNC_MARKER      => "[...]",
     TEXT_UNSAFE_CHARS_REGEX     => qr/[\x{0000}-\x{001F}\x{007F}-\x{009F}\x{2028}-\x{2029}\p{Cf}]+/,
     TEXT_UNTAINT_REGEX          => qr/\A(.*)\z/s,
@@ -279,39 +279,39 @@ use constant
 
 sub _text_decode
 {
-	my ( $text ) = @_;
+    my ( $text ) = @_;
 
-	return ( undef, "Text to decode must be type scalar" )
-		if !defined( $text ) or ref( $text );
+    return ( undef, "Text to decode must be type scalar" )
+        if !defined( $text ) or ref( $text );
 
-	my $is_unicode      = utf8::is_utf8( $text );
-	my $flags_strict    = Encode::LEAVE_SRC( ) | Encode::FB_CROAK( );
-	my $output          = $text;
-	my $is_valid;
+    my $is_unicode      = utf8::is_utf8( $text );
+    my $flags_strict    = Encode::LEAVE_SRC( ) | Encode::FB_CROAK( );
+    my $output          = $text;
+    my $is_valid;
 
-	{
-		local $SIG{__DIE__};
-		local $@;
+    {
+        local $SIG{__DIE__};
+        local $@;
 
-		$is_valid = eval
-		{
-			Encode::encode( "UTF-8", $text, $flags_strict )
-				if $is_unicode;
+        $is_valid = eval
+        {
+            Encode::encode( "UTF-8", $text, $flags_strict )
+                if $is_unicode;
 
-			$output = Encode::decode( "UTF-8", $text, $flags_strict )
-				if !$is_unicode;
+            $output = Encode::decode( "UTF-8", $text, $flags_strict )
+                if !$is_unicode;
 
-			1;
-		};
-	}
+            1;
+        };
+    }
 
-	if ( !$is_valid )
-	{
-		my $err = $is_unicode ? "Text not valid unicode" : "Text not valid utf8";
-		return ( undef, $err );
-	}
+    if ( !$is_valid )
+    {
+        my $err = $is_unicode ? "Text not valid unicode" : "Text not valid utf8";
+        return ( undef, $err );
+    }
 
-	return ( $output, undef );
+    return ( $output, undef );
 }
 
 # #
@@ -345,53 +345,53 @@ sub _text_decode
 
 sub validate_port
 {
-	my ( $port ) = @_;
+    my ( $port ) = @_;
 
-	return 0
-		if !defined( $port ) or ref( $port ) or $port eq "";
+    return 0
+        if !defined( $port ) or ref( $port ) or $port eq "";
 
-	return 0
-		if length( $port ) > PORT_LENGTH_MAX;
+    return 0
+        if length( $port ) > PORT_LENGTH_MAX;
 
-	return 0
-		if $port !~ PORT_VALUE_REGEX;
+    return 0
+        if $port !~ PORT_VALUE_REGEX;
 
-	return 0
-		if grep { $_ eq "" } split( /,/, $port, -1 );
+    return 0
+        if grep { $_ eq "" } split( /,/, $port, -1 );
 
-	if ( $port =~ /,/ )
-	{
-		my $multiport_i = 0;
-		for my $port_item ( split( /,/, $port ) )
-		{
-			$multiport_i += $port_item =~ /[:_]/ ? 2 : 1;
-		}
+    if ( $port =~ /,/ )
+    {
+        my $multiport_i = 0;
+        for my $port_item ( split( /,/, $port ) )
+        {
+            $multiport_i += $port_item =~ /[:_]/ ? 2 : 1;
+        }
 
         # allow 15 multiport_i max
-		return 0
-			if $multiport_i > PORT_MULTIPORT_OPT_MAX;
-	}
+        return 0
+            if $multiport_i > PORT_MULTIPORT_OPT_MAX;
+    }
 
-	my $port_max = "" . PORT_VALUE_MAX;
-	for my $port_part ( split( /[,_:\/]/, $port, -1 ) )
-	{
-		next
-			if $port_part !~ /\A[0-9]+\z/;
+    my $port_max = "" . PORT_VALUE_MAX;
+    for my $port_part ( split( /[,_:\/]/, $port, -1 ) )
+    {
+        next
+            if $port_part !~ /\A[0-9]+\z/;
 
-		my $port_num    = $port_part;
-		$port_num       =~ s/\A0+//;
-		$port_num       = "0"
+        my $port_num    = $port_part;
+        $port_num       =~ s/\A0+//;
+        $port_num       = "0"
                         if $port_num eq "";
 
-		return 0
-			if length( $port_num ) > length( $port_max ) or
-			   (
-					length( $port_num ) == length( $port_max ) and
-					$port_num gt $port_max
-			   );
-	}
+        return 0
+            if length( $port_num ) > length( $port_max ) or
+               (
+                    length( $port_num ) == length( $port_max ) and
+                    $port_num gt $port_max
+               );
+    }
 
-	return 1;
+    return 1;
 }
 
 # #
@@ -411,19 +411,19 @@ sub validate_port
 
 sub _owner_id_valid
 {
-	my ( $id ) = @_;
+    my ( $id ) = @_;
 
-	return 0
-		if !defined( $id ) or ref( $id ) or $id !~ /\A[0-9]+\z/;
+    return 0
+        if !defined( $id ) or ref( $id ) or $id !~ /\A[0-9]+\z/;
 
-	return 0
-		if length( $id ) > OWNER_ID_DIGIT_MAX;
+    return 0
+        if length( $id ) > OWNER_ID_DIGIT_MAX;
 
-	my $id_max = "" . OWNER_ID_VALUE_MAX;
-	return 0
-		if length( $id ) == OWNER_ID_DIGIT_MAX and $id gt $id_max;
+    my $id_max = "" . OWNER_ID_VALUE_MAX;
+    return 0
+        if length( $id ) == OWNER_ID_DIGIT_MAX and $id gt $id_max;
 
-	return 1;
+    return 1;
 }
 
 # #
@@ -456,21 +456,21 @@ sub _owner_id_valid
 
 sub validate_owner
 {
-	my ( $owner ) = @_;
+    my ( $owner ) = @_;
 
-	return 0
-		if !defined( $owner ) or ref( $owner ) or $owner eq "";
+    return 0
+        if !defined( $owner ) or ref( $owner ) or $owner eq "";
 
-	return 0
-		if length( $owner ) > OWNER_LENGTH_MAX;
+    return 0
+        if length( $owner ) > OWNER_LENGTH_MAX;
 
-	return 0
-		if $owner eq "." or $owner eq "..";
+    return 0
+        if $owner eq "." or $owner eq "..";
 
-	if ( $owner =~ /\A[0-9]+\z/ )
-	{
-		return _owner_id_valid( $owner );
-	}
+    if ( $owner =~ /\A[0-9]+\z/ )
+    {
+        return _owner_id_valid( $owner );
+    }
 
     # #
     #   Allow $ at the end (Samba machine accounts)
@@ -478,10 +478,10 @@ sub validate_owner
     #   @ref        https://github.com/shadow-maint/shadow/blob/master/lib/chkname.c
     # #
 
-	return 0
-		if $owner !~ USERNAME_VALUE_REGEX;
+    return 0
+        if $owner !~ USERNAME_VALUE_REGEX;
 
-	return 1;
+    return 1;
 }
 
 # #
@@ -509,16 +509,16 @@ sub validate_owner
 
 sub validate_username
 {
-	my ( $user ) = @_;
+    my ( $user ) = @_;
 
-	return undef
-		if !defined( $user ) or ref( $user ) or $user eq "";
+    return undef
+        if !defined( $user ) or ref( $user ) or $user eq "";
 
-	return undef
-		if length( $user ) > USERNAME_LENGTH_MAX;
+    return undef
+        if length( $user ) > USERNAME_LENGTH_MAX;
 
-	return undef
-		if $user eq "." or $user eq ".." or $user =~ /\A[0-9]+\z/;
+    return undef
+        if $user eq "." or $user eq ".." or $user =~ /\A[0-9]+\z/;
 
     # #
     #   Allow $ at the end (Samba machine accounts)
@@ -526,7 +526,7 @@ sub validate_username
     #   @ref        https://github.com/shadow-maint/shadow/blob/master/lib/chkname.c
     # #
 
-	return $user =~ USERNAME_VALUE_REGEX ? $1 : undef;
+    return $user =~ USERNAME_VALUE_REGEX ? $1 : undef;
 }
 
 # #
@@ -576,38 +576,38 @@ sub validate_username
 
 sub resolve_username
 {
-	my ( $user, $findcb ) = @_;
+    my ( $user, $findcb ) = @_;
 
-	my $username = validate_username( $user );
-	return
-		if !defined( $username );
+    my $username = validate_username( $user );
+    return
+        if !defined( $username );
 
-	return
-		if defined( $findcb ) and ref( $findcb ) ne "CODE";
+    return
+        if defined( $findcb ) and ref( $findcb ) ne "CODE";
 
-	my @res;
-	my $find_ok = eval
-	{
-		local $SIG{__DIE__};
-		@res = defined( $findcb ) ? $findcb->( $username ) : getpwnam( $username );
-		1;
-	};
+    my @res;
+    my $find_ok = eval
+    {
+        local $SIG{__DIE__};
+        @res = defined( $findcb ) ? $findcb->( $username ) : getpwnam( $username );
+        1;
+    };
 
-	return
-		if !$find_ok;
+    return
+        if !$find_ok;
 
-	my ( $username_resolved, undef, $uid, $gid ) = @res;
-	return
-		if !defined( $username_resolved ) or ref( $username_resolved ) or
-			!defined( $uid ) or ref( $uid ) or !defined( $gid ) or ref( $gid );
+    my ( $username_resolved, undef, $uid, $gid ) = @res;
+    return
+        if !defined( $username_resolved ) or ref( $username_resolved ) or
+            !defined( $uid ) or ref( $uid ) or !defined( $gid ) or ref( $gid );
 
-	return
-		if $username_resolved ne $username;
+    return
+        if $username_resolved ne $username;
 
-	return
-		if !_owner_id_valid( $uid ) or !_owner_id_valid( $gid );
+    return
+        if !_owner_id_valid( $uid ) or !_owner_id_valid( $gid );
 
-	return $username;
+    return $username;
 }
 
 # #
@@ -641,30 +641,30 @@ sub resolve_username
 
 sub validate_filter_chars
 {
-	my ( $rule, %opts ) = @_;
+    my ( $rule, %opts ) = @_;
 
-	my $opt_required = delete( $opts{required} );
-	$opt_required = 0
-		if !defined( $opt_required );
+    my $opt_required = delete( $opts{required} );
+    $opt_required = 0
+        if !defined( $opt_required );
 
-	my ( $opt_unknown ) = sort keys %opts;
-	return 0
-		if defined( $opt_unknown );
+    my ( $opt_unknown ) = sort keys %opts;
+    return 0
+        if defined( $opt_unknown );
 
-	return 0
-		if $opt_required and !defined( $rule );
+    return 0
+        if $opt_required and !defined( $rule );
 
-	return 1
-		if !defined( $rule );
+    return 1
+        if !defined( $rule );
 
-	return 0
-		if ref( $rule ) or length( $rule ) > PREFIX_LENGTH_MAX;
+    return 0
+        if ref( $rule ) or length( $rule ) > PREFIX_LENGTH_MAX;
 
     # allowed chars (see @note)
-	return 0
-		if $rule !~ m{\A[A-Za-z0-9_,.:/|=][A-Za-z0-9_,.:/|=-]*\z};
+    return 0
+        if $rule !~ m{\A[A-Za-z0-9_,.:/|=][A-Za-z0-9_,.:/|=-]*\z};
 
-	return 1;
+    return 1;
 }
 
 # #
@@ -706,80 +706,80 @@ sub validate_filter_chars
 
 sub validate_client_comment
 {
-	my ( $comment, %opts ) = @_;
+    my ( $comment, %opts ) = @_;
 
-	$comment = ""
+    $comment = ""
         if !defined( $comment );
 
-	my ( $comment_text, $decode_err ) = _text_decode( $comment );
-	return ( undef, $decode_err )
-		if defined( $decode_err );
+    my ( $comment_text, $decode_err ) = _text_decode( $comment );
+    return ( undef, $decode_err )
+        if defined( $decode_err );
 
-	my $opt_ascii_only = delete( $opts{ascii_only} );
-	$opt_ascii_only = 0
+    my $opt_ascii_only = delete( $opts{ascii_only} );
+    $opt_ascii_only = 0
         if !defined( $opt_ascii_only );
 
-	my $opt_bytes_max = delete( $opts{bytes_max} );
-	$opt_bytes_max = COMMENT_BYTES_DEFAULT
+    my $opt_bytes_max = delete( $opts{bytes_max} );
+    $opt_bytes_max = COMMENT_BYTES_DEFAULT
         if !defined( $opt_bytes_max );
 
-	my $opt_details = delete( $opts{details} );
-	$opt_details = 0
+    my $opt_details = delete( $opts{details} );
+    $opt_details = 0
         if !defined( $opt_details );
 
-	my $opt_no_leading_hash = delete( $opts{no_leading_hash} );
-	$opt_no_leading_hash = 0
+    my $opt_no_leading_hash = delete( $opts{no_leading_hash} );
+    $opt_no_leading_hash = 0
         if !defined( $opt_no_leading_hash );
 
-	my $opt_required = delete( $opts{required} );
-	$opt_required = 0
+    my $opt_required = delete( $opts{required} );
+    $opt_required = 0
         if !defined( $opt_required );
 
-	my ( $opt_unknown ) = sort keys %opts;
-	if ( defined( $opt_unknown ) )
-	{
-		my $unknown_err     = $opt_details
+    my ( $opt_unknown ) = sort keys %opts;
+    if ( defined( $opt_unknown ) )
+    {
+        my $unknown_err     = $opt_details
                                 ? "Comment has unknown option: $opt_unknown"
                                 : "Comment has unknown option";
 
-		return ( undef, $unknown_err );
-	}
+        return ( undef, $unknown_err );
+    }
 
-	my $bytes_limit_err     = $opt_details
+    my $bytes_limit_err     = $opt_details
                                 ? "Comment byte limit must be from 1 to " . COMMENT_BYTES_MAX
                                 : "Comment has invalid byte size limit";
 
-	return ( undef, $bytes_limit_err )
-		if ref( $opt_bytes_max ) or $opt_bytes_max !~ /\A[1-9][0-9]*\z/ or
-		   $opt_bytes_max > COMMENT_BYTES_MAX;
+    return ( undef, $bytes_limit_err )
+        if ref( $opt_bytes_max ) or $opt_bytes_max !~ /\A[1-9][0-9]*\z/ or
+           $opt_bytes_max > COMMENT_BYTES_MAX;
 
-	# Reject control chars, invisible formatting, and line separators
-	return ( undef, "Comment cannot have control chars" )
-		if $comment_text =~ TEXT_UNSAFE_CHARS_REGEX;
+    # Reject control chars, invisible formatting, and line separators
+    return ( undef, "Comment cannot have control chars" )
+        if $comment_text =~ TEXT_UNSAFE_CHARS_REGEX;
 
-	return ( undef, "Comment cannot have reserved delimiters ';' or '|'" )
-		if $comment_text =~ /[;|]/;
+    return ( undef, "Comment cannot have reserved delimiters ';' or '|'" )
+        if $comment_text =~ /[;|]/;
 
-	return ( undef, "Comment cannot be empty; ('opt:required')" )
-		if $opt_required and $comment_text =~ /\A\s*\z/;
+    return ( undef, "Comment cannot be empty; ('opt:required')" )
+        if $opt_required and $comment_text =~ /\A\s*\z/;
 
-	return ( undef, "Comment cannot start with # hash char ('opt:no_leading_hash')" )
-		if $opt_no_leading_hash and $comment_text =~ /\A\s*#/;
+    return ( undef, "Comment cannot start with # hash char ('opt:no_leading_hash')" )
+        if $opt_no_leading_hash and $comment_text =~ /\A\s*#/;
 
-	return ( undef, "Comment must only use ascii chars; ('opt:ascii_only')" )
-		if $opt_ascii_only and $comment_text =~ /[^\x{0000}-\x{007F}]/;
+    return ( undef, "Comment must only use ascii chars; ('opt:ascii_only')" )
+        if $opt_ascii_only and $comment_text =~ /[^\x{0000}-\x{007F}]/;
 
-	my $comment_bytes       = Encode::encode( "UTF-8", $comment_text, Encode::LEAVE_SRC( ) | Encode::FB_CROAK( ) );
-	my $comment_bytes_len   = length( $comment_bytes );
-	my $comment_size_err    = $opt_details
+    my $comment_bytes       = Encode::encode( "UTF-8", $comment_text, Encode::LEAVE_SRC( ) | Encode::FB_CROAK( ) );
+    my $comment_bytes_len   = length( $comment_bytes );
+    my $comment_size_err    = $opt_details
                                 ? "Comment is $comment_bytes_len bytes, maximum is $opt_bytes_max bytes"
                                 : "Comment bytes oversized";
 
-	return ( undef, $comment_size_err )
-		if $comment_bytes_len > $opt_bytes_max;
+    return ( undef, $comment_size_err )
+        if $comment_bytes_len > $opt_bytes_max;
 
-	my ( $comment_out ) = $comment_bytes =~ TEXT_UNTAINT_REGEX;
-	return ( $comment_out, undef );
+    my ( $comment_out ) = $comment_bytes =~ TEXT_UNTAINT_REGEX;
+    return ( $comment_out, undef );
 }
 
 # #
@@ -820,103 +820,103 @@ sub validate_client_comment
 
 sub normalize_text_fragment
 {
-	my ( $text, %opts ) = @_;
+    my ( $text, %opts ) = @_;
 
-	my $flags_strict    = Encode::LEAVE_SRC( ) | Encode::FB_CROAK( );
-	my $trunc_marker    = TEXT_FRAG_TRUNC_MARKER;
-	my $trunc_suffix    = " " . $trunc_marker;
-	my $bytes_max       = TEXT_FRAG_BYTES_DEFAULT;
-	my $req_max         = $opts{bytes_max};
-	my $is_truncated    = 0;
+    my $flags_strict    = Encode::LEAVE_SRC( ) | Encode::FB_CROAK( );
+    my $trunc_marker    = TEXT_FRAG_TRUNC_MARKER;
+    my $trunc_suffix    = " " . $trunc_marker;
+    my $bytes_max       = TEXT_FRAG_BYTES_DEFAULT;
+    my $req_max         = $opts{bytes_max};
+    my $is_truncated    = 0;
 
-	if ( defined( $req_max ) and !ref( $req_max ) and
-		$req_max =~ /\A([1-9][0-9]*)\z/ and
-		$1 >= TEXT_FRAG_BYTES_MIN and
-		$1 <= TEXT_FRAG_BYTES_MAX )
-	{
-		$bytes_max = $1;
-	}
+    if ( defined( $req_max ) and !ref( $req_max ) and
+        $req_max =~ /\A([1-9][0-9]*)\z/ and
+        $1 >= TEXT_FRAG_BYTES_MIN and
+        $1 <= TEXT_FRAG_BYTES_MAX )
+    {
+        $bytes_max = $1;
+    }
 
-	my $output = "";
-	if ( defined( $text ) and !ref( $text ) )
-	{
-		my $is_unicode  = utf8::is_utf8( $text );
-		my $input_max   = $is_unicode ? TEXT_FRAG_INPUT_CHARS_MAX : TEXT_FRAG_INPUT_BYTES_MAX;
+    my $output = "";
+    if ( defined( $text ) and !ref( $text ) )
+    {
+        my $is_unicode  = utf8::is_utf8( $text );
+        my $input_max   = $is_unicode ? TEXT_FRAG_INPUT_CHARS_MAX : TEXT_FRAG_INPUT_BYTES_MAX;
         
-		my ( $decoded_txt, $decode_err );
+        my ( $decoded_txt, $decode_err );
 
-		if ( length( $text ) > $input_max )
-		{
-			$is_truncated = 1;
+        if ( length( $text ) > $input_max )
+        {
+            $is_truncated = 1;
 
-			if ( $is_unicode )
-			{
-				my $input                       = substr( $text, 0, $input_max );
-				( $decoded_txt, $decode_err )   = _text_decode( $input );
-			}
-			else
-			{
-				# read up to 3 extra bytes to finish one utf8 char
-				for my $extra_bytes ( 0 .. 3 )
-				{
-					my $input = substr( $text, 0, $input_max + $extra_bytes );
-					( $decoded_txt, $decode_err ) = _text_decode( $input );
+            if ( $is_unicode )
+            {
+                my $input                       = substr( $text, 0, $input_max );
+                ( $decoded_txt, $decode_err )   = _text_decode( $input );
+            }
+            else
+            {
+                # read up to 3 extra bytes to finish one utf8 char
+                for my $extra_bytes ( 0 .. 3 )
+                {
+                    my $input = substr( $text, 0, $input_max + $extra_bytes );
+                    ( $decoded_txt, $decode_err ) = _text_decode( $input );
 
-					next
-						if defined( $decode_err );
+                    next
+                        if defined( $decode_err );
 
-					chop $decoded_txt
-						if $extra_bytes;
+                    chop $decoded_txt
+                        if $extra_bytes;
 
-					last;
-				}
-			}
-		}
-		else
-		{
-			( $decoded_txt, $decode_err ) = _text_decode( $text );
-		}
+                    last;
+                }
+            }
+        }
+        else
+        {
+            ( $decoded_txt, $decode_err ) = _text_decode( $text );
+        }
 
-		$output = $decoded_txt
-			if !defined( $decode_err );
-	}
+        $output = $decoded_txt
+            if !defined( $decode_err );
+    }
 
     # #
     #   Replace control chars, invisible formatting, line seps,
-	#   reserved delimiters with one space (x{0020})
+    #   reserved delimiters with one space (x{0020})
     # #
     
-	$output =~ s/@{[ TEXT_UNSAFE_CHARS_REGEX ]}/\x{0020}/g;
-	$output =~ s/[#;|]+/\x{0020}/g;     # replace # ; | with single space
-	$output =~ s/\s+/\x{0020}/g;        # replace multiple whitespace with one space
-	$output =~ s/\A\s+|\s+\z//g;        # remove whitespace (start and end)
+    $output =~ s/@{[ TEXT_UNSAFE_CHARS_REGEX ]}/\x{0020}/g;
+    $output =~ s/[#;|]+/\x{0020}/g;     # replace # ; | with single space
+    $output =~ s/\s+/\x{0020}/g;        # replace multiple whitespace with one space
+    $output =~ s/\A\s+|\s+\z//g;        # remove whitespace (start and end)
 
     # #
     #   No output
     # #
 
-	$output = "Unavailable"
+    $output = "Unavailable"
                 if $output eq "";
 
-	my $output_bytes = Encode::encode( "UTF-8", $output, $flags_strict );
-	$is_truncated = 1
-		if length( $output_bytes ) > $bytes_max;
+    my $output_bytes = Encode::encode( "UTF-8", $output, $flags_strict );
+    $is_truncated = 1
+        if length( $output_bytes ) > $bytes_max;
 
-	if ( $is_truncated )
-	{
-		if ( length( $output_bytes ) > $bytes_max )
-		{
-			my $prefix_byte = substr( $output_bytes, 0, $bytes_max );
-			my $flags_quiet = Encode::FB_QUIET( ) | Encode::LEAVE_SRC( );
-			$output         = Encode::decode( "UTF-8", $prefix_byte, $flags_quiet );
-		}
+    if ( $is_truncated )
+    {
+        if ( length( $output_bytes ) > $bytes_max )
+        {
+            my $prefix_byte = substr( $output_bytes, 0, $bytes_max );
+            my $flags_quiet = Encode::FB_QUIET( ) | Encode::LEAVE_SRC( );
+            $output         = Encode::decode( "UTF-8", $prefix_byte, $flags_quiet );
+        }
 
-		$output =~ s/\s+\z//;
-		$output = $output eq "" ? $trunc_marker : $output . $trunc_suffix;
-	}
+        $output =~ s/\s+\z//;
+        $output = $output eq "" ? $trunc_marker : $output . $trunc_suffix;
+    }
 
-	$output_bytes = Encode::encode( "UTF-8", $output, $flags_strict );
-	return $output_bytes =~ TEXT_UNTAINT_REGEX ? $1 : undef;
+    $output_bytes = Encode::encode( "UTF-8", $output, $flags_strict );
+    return $output_bytes =~ TEXT_UNTAINT_REGEX ? $1 : undef;
 }
 
 1;

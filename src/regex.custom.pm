@@ -28,8 +28,8 @@
 
 sub custom_line
 {
-	my $line = shift;
-	my $lgfile = shift;
+    my $line = shift;
+    my $lgfile = shift;
 
 # #
 #   Do not edit before this point
@@ -74,7 +74,7 @@ sub custom_line
 #   Do not edit beyond this point
 # #
 
-	return 0;
+    return 0;
 }
 
 1;
