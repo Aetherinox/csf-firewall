@@ -71,16 +71,19 @@ our @EXPORT_OK	= qw( );
 
 our $VERSION = '16.02';
 
-umask(0177);
+umask( 0177 );
 
-our ($chart, $ipscidr6, $ipv6reg, $ipv4reg, %config, %ips, $mobile,
-     $urlget, %FORM, $script, $script_da, $images, $myv);
+our (
+    $chart,     $ipscidr6,      $ipv6reg,   $ipv4reg,   %config,        %ips,
+    $mobile,    $urlget,        %FORM,      $script,    $script_da,     $images,
+    $myv
+);
 
 my $slurpreg = ConfigServer::Slurp->slurpreg;
 my $cleanreg = ConfigServer::Slurp->cleanreg;
 
 # #
-#   Declare › Editable Files
+#   Declare › Vars › Editable Files
 #   
 #   List of the ignore and template files web ui allows to edit.
 # #
@@ -110,6 +113,69 @@ my @TEMPLATE_FILES  = qw(
 
 my %IGNORE_FILES    = map { $_->[ 0 ] => 1 } @IGNORE_FILES;
 my %TEMPLATE_FILES  = map { $_ => 1 } @TEMPLATE_FILES;
+
+# #
+#   Declare › CSRF › Constants
+#   
+#   CSRF (Cross-Site Request Forgery) is an attack where another site
+#   can trick a user who is logged in, into sending unwated requests
+#   to CSF. 
+#   
+#   CSF adds a token to its web forms which is checked before it
+#   allows requests that could make changes. Requests without the 
+#   correct token are blocked.
+#   
+#   CSRF_TOKEN_FILE
+#       File that CSF web ui token is saved to
+#   
+#   CSRF_DEBUG
+#       Allow additional diag prints / banner at top of page. Nothing
+#       sensitive. Can also be changed via '/etc/csf/csf.conf' with:
+#           DEBUG = "1"
+#   
+#   @ref        https://en.wikipedia.org/wiki/Cross-site_request_forgery
+# #
+
+use constant
+{
+    CSRF_TOKEN_FILE => "/var/lib/csf/ui.token",
+    CSRF_DEBUG      => 0,
+};
+
+# #
+#   Declare › CSRF › Read Only Form Actions (safe)
+#   
+#   Actions below are form actions that only SHOW info (read only).
+#   These actions are allowed to be accessed without a csrf token. 
+#   
+#   Every other action that changes something on the server has
+#   to have a valid csf_token.
+#   
+#   @note       Action 'servercheck' is listed here because viewing 
+#               the security report is readonly. 
+#   
+#               However, 'servercheck' with 'fix=services_disable'
+#               turns OFF services, which requires a valid token
+#               via csrf whenever 'fix=' is appended to the action.
+#   
+#   @note       Can be turned off by setting the following in the
+#               /etc/csf/csf.conf:
+#                   UI_CSRF = "0"
+# #
+
+my %CSRF_ACTIONS_READONLY = map { $_ => 1 } (
+    '', qw(
+        manualcheck     lfdstatus       ms_list         chart           systemstats
+        status          temp            logtail         logtailcmd      loggrep
+        loggrepcmd      readme          servercheck     rblcheck        rblcheckedit
+        cloudflareedit  cloudflare      cflist          grep            allow
+        redirect        smtpauth        reseller        dirwatch        dyndns
+        blocklists      syslogusers     logfiles        deny            templates
+        ignorefiles     conf            settings        viewlogs        sips
+        upgradelog      profiles        profilediff     viewports       fix
+        repository
+    )
+);
 
 # #
 #   Declare › HTML › Highlight
@@ -153,7 +219,7 @@ my %MAP_HTML_HIGHLIGHT =
 
 sub __
 {
-    if ( ref $_[0] eq 'GLOB' )
+    if ( ref $_[ 0 ] eq 'GLOB' )
     {
         my $fh = shift;
         print $fh @_;
@@ -170,30 +236,30 @@ sub __
 
 sub main
 {
-    my $form_ref		= shift;
-    %FORM 				= %{$form_ref};
-    $script 			= shift;
-    $script_da 			= shift;
-    $images 			= shift;
-    $myv 				= shift;
-    $config{THIS_UI} 	= shift;
-    $| 					= 1;
+    my $form_ref        = shift;
+    %FORM               = %{$form_ref};
+    $script             = shift;
+    $script_da          = shift;
+    $images             = shift;
+    $myv                = shift;
+    $config{THIS_UI}    = shift;
+    $|                  = 1;
 
     # #
     #	Date
     # #
 
-    my @t 				= localtime;
-    my $year 			= $t[ 5 ] + 1900;
+    my @t               = localtime;
+    my $year            = $t[ 5 ] + 1900;
 
     # #
     #	Load config file
     # #
 
-    my $thisui 			= $config{THIS_UI};
-    my $config 			= ConfigServer::Config->loadconfig();
-    %config 			= $config->config;
-    $config{THIS_UI} 	= $thisui;
+    my $thisui          = $config{THIS_UI};
+    my $config          = ConfigServer::Config->loadconfig();
+    %config             = $config->config;
+    $config{THIS_UI}    = $thisui;
 
     # #
     #	Get codename
@@ -205,9 +271,9 @@ sub main
     #	Get IPs
     # #
 
-    $ipscidr6 	= Net::CIDR::Lite->new;
-    $ipv4reg 	= $config->ipv4reg;
-    $ipv6reg 	= $config->ipv6reg;
+    $ipscidr6   = Net::CIDR::Lite->new;
+    $ipv4reg    = $config->ipv4reg;
+    $ipv6reg    = $config->ipv6reg;
 
     # #
     #	Cloudflare Services
@@ -255,7 +321,53 @@ sub main
         $FORM{ip} =~ s/(^\s+)|(\s+$)//g
     }
 
-    if ( ( $FORM{ip} ne "" ) and ( $FORM{ip} ne "all" ) and ( !ConfigServer::CheckIP::checkip(\$FORM{ip} ) ) )
+    # #
+    #   CSRF › Req › Check
+    #   
+    #   Skip for actions that return ajax frags (log/tail/polling):
+    #       tailcmd|logtailcmd|loggrepcmd|upgradelog|cf
+    # #
+
+    my $csrf_req_allow = &_csrf_request_allowed( );
+    if ( ( CSRF_DEBUG or ( $config{DEBUG} || 0 ) >= 1 ) and $csrf_req_allow and $FORM{action} !~ /^(?:tailcmd|logtailcmd|loggrepcmd|upgradelog|cf\w*)$/ )
+    {
+        my $act         = defined( $FORM{action} ) ? $FORM{action} : '';
+        my $needs       = ( !$CSRF_ACTIONS_READONLY{ $act } or ( $act eq 'servercheck' and defined( $FORM{fix} ) and $FORM{fix} ne '' ) );
+        my $enabled     = &_csrf_enabled( );
+        my $setting     = ( !defined( $config{UI_CSRF} ) or $config{UI_CSRF} eq '' )
+                            ? 'Setting not set <small>(default: <code>Enabled</code>)</small>'
+                            : 'Setting <small><code>' . ( $enabled ? 'enabled' : 'disabled' ) . ' ('
+                                . ConfigServer::Sanitize::html_escape( $config{UI_CSRF} ) . ')</code></small>';
+
+        # #
+        #   CSRF › Req › Debug Banner
+        #   
+        #   CSRF debug banner at the top. Just confirms status of
+        #   csrf; no secrets/tokens printed.
+        # #
+
+        print "<div class='bs-callout " . ( $enabled ? 'bs-callout-success' : 'bs-callout-warning' ) . " text-center'>"
+            . "<h4><strong>UI_CSRF</strong>: $setting &mdash; "
+            . ( !$enabled ? "token check skipped" : $needs ? "token check passed" : "page load, no token needed (saving / editing anything will require token)" ) . " "
+            . "<small>(action: <code>" . ( $act eq '' ? 'home' : ConfigServer::Sanitize::html_escape( $act ) ) . "</code>)</small></h4></div>\n";
+    }
+
+    # #
+    #   CSRF › Req › Not Allowed
+    #   
+    #   Request was blocked, token invalid/mismatch/missing.
+    # #
+
+    if ( !$csrf_req_allow )
+    {
+        print "<div class='bs-callout bs-callout-danger text-center'><h4>Request blocked: security token missing or invalid. Go back, reload the page, and try again.</h4>"
+            . "<small>action: <code>" . ConfigServer::Sanitize::html_escape( $FORM{action} ) . "</code>, token: "
+            . ( ( defined( $FORM{csf_token} ) and $FORM{csf_token} ne '' ) ? "sent but did not match" : "not sent" )
+            . "</small></div>\n";
+
+        &renderBtnReturn;
+    }
+    elsif ( ( $FORM{ip} ne "" ) and ( $FORM{ip} ne "all" ) and ( !ConfigServer::CheckIP::checkip(\$FORM{ip} ) ) )
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
     }
@@ -4108,6 +4220,11 @@ END_JS
 
     unless ($FORM{action} eq "tailcmd" or $FORM{action} =~ /^cf/ or $FORM{action} eq "logtailcmd" or $FORM{action} eq "loggrepcmd")
     {
+        # #
+        #   CSRF › Initialize
+        # #
+
+        &_csrf_init( );
 
         # #
         #	@notes          generic     loads theme switch, css, footer
@@ -4897,6 +5014,234 @@ sub resize
 </script>
 EOF
     }
+    return;
+}
+
+# #
+#	DisplayUI › CSRF › Enabled
+#   
+#   Toggle CSRF by editing /etc/csf/csf.conf with:
+#       UI_CSRF = "1"       enabled
+#       UI_CSRF = "0"       disabled
+#   
+#   Missing / empty 'UI_CSRF' setting auto enables it for protection.
+#   
+#   @params     void
+#   @return     enabled         int             CSRF status
+#                                                   0           Disabled
+#                                                   1           Enabled
+# #
+
+sub _csrf_enabled
+{
+    return 1
+        if !defined( $config{UI_CSRF} ) or $config{UI_CSRF} eq '';
+
+    return $config{UI_CSRF} ? 1 : 0;
+}
+
+# #
+#	DisplayUI › CSRF › Token
+#   
+#   Gets current, or generates new CSRF token:
+#   -   Created on the first csf web ui page load
+#   -   Use 64 hex chars from /dev/urandom.
+#   -   Stored in root only file.
+#   
+#   Delete the token file to rotate the token, any open ui pages
+#   have to be reloaded.
+#   
+#   @params     void
+#	@return     token           str             64 hex chars
+# #
+
+sub _csrf_token_get
+{
+    my $token = '';
+
+    if ( open( my $IN, '<', CSRF_TOKEN_FILE ) )
+    {
+        $token = <$IN>;
+        close( $IN );
+        $token = '' if !defined( $token );
+        chomp $token;
+    }
+
+    return $token
+        if $token =~ /\A[0-9a-f]{64}\z/;
+
+    open( my $RND, '<:raw', '/dev/urandom' ) or die "Unable to open /dev/urandom: $!";
+
+    my $bytes   = '';
+    my $got     = read( $RND, $bytes, 32 );
+
+    close( $RND );
+    die "Unable to read /dev/urandom to generate csrf token"
+        if !defined( $got ) or $got != 32;
+
+    $token = unpack( 'H*', $bytes );
+
+    # #
+    #   Write to tmp file, rename, don't allow requests to read
+    #   partial token.
+    # #
+
+    my $tmp = CSRF_TOKEN_FILE . ".$$";
+    sysopen( my $OUT, $tmp, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ), 0600 ) or die "Unable to open file: $!";
+    print $OUT "$token\n";
+    close( $OUT );
+    rename( $tmp, CSRF_TOKEN_FILE ) or die "Unable to rename file: $!";
+
+    return $token;
+}
+
+# #
+#	DisplayUI › CSRF › Check Allowed Req
+#   
+#   Check if curent form request action is allowed.
+#   
+#   -   Actions flagged as 'readonly' donn't need a token.
+#   -   Actions / forms that make changes to the server must have
+#       a valid csrf token matching the current session.
+#   
+#   @params     void
+#   @return     status          int             Req status
+#                                                   0           Token missing / invalid
+#                                                   1           Req allowed
+# #
+
+sub _csrf_request_allowed
+{
+    return 1
+        if !&_csrf_enabled( );
+
+    my $act = defined( $FORM{action} ) ? $FORM{action} : '';
+    if ( $CSRF_ACTIONS_READONLY{ $act } )
+    {
+        # #
+        #   Readonly actions don't need a csrf token. 
+        #   
+        #   @note       action 'servercheck' is listed here because viewing 
+        #               the security report is readonly. 
+        #   
+        #               However, 'servercheck' with 'fix=services_disable'
+        #               turns OFF services, which requires a valid token
+        #               via csrf whenever 'fix=' is appended to the action.
+        # #
+
+        return 1
+            if $act ne 'servercheck' or !defined( $FORM{fix} ) or $FORM{fix} eq '';
+    }
+
+    my $sent = defined( $FORM{csf_token} ) ? $FORM{csf_token} : '';
+    return 0
+        if $sent eq '';
+
+    return $sent eq &_csrf_token_get( ) ? 1 : 0;
+}
+
+# #
+#	DisplayUI › CSRF › Initialize JS
+#   
+#   Adds csf_token to:
+#       -   All forms that submit back to the same scheme/domain/port
+#           for the csf web ui site
+#       -   All links / 'data-href' on the csf web ui that has 'action='
+#       -   All jquery ajax reqs on the csf web ui that has 'action='
+#   
+#   Sets 'referrer' policy so that the token is not sent to other
+#   sites.
+# #
+
+sub _csrf_init
+{
+    return
+        if !&_csrf_enabled( );
+
+    my $token = &_csrf_token_get( );
+
+    print <<"END_CSRF_JS";
+<script>
+( function ( )
+{
+    var csf_token = '$token';
+
+    function csf_local( u )
+    {
+        try
+        {
+            return new URL( u, window.location.href ).origin === window.location.origin;
+        }
+        catch ( e )
+        {
+            return false;
+        }
+    }
+
+    function csf_addtoken( u )
+    {
+        if ( !u || u.indexOf( 'action=' ) === -1 || /[?&]csf_token=/.test( u ) || !csf_local( u ) )
+            return u;
+
+        var hash    = '';
+        var pos     = u.indexOf( '#' );
+        if ( pos !== -1 )
+        {
+            hash    = u.slice( pos );
+            u       = u.slice( 0, pos );
+        }
+
+        return u + ( u.indexOf( '?' ) === -1 ? '?' : '&' ) + 'csf_token=' + csf_token + hash;
+    }
+
+    function csf_stamp( )
+    {
+        var meta     = document.createElement( 'meta' );
+        meta.name    = 'referrer';
+        meta.content = 'same-origin';
+
+        ( document.head || document.documentElement ).appendChild( meta );
+
+        document.querySelectorAll( 'form' ).forEach( function ( f )
+        {
+            if ( f.querySelector( 'input[name="csf_token"]' ) )
+                return;
+
+            if ( !csf_local( f.getAttribute( 'action' ) || window.location.href ) )
+                return;
+
+            var i   = document.createElement( 'input' );
+            i.type  = 'hidden';
+            i.name  = 'csf_token';
+            i.value = csf_token;
+
+            f.appendChild( i );
+        });
+
+        document.querySelectorAll( 'a[href*="action="]' ).forEach( function ( a )
+        {
+            a.setAttribute( 'href', csf_addtoken( a.getAttribute( 'href' ) ) );
+        });
+
+        document.querySelectorAll( '[data-href*="action="]' ).forEach( function ( b )
+        {
+            b.setAttribute( 'data-href', csf_addtoken( b.getAttribute( 'data-href' ) ) );
+        });
+    }
+
+    if ( window.jQuery )
+    {
+        window.jQuery.ajaxPrefilter( function ( opts ) { opts.url = csf_addtoken( opts.url ); } );
+    }
+
+    if ( document.readyState === 'loading' )
+        document.addEventListener( 'DOMContentLoaded', csf_stamp );
+    else
+        csf_stamp( );
+})();
+</script>
+END_CSRF_JS
+
     return;
 }
 
