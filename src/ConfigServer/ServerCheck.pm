@@ -1034,7 +1034,7 @@ sub check_firewall
         {
             addline(
                 ( IS_DEBUG ? 1 : 0 ),
-                "Service: CSF OK",
+                "Service: CSF Version",
                 "You are running the latest version: <code>$ver_local</code>"
             );
         }
@@ -1602,6 +1602,47 @@ sub check_webui
             "<div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-red'>NOW</div> <div style='display: inline;vertical-align: middle;'><code>" . CSF_CONF . "</code> › <code style='white-space: wrap;'>UI_CHILDREN = \"$config{UI_CHILDREN}\"</code></div></div>"
         );
     }
+
+    # #
+    #   Firewall › Webui CSRF Protection
+    #   
+    #   Missing / empty UI_CSRF enables protection automatically.
+    #   Only an explicit value of 0 disables it.
+    # #
+
+    $status = 0;
+
+    my $ui_csrf_enabled = 1;
+    if ( defined( $config{UI_CSRF} ) and $config{UI_CSRF} eq '0' )
+    {
+        $ui_csrf_enabled = 0;
+        $status          = 1;
+    }
+
+    my $ui_csrf_now = 'missing (enabled)';
+    if ( defined( $config{UI_CSRF} ) )
+    {
+        $ui_csrf_now = $config{UI_CSRF} eq '' ? 'empty (enabled)' : $config{UI_CSRF};
+    }
+
+    my $msg = $ui_csrf_enabled
+        ? "CSRF protection is enabled. Requests that make changes must include the correct security token."
+        : "CSRF protection is disabled. Another website could trick a logged-in administrator into sending unwanted requests to CSF.";
+
+    my $def_UI_CSRF = ConfigServer::Config::getdefault( 'UI_CSRF' );
+    if ( !defined( $def_UI_CSRF ) or $def_UI_CSRF eq '' )
+    {
+        $def_UI_CSRF = '1';
+    }
+
+    addline(
+        ( IS_DEBUG ? 1 : $status ),
+        "Web: Enable UI_CSRF",
+        "$msg " .
+        "Enable this setting unless it conflicts with CSRF protection provided by your control panel." .
+        "<div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-grey'>DEFAULT</div> <div style='display: inline;vertical-align: middle;'><code>" . CSF_CONF . "</code> › <code style='white-space: wrap;'>UI_CSRF = \"$def_UI_CSRF\"</code></div></div>" .
+        "<div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-red'>NOW</div> <div style='display: inline;vertical-align: middle;'><code>" . CSF_CONF . "</code> › <code style='white-space: wrap;'>UI_CSRF = \"$ui_csrf_now\"</code></div></div>"
+    );
 }
 
 # #
