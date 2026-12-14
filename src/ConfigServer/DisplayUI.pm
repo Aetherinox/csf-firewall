@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.12.2026
+#   @updated            12.14.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -1346,23 +1346,68 @@ EOF
     }
     elsif ( $FORM{action} eq "servercheck" )
     {
-        if ( $FORM{fix} eq "services_disable" )
-        {
-            my ( $disabled, $failed ) 	= ConfigServer::ServerCheck::services_disable_automatic();
-            my $disabled_list 			= ConfigServer::Sanitize::html_escape( join( ", ", @{$disabled} ) );
-            my $failed_list   			= ConfigServer::Sanitize::html_escape( join( ", ", @{$failed} ) );
+        # #
+        #   Services › Disable › Step 1
+        #   
+        #   Show what will be stopped, ask for confimation.
+        #   Nothing stopped until second form is submitted.
+        # #
 
-            if ( @{$failed} )
+        if ( $FORM{fix} eq "services_disable" and ( $FORM{services_confirm} // "" ) ne "1" )
+        {
+            my ( $services_stop )   = ConfigServer::ServerCheck::services_disable_automatic( 1 );
+            my $services_stop_list  = ConfigServer::Sanitize::html_escape( join( ", ", @{$services_stop} ) );
+            my $verbo_field         = $FORM{verbose} ? "<input type='hidden' name='verbose' value='1'>" : "";
+
+            if ( @{$services_stop} )
             {
-                print "<div class='bs-callout bs-callout-warning'>Attempted to disable services. Disabled: <b>$disabled_list</b>. Failed: <b>$failed_list</b></div>\n";
-            }
-            elsif ( @{$disabled} )
-            {
-                print "<div class='bs-callout bs-callout-success'>Disabled services: <b>$disabled_list</b></div>\n";
+                print "<div class='bs-callout bs-callout-warning'>The following services will be <b>stopped</b> and <b>disabled</b>: <b>$services_stop_list</b><br><br>"
+                    . "<form action='$script' method='post' style='display:inline'>"
+                    . "<input type='hidden' name='action' value='servercheck'>"
+                    . "<input type='hidden' name='fix' value='services_disable'>"
+                    . "<input type='hidden' name='services_confirm' value='1'>"
+                    . $verbo_field
+                    . "<input type='submit' class='btn btn-danger' value='Yes, Stop and Disable'></form> "
+                    . "<form action='$script' method='post' style='display:inline'>"
+                    . "<input type='hidden' name='action' value='servercheck'>"
+                    . $verbo_field
+                    . "<input type='submit' class='btn btn-default' value='Cancel'></form></div>\n";
             }
             else
             {
-                print "<div class='bs-callout bs-callout-info'>No matching enabled services found to disable</div>\n";
+                print "<div class='bs-callout bs-callout-info'>No services can be disabled automatically</div>\n";
+            }
+        }
+
+        # #
+        #   Services › Disable › Step 2
+        #   
+        #   User confirmed; stop and disable services.
+        # #
+
+        elsif ( $FORM{fix} eq "services_disable" )
+        {
+            my ( $disabled, $failed, $manual )  = ConfigServer::ServerCheck::services_disable_automatic( );
+            my $services_list_disabled          = ConfigServer::Sanitize::html_escape( join( ", ", @{$disabled} ) );
+            my $services_list_failed            = ConfigServer::Sanitize::html_escape( join( ", ", @{$failed} ) );
+
+            if ( @{$failed} )
+            {
+                print "<div class='bs-callout bs-callout-warning'>Attempted to disable services. Disabled: <b>$services_list_disabled</b>. Failed: <b>$services_list_failed</b></div>\n";
+            }
+            elsif ( @{$disabled} )
+            {
+                print "<div class='bs-callout bs-callout-success text-center'>Disabled services: <b>$services_list_disabled</b></div>\n";
+            }
+            else
+            {
+                print "<div class='bs-callout bs-callout-info text-center'>No matching enabled services found to disable</div>\n";
+            }
+
+            if ( ref( $manual ) eq 'ARRAY' and @{$manual} )
+            {
+                my $manual_list = ConfigServer::Sanitize::html_escape( join( ", ", @{$manual} ) );
+                print "<div class='bs-callout bs-callout-info'>Not changed; these may be needed by your server, review them yourself: <b>$manual_list</b></div>\n";
             }
         }
 
@@ -4102,7 +4147,7 @@ EOF
         __ 							"<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/about' class='btn btn-default' style='width: 200px;'>Insiders Channel</a></td><td style='width:100%'><div id='insiders-status'>Checking status ... </div></td></tr>\n";
                                     if ( ConfigServer::License::portal_enabled( license => $config{SPONSOR_LICENSE} ) )
                                     {
-        __ 							    "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'>Open the sponsor portal</td></tr>\n";
+        __ 							    "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'><a href='javascript:fillfield(\"ignoreip\",\"$ENV{REMOTE_ADDR}\")'><span class='glyphicon glyphicon-info-sign' style='font-size:1.3em;top:0;vertical-align:middle;padding-right:5px;' data-tooltip='tooltip' title='External Sponsor Portal provided as a thank you to sponsors. No CSF features are paywalled.'></span></a> Access to server diagnostics, port scanning, IP reputation, security checks, and more, with zero logging.</td></tr>\n";
                                     }
         __						"</table>\n";
         __ 					"</form>\n";
