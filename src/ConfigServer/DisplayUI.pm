@@ -239,7 +239,8 @@ sub main
     {
         print "<div>\n";
 
-        my ( $can_upgrade, $resp ) = &version_manual($myv);
+        my ( $can_upgrade, $resp )  = &version_manual( $myv );
+        $resp                       = ConfigServer::Sanitize::html_escape( $resp );
 
         print "<div>Gathering results</div>\n\n";
 
@@ -412,18 +413,18 @@ sub main
             }
             if ($time < 1)
             {
-                $time = "<1";
+                $time = "&lt;1";
             }
             else
             {
-                my $days = int($time/(24*60*60) );
-                my $hours = ($time/(60*60) )%24;
-                my $mins = ($time/60)%60;
-                my $secs = $time%60;
-                $days = $days < 1 ? '' : $days .'d ';
-                $hours = $hours < 1 ? '' : $hours .'h ';
-                $mins = $mins < 1 ? '' : $mins . 'm ';
-                $time = $days . $hours . $mins . $secs . 's'; 
+                my $days    = int($time/(24*60*60) );
+                my $hours   = ($time/(60*60) )%24;
+                my $mins    = ($time/60)%60;
+                my $secs    = $time%60;
+                $days       = $days < 1 ? '' : $days .'d ';
+                $hours      = $hours < 1 ? '' : $hours .'h ';
+                $mins       = $mins < 1 ? '' : $mins . 'm ';
+                $time       = $days . $hours . $mins . $secs . 's'; 
             }
             print "<tr><td style='white-space: nowrap;'><a class='btn btn-success' href='$script?action=temprmd&ip=$ip' data-tooltip='tooltip' title='Unblock $ip'><span class='glyphicon glyphicon-ok-circle'></span></a> \n";
             print "<a class='btn btn-danger' href='$script?action=temptoperm&ip=$ip' data-tooltip='tooltip' title='Permanently block $ip'><span class='glyphicon glyphicon-ban-circle'></span></a></td>\n";
@@ -460,18 +461,18 @@ sub main
             }
             if ($time < 1)
             {
-                $time = "<1";
+                $time = "&lt;1";
             }
             else
             {
-                my $days = int($time/(24*60*60) );
-                my $hours = ($time/(60*60) )%24;
-                my $mins = ($time/60)%60;
-                my $secs = $time%60;
-                $days = $days < 1 ? '' : $days .'d ';
-                $hours = $hours < 1 ? '' : $hours .'h ';
-                $mins = $mins < 1 ? '' : $mins . 'm ';
-                $time = $days . $hours . $mins . $secs . 's'; 
+                my $days    = int($time/(24*60*60) );
+                my $hours   = ($time/(60*60) )%24;
+                my $mins    = ($time/60)%60;
+                my $secs    = $time%60;
+                $days       = $days < 1 ? '' : $days .'d ';
+                $hours      = $hours < 1 ? '' : $hours .'h ';
+                $mins       = $mins < 1 ? '' : $mins . 'm ';
+                $time       = $days . $hours . $mins . $secs . 's'; 
             }
             print "<tr><td style='white-space: nowrap;'><a class='btn btn-success' href='$script?action=temprma&ip=$ip' data-tooltip='tooltip' title='Remove $ip'><span class='glyphicon glyphicon-ok-circle'></span></a> \n";
             print "<td>ALLOW</td><td>$ip</td><td>$port</td><td>$inout</td><td>$time</td><td>$message</td></tr>\n";
@@ -651,14 +652,14 @@ sub main
                 push @globfiles, $file
             }
 
-            foreach my $globfile (@globfiles)
+            foreach my $globfile ( @globfiles )
             {
-                if (-f $globfile)
+                if ( -f $globfile )
                 {
                     my $size = int( (stat($globfile) )[7]/1024);
                     $options .= "<option value='$cnt'";
                     if ($globfile eq "/var/log/lfd.log") {$options .= " selected"}
-                    $options .= ">$globfile ($size kb)</option>\n";
+                    $options .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
                     $cnt++;
                 }
             }
@@ -808,7 +809,7 @@ EOF
 
         if ( -z $logfile )
         {
-            print "<---- $logfile is currently empty ---->";
+            print "&lt;---- " . ConfigServer::Sanitize::html_escape( $logfile ) . " is currently empty ----&gt;";
         }
         else
         {
@@ -911,7 +912,7 @@ EOF
                     my $size = int( (stat($globfile) )[7]/1024);
                     $options .= "<option value='$cnt'";
                     if ($globfile eq "/var/log/lfd.log") {$options .= " selected"}
-                    $options .= ">$globfile ($size kb)</option>\n";
+                    $options .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
                     $cnt++;
                 }
             }
@@ -1064,7 +1065,7 @@ EOF
 
         if (-z $logfile)
         {
-            print "<---- $logfile is currently empty ---->";
+            print "&lt;---- " . ConfigServer::Sanitize::html_escape( $logfile ) . " is currently empty ----&gt;";
         }
         else
         {
@@ -1084,7 +1085,7 @@ EOF
                     {
                         foreach my $file (glob $logfile."\*")
                         {
-                            print "\nSearching $file:\n";
+                            print "\nSearching " . ConfigServer::Sanitize::html_escape( $file ) . ":\n";
                             alarm($timeout);
                             my ($childin, $childout);
                             my $pid = IPC::Open3::open3($childin, $childout, $childout,$grepbin,@cmd,$file);
@@ -2463,7 +2464,11 @@ EOD
         foreach my $key (keys %newconfig)
         {
             my ( $insane,$range,$default) = ConfigServer::Sanity::sanity( $key,$newconfig{$key});
-            if ( $insane) {print "<br>WARNING: $key sanity check. $key = \"$newconfig{$key}\". Recommended range: $range (Default: $default)\n"}
+            if ( $insane )
+            {
+                my $val_html = ConfigServer::Sanitize::html_escape( $newconfig{$key} );
+                print "<br>WARNING: $key sanity check. $key = \"$val_html\". Recommended range: $range (Default: $default)\n";
+            }
         }
 
         print "<div>Changes saved. You should restart both csf and lfd.</div>\n";
@@ -2650,6 +2655,10 @@ EOD
             {
                 my $ip = $1;
                 $ip =~ s/\_/\./g;
+
+                next
+                    if !ConfigServer::CheckIP::checkip( \$ip );
+
                 print $OUT "$ip\n";
             }
         }
@@ -3015,7 +3024,7 @@ EOF
         while (<$childout>)
         {
             $_ =~ s/\[|\]//g;
-            my ( $var,$p1,$p2) = split(/\s+/,$_);
+            my ( $var, $p1, $p2 ) = map { ConfigServer::Sanitize::html_escape( $_ ) } split( /\s+/, $_ );
             if ( $var eq "" ) {
                 next;
             }
@@ -3635,7 +3644,8 @@ EOF
         #	resp        str     upgrade status or version
         # #
 
-        my ( $can_upgrade, $resp ) = &version_get( "csf", $myv );
+        my ( $can_upgrade, $resp )  = &version_get( "csf", $myv );
+        $resp                       = ConfigServer::Sanitize::html_escape( $resp );
         if ( $can_upgrade )
         {
             print "<tr><td><button name='action' value='upgrade' type='submit' class='btn btn-default' style='width: 200px;'>Upgrade csf</button></td><td style='width:100%'><b>A new version of csf (v$resp) is available. Upgrading will retain your settings<br><a href='https://$config{DOWNLOADSERVER}/csf/changelog.txt' target='_blank'>View ChangeLog</a></b></td></tr>\n";
