@@ -259,7 +259,11 @@ sub main
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
     }
-    elsif ( ( $FORM{action} eq "ignorefiles" or $FORM{action} eq "saveignorefiles" ) and ( !defined( $FORM{ignorefile} )or !exists( $IGNORE_FILES{ $FORM{ignorefile} } ) ) )
+    elsif ( $FORM{action} eq "qignore" and ( $FORM{ip} eq "" or $FORM{ip} eq "all" ) )
+    {
+        print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
+    }
+    elsif ( ( $FORM{action} eq "ignorefiles" or $FORM{action} eq "saveignorefiles" ) and ( !defined( $FORM{ignorefile} ) or !exists( $IGNORE_FILES{ $FORM{ignorefile} } ) ) )
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{ignorefile} ) . "] is not a valid file";
     }
