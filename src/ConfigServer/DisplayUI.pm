@@ -1514,7 +1514,7 @@ EOF
     elsif ($FORM{action} eq "qignore")
     {
         print "<div><p>Ignoring $FORM{ip}...\n";
-        open (my $OUT, ">>", "/etc/csf/csf.ignore");
+        open ( my $OUT, ">>", "/etc/csf/csf.ignore" ) or die "Unable to open ignore file: $!";
         flock ( $OUT, Fcntl::LOCK_EX( ) );
         print $OUT "$FORM{ip}\n";
         close ($OUT);
