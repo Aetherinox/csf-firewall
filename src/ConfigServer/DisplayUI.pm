@@ -2499,7 +2499,7 @@ EOD
                 }
                 else
                 {
-                    my $val = defined( $FORM{$name} ) ? $FORM{$name} : '';
+                    my $val = defined( $FORM{$name} ) ? $FORM{$name} : $end;
                     $val    =~ s/["\r\n]//g;
 
                     print   $OUT "$start= \"$val\"\n";
