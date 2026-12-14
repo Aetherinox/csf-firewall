@@ -1126,6 +1126,7 @@ EOF
                     {
                         foreach my $file (glob $logfile."\*")
                         {
+                            $total = 0;
                             print "\nSearching " . ConfigServer::Sanitize::html_escape( $file ) . ":\n";
                             alarm($timeout);
                             my ($childin, $childout);
