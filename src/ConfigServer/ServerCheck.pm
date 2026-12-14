@@ -104,6 +104,15 @@ use constant
 #   
 #   These services can be shut down via CSF's web ui, first requires
 #   user to confirm shutdown before actually doing it.
+#   
+#   View Unused (RHEL):
+#       sudo dnf list --autoremove
+#       sudo dnf repoquery --unneeded
+#   
+#   List Services:
+#       systemctl list-units --type=service --state=running --no-pager
+#       systemctl list-units --type=service --all --state=inactive --no-pager
+#       systemctl list-unit-files --type=service --state=disabled --no-pager
 # #
 
 my @SERVICES_OPTIONAL =
@@ -114,7 +123,8 @@ my @SERVICES_OPTIONAL =
     "gssproxy",         "hidd",                 "iiim",             "ksmtuned",     "mDNSResponder",
     "ModemManager",     "nfslock",              "nifd",             "packagekit",   "pcscd",
     "portreserve",      "pulseaudio",           "qpidd",            "rpcbind",      "rpcidmapd",
-    "saslauthd",        "sbadm",                "wpa_supplicant",   "xfs",          "xinetd"
+    "saslauthd",        "sbadm",                "wpa_supplicant",   "xfs",          "xinetd",
+    "woff2",            "rexec",                "apport",           "zeitgeist"
 );
 
 # #
@@ -1606,8 +1616,8 @@ sub check_webui
     # #
     #   Firewall › Webui CSRF Protection
     #   
-    #   Missing / empty UI_CSRF enables protection automatically.
-    #   Only an explicit value of 0 disables it.
+    #   Missing / empty setting UI_CSRF auto enables protection.
+    #   Only explicit value of "0" disables it.
     # #
 
     $status = 0;
