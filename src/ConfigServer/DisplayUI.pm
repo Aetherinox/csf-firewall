@@ -1060,8 +1060,17 @@ EOF
         {
             push @cmd, "-E"
         }
+         
+        # #
+        #   -e PATTERNS, --regexp=PATTERNS
+        #       Use PATTERNS as the patterns. used to protect pattern
+        #       beginning with '-'.
+        #   
+        #   @ref        https://man7.org/linux/man-pages/man1/grep.1.html
+        #   @note       '-e' or '--' work.
+        # #
 
-        push @cmd, $FORM{grep};
+        push @cmd, "-e", "$FORM{grep}";
 
         if (-z $logfile)
         {
