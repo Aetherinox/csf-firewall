@@ -6423,6 +6423,9 @@ sub report
     push @tests_run, qw( check_mail check_apache check_nginx check_php )
         if ( (! $config{DNSONLY} && ! $config{GENERIC}) || $config{DIRECTADMIN} || IS_DEBUG );
 
+    push @tests_run, 'check_whm'
+        if ( ( $codename eq 'cpanel' && !$config{DNSONLY} && !$config{GENERIC} ) || IS_DEBUG );
+
     push @tests_run, 'check_directadmin'
         if ( $config{DIRECTADMIN} || IS_DEBUG );
 
