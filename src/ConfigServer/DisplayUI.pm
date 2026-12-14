@@ -80,6 +80,38 @@ my $slurpreg = ConfigServer::Slurp->slurpreg;
 my $cleanreg = ConfigServer::Slurp->cleanreg;
 
 # #
+#   Declare › Editable Files
+#   
+#   List of the ignore and template files web ui allows to edit.
+# #
+
+my @IGNORE_FILES =
+(
+    [ 'csf.ignore',     'IP Blocking' ],
+    [ 'csf.pignore',    'Process Tracking' ],
+    [ 'csf.fignore',    'Directory Watching' ],
+    [ 'csf.signore',    'Script Alert' ],
+    [ 'csf.rignore',    'Reverse DNS lookup' ],
+    [ 'csf.suignore',   'Superuser check' ],
+    [ 'csf.mignore',    'RT_LOCALRELAY' ],
+    [ 'csf.logignore',  'Log Scanner' ],
+    [ 'csf.uidignore',  'User ID Tracking' ],
+);
+
+my @TEMPLATE_FILES  = qw(
+                            alert.txt               tracking.txt            connectiontracking.txt      processtracking.txt
+                            accounttracking.txt     usertracking.txt        sshalert.txt                webminalert.txt
+                            sualert.txt             sudoalert.txt           uialert.txt                 cpanelalert.txt
+                            scriptalert.txt         filealert.txt           watchalert.txt              loadalert.txt
+                            resalert.txt            integrityalert.txt      exploitalert.txt            relayalert.txt
+                            portscan.txt            uidscan.txt             permblock.txt               netblock.txt
+                            queuealert.txt          logfloodalert.txt       logalert.txt                modsecipdbcheck.txt
+                        );
+
+my %IGNORE_FILES    = map { $_->[ 0 ] => 1 } @IGNORE_FILES;
+my %TEMPLATE_FILES  = map { $_ => 1 } @TEMPLATE_FILES;
+
+# #
 #   Declare › HTML › Highlight
 #   
 #   When a user clicks "Firewall Configuration" within the CSF web ui,
@@ -227,11 +259,11 @@ sub main
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP/CIDR";
     }
-    elsif ( ( $FORM{ignorefile} ne "" ) and ( $FORM{ignorefile} =~ /[^\w\.]/ ) )
+    elsif ( ( $FORM{action} eq "ignorefiles" or $FORM{action} eq "saveignorefiles" ) and ( !defined( $FORM{ignorefile} )or !exists( $IGNORE_FILES{ $FORM{ignorefile} } ) ) )
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{ignorefile} ) . "] is not a valid file";
     }
-    elsif ( ( $FORM{template} ne "" ) and ( $FORM{template} =~ /[^\w\.]/ ) )
+    elsif ( ( $FORM{action} eq "templates" or $FORM{action} eq "savetemplates" ) and ( !defined( $FORM{template} ) or !exists( $TEMPLATE_FILES{ $FORM{template} } ) ) )
     {
         print "[" . ConfigServer::Sanitize::html_escape( $FORM{template} ) . "] is not a valid file";
     }
@@ -3753,21 +3785,19 @@ EOF
         __ 		"<tr><td><form action='$script' method='post'><input type='hidden' name='action' value='lfdstatus'><input type='submit' class='btn btn-default' style='width: 200px;' value='lfd Status'></form></td><td style='width:100%'>Display lfd status</td></tr>\n";
         __ 		"<tr><td><form action='$script' method='post'><input type='hidden' name='action' value='lfdrestart'><input type='submit' class='btn btn-default' style='width: 200px;' value='lfd Restart'></form></td><td style='width:100%'>Restart lfd</td></tr>\n";
         __ 		"<tr><td style='white-space: nowrap;'><form action='$script' method='post'><input type='hidden' name='action' value='ignorefiles'><select name='ignorefile'>\n";
-        __ 		"<option value='csf.ignore'>csf.ignore - IP Blocking</option>\n";
-        __ 		"<option value='csf.pignore'>csf.pignore, Process Tracking</option>\n";
-        __ 		"<option value='csf.fignore'>csf.fignore, Directory Watching</option>\n";
-        __ 		"<option value='csf.signore'>csf.signore, Script Alert</option>\n";
-        __ 		"<option value='csf.rignore'>csf.rignore, Reverse DNS lookup</option>\n";
-        __ 		"<option value='csf.suignore'>csf.suignore, Superuser check</option>\n";
-        __ 		"<option value='csf.mignore'>csf.mignore, RT_LOCALRELAY</option>\n";
-        __ 		"<option value='csf.logignore'>csf.logignore, Log Scanner</option>\n";
-        __ 		"<option value='csf.uidignore'>csf.uidignore, User ID Tracking</option>\n";
+                foreach my $ign ( @IGNORE_FILES )
+                {
+        __          "<option value='$ign->[0]'>$ign->[0], $ign->[1]</option>\n"
+                }
         __ 		"</select> <input type='submit' class='btn btn-default' value='Edit'></form></td><td style='width:100%'>Edit lfd ignore file</td></tr>\n";
         __ "<tr><td><form action='$script' method='post'><button name='action' value='dirwatch' type='submit' class='btn btn-default' style='width: 200px;'>lfd Directory File Watching</button></form></td><td style='width:100%'>Edit the Directory File Watching file (csf.dirwatch) - all listed files and directories will be watched for changes by lfd</td></tr>\n";
         __ "<tr><td><form action='$script' method='post'><button name='action' value='dyndns' type='submit' class='btn btn-default' style='width: 200px;'>lfd Dynamic DNS</button></form></td><td style='width:100%'>Edit the Dynamic DNS file (csf.dyndns) - all listed domains will be resolved and allowed through the firewall</td></tr>\n";
         __ "<tr><td><form action='$script' method='post'><select name='template'>\n";
 
-        foreach my $tmp ("alert.txt","tracking.txt","connectiontracking.txt","processtracking.txt","accounttracking.txt","usertracking.txt","sshalert.txt","webminalert.txt","sualert.txt","sudoalert.txt","uialert.txt","cpanelalert.txt","scriptalert.txt","filealert.txt","watchalert.txt","loadalert.txt","resalert.txt","integrityalert.txt","exploitalert.txt","relayalert.txt","portscan.txt","uidscan.txt","permblock.txt","netblock.txt","queuealert.txt","logfloodalert.txt","logalert.txt","modsecipdbcheck.txt") {print "<option>$tmp</option>\n"}
+        foreach my $tmp ( @TEMPLATE_FILES )
+        {
+            print "<option>$tmp</option>\n"
+        }
 
         __ "</select> <button name='action' value='templates' type='submit' class='btn btn-default'>Edit</button></form></td><td style='width:100%'>Edit email alert templates. See Firewall Information for details of each file</td></tr>\n";
         __ "<tr><td><form action='$script' method='post'><button name='action' value='logfiles' type='submit' class='btn btn-default' style='width: 200px;'>lfd Log Scanner Files</button></form></td><td style='width:100%'>Edit the Log Scanner file (csf.logfiles) - Scan listed log files for log lines and periodically send a report</td></tr>\n";
