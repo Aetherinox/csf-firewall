@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.26.2026
+#   @updated            12.13.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -23,204 +23,338 @@
 #   
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
+#   
+#   @commands       Load module directly:
+#                       sudo perl -I. ConfigServer/Sanitize.pm
+#   
+#                   Check module for syntax errors:
+#                       sudo  perl -I. -c ConfigServer/Sanitize.pm
+#   
+#                   Module docs:
+#                       perldoc -T ConfigServer/Sanitize.pm
+#   
+#                   Run test suite:
+#                       sudo prove -I. -v tests/Sanitize.t
 # #
+
+## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef)
 
 =head1 NAME
 
-ConfigServer::Sanitize - Sanitize strings and html output
+ConfigServer::Sanitize - Escape and clean text for html and urls
 
-=head1 TESTING
+=head1 SYNOPSIS
 
-Compare uri_escape implementations:
+    use ConfigServer::Sanitize ( );
 
-    perl -I "/usr/local/csf/lib" -e '
-    use ConfigServer::Sanitize ();
-    use ConfigServer::Perl::URI ();
+    ConfigServer::Sanitize::html_escape( '<b>"CSFTest"</b>' );  # &lt;b&gt;&quot;CSFTest&quot;&lt;/b&gt;
+    ConfigServer::Sanitize::html_safe( '<b>ok</b><script>' );   # <b>ok</b>&lt;script&gt;
+    ConfigServer::Sanitize::strip_ansi( "\e[31mError\e[0m" );   # Error
+    ConfigServer::Sanitize::uri_escape( 'a=b&c' );              # a%3Db%26c
 
-    my $test = "sanitize=config&server fw";
+=head1 FUNCTIONS
 
-    print "Sanitize: " . ConfigServer::Sanitize::uri_escape($test) . "\n";
-    print "URI:      " . ConfigServer::Perl::URI::uri_escape($test) . "\n";
+=over 4
 
-    print(
-        ConfigServer::Sanitize::uri_escape($test)
-            eq ConfigServer::Perl::URI::uri_escape($test)
-        ? "MATCH\n"
-        : "MISMATCH\n"
-    );
-    '
+=item html_escape( $text, [ $chars ] )
 
+Escapes the characters & < > " ' as html entities. The optional C<$chars> picks which one to escape.
+
+=item html_safe( $text )
+
+Escape html, but keep tags listed in C<%MAP_HTML_WHITELIST_TAGS>.
+
+=item strip_ansi( $text )
+
+Remove terminal colors and styles.
+
+=item uri_escape( $text )
+
+Percent-encode text for use in a url.
+
+=back
 
 =cut
 
 # #
-#	@package		ConfigServer::Sanitize
-#	@desc			In-house uri_sanitize
+#   Declare › Package
 # #
 
-## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef)
 package ConfigServer::Sanitize;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use lib '/usr/local/csf/lib';
 use Carp;
 
-use Exporter 		qw(import);
-our $VERSION 		= '5.35';
-our @ISA			= qw(Exporter);
-our @EXPORT_OK		= qw(html_safe html_escape uri_escape strip_ansi);
+# #
+#	Declare › Export
+# #
+
+use Exporter    qw( import );
+our @ISA         = qw( Exporter );
+our @EXPORT_OK   = qw( html_safe html_escape uri_escape strip_ansi );
+
+# #
+#   Declare › Version
+# #
+
+our $VERSION    = '16.02';
 
 # #
 #   Sanitize › HTML › Whitelisted Tags / Attribs
-#	
-#	Tag only (attrib => 1)		allow tags only; no attribs.
-#	Tags w/ attrib hash			allow tags with specific attribs.
-#	
-#	@assoc		ConfigServer::Sanitize::html_safe
-#	@usage		b => 1,							'bold' tag alloweed; no attribs allowed
-#				span => { class => 1 },			'span' tag allowed; 'class' attrib allowed
+#   
+#   Tag only ( attrib => 1 )    allow tags only; no attribs.
+#   Tags w/ attrib hash         allow tags with specific attribs.
+#   
+#   @usage      b => 1,                         'bold' tag alloweed; no attribs allowed
+#               span => { class => 1 },         'span' tag allowed; 'class' attrib allowed
 # #
 
-my %HTML_WHITELIST_TAGS = (
-    b		=> 1,
-    u		=> 1,
-    i		=> 1,
-    em		=> 1,
-    strong	=> 1,
-    code	=> 1,
-    span	=> { class => 1 },
+my %MAP_HTML_WHITELIST_TAGS =
+(
+    u       => 1,
+    i       => 1,
+    em      => 1,
+    b       => 1,
+    strong  => 1,
+    code    => 1,
+    span    => { class => 1 },
 );
 
 # #
 #   Sanitize › HTML › Safe
-#	
-#	When displaying information on the settings page; certain settings may contain 
-#	html for emphasis.  
-#	 
-#	Escapes html sensitive chars ( &, <, > ), and ensures only certain  
-#		tags and attribs are allowed. onclick, onerror, etc are stripped. 
-#	Restores tags / attribs listed in HTML_WHITELIST_TAGS
-#	
-#	@package	ConfigServer::Sanitize
-#   @usage      my $safe = html_safe( "<b>bold</b> <script>alert(1)</script>" );
-#					# returns: <b>bold</b> &lt;script&gt;alert(1)&lt;/script&gt;
-#   @scope      public
-#   @param      line        str                     text to sanitize
-#   @return                 str                     sanitized text
+#   
+#   Allows small list of html tags for formatting text in
+#   DisplayUI.pm. More visually appealing for users modiying their
+#   csf.conf.
+#   
+#   Only allow html tags mapped in whitelist:
+#       MAP_HTML_WHITELIST_TAGS
+#   
+#   Html tags not in whitelist display as plain text.
+#   Attribs not in whitelist are removed.
+#   
+#   Rule per attrib:
+#       class => 1                      any value, escaped
+#       class => { safe => 1, ... }     only listed names kept
+#   
+#   @param      line            str             Text with html
+#   @return     safe            str             Safe text (only approved html)
 # #
 
 sub html_safe
 {
-    my ($line) = @_;
+    my ( $line ) = @_;
 
-    # #
-    #	escape
-    # #
+    return ''
+        if !defined( $line );
 
-    $line =~ s/&/&amp;/g;
-    $line =~ s/</&lt;/g;
-    $line =~ s/>/&gt;/g;
+    my $attr_re     = qr/[^\s"'<>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>`=]+))?/;
+    my $out         = '';
+    my @tags_open;
+    my %tags_closed;    # tags closed early by parent closing tag
 
-    # #
-    #	restore allowed tags
-    # #
-
-    foreach my $tag ( keys %HTML_WHITELIST_TAGS )
+    while ( 1 )
     {
-        my $allowed = $HTML_WHITELIST_TAGS{$tag};
-        
-        if ( ref($allowed) eq 'HASH' )
+        # #
+        #   Opening tag:
+        #       <tag>  or  <tag attrib="val" ...>
+        # #
+
+        if ( $line =~ /\G(<([a-zA-Z][a-zA-Z0-9]*)((?:\s+$attr_re)*)(\s*)>)/gc )
         {
             # #
-            #	tag: allow specific attribs
-            #	
-            #	Regex sub; run replacement code
+            #   $full   = '<span class="safe" >';
+            #   $tag    = 'span';
+            #   $attrs  = ' class="safe"';
+            #   $space  = ' ';
             # #
-            
-            $line =~ s{&lt;($tag)(\s+[^&]+?)&gt;}{
-                my $tagname			= $1;
-                my $attrib_escape	= $2;
 
-                # unescape the attribs portion to parse
-                $attrib_escape =~ s/&amp;/&/g;
-                $attrib_escape =~ s/&lt;/</g;
-                $attrib_escape =~ s/&gt;/>/g;
-                $attrib_escape =~ s/&quot;/"/g;
+            my ( $full, $tag, $attrs, $space ) = ( $1, $2, $3, $4 );
+            my $allowed = $MAP_HTML_WHITELIST_TAGS{ lc( $tag ) };
 
-                # extract safe attribs
-                my @attrib_safe;
-                while ( $attrib_escape =~ /(\w+)\s*=\s*["']([^"']*)["']/g )
-                {
-                    my ( $attr_name, $attr_val ) = ( lc($1), $2 );
+            # #
+            #   Unlisted tag, tag that allows no attribs, but has attribs/spaces.
+            # #
 
-                    # skip dangerous attribs
-                    next if $attr_name =~ /^on/i;                    # event handlers
-                    next if $attr_name eq 'style';                   # css injection
-                    next if $attr_name eq 'href' && $attr_val =~ /^\s*javascript:/i;
-                    next if $attr_name eq 'src' && $attr_val =~ /^\s*javascript:/i;
+            if ( !$allowed || ( ref( $allowed ) ne 'HASH' && ( $attrs ne '' || $space ne '' ) ) )
+            {
+                $out .= html_escape( $full, '&<>' );
+                next;
+            }
 
-                    # only allow whitelisted attributes for this tag
-                    if ( $allowed->{$attr_name} )
-                    {
-                        # escape the value for safe output
-                        $attr_val =~ s/"/&quot;/g;
-                        push @attrib_safe, qq{$attr_name="$attr_val"};
-                    }
-                }
+            my @attr_safe   = ref( $allowed ) eq 'HASH' ? _html_safe_attribs( $allowed, $attrs ) : ();
+            $out            .= '<' . join( ' ', $tag, @attr_safe ) . '>';
 
-                if ( @attrib_safe )
-                {
-                    '<' . $tagname . ' ' . join(' ', @attrib_safe) . '>';
-                }
-                else
-                {
-                    '<' . $tagname . '>';
-                }
-            }gei;
+            push @tags_open, $tag;
         }
+
+        # #
+        #   Closing tag:
+        #       </tag>
+        # #
+
+        elsif ( $line =~ /\G(<\/([a-zA-Z][a-zA-Z0-9]*)>)/gc )
+        {
+            my ( $full, $tag ) = ( $1, lc( $2 ) );
+
+            if ( grep { lc( $_ ) eq $tag } @tags_open )
+            {
+                # #
+                #   Close the tag; and any tags opened inside
+                # #
+
+                while ( @tags_open )
+                {
+                    my $tag_open = pop @tags_open;
+                    $out .= '</' . $tag_open . '>';
+
+                    last
+                        if lc( $tag_open ) eq $tag;
+
+                    $tags_closed{ lc( $tag_open ) }++;
+                }
+            }
+            elsif ( $tags_closed{ $tag } )
+            {
+                # #
+                #   Already closed above; drop late closing tag
+                # #
+
+                $tags_closed{ $tag }--;
+            }
+            else
+            {
+                # #
+                #   No matching opening tag; show as normal text
+                # #
+
+                $out .= html_escape( $full, '&<>' );
+            }
+        }
+
+        # #
+        #   Text, or a lone '<' that is not a tag
+        # #
+
+        elsif ( $line =~ /\G([^<]+|<)/gc )
+        {
+            $out .= html_escape( $1, '&<>' );
+        }
+
         else
         {
-            # #
-            #	unescape opening tags with no attribs.
-            #		&lt;tagname&gt; => <tagname>
-            # #
-            
-            $line =~ s/&lt;($tag)&gt;/<$1>/gi;
+            last;
         }
-        
-        # #
-        #	unescape closing tags with no attribs.
-        #		&lt;/tagname&gt; => </tagname>
-        # #
-
-        $line =~ s/&lt;\/($tag)&gt;/<\/$1>/gi;
     }
 
-    return $line;
+    # #
+    #	Close any orphan tags left open
+    # #
+
+    $out .= '</' . $_ . '>'
+        for reverse @tags_open;
+
+    return $out;
+}
+
+# #
+#   Sanitize › HTML › Safe › Attribs
+#   
+#   Parse attrib str from allowed tag, return safe name/value pair.
+#   
+#   Only accepts values quoted. Any unquated or pairs without a value
+#   have their attribs removed.
+#   
+#   For dupe attribs, first one wins.
+#   
+#   Event handlers / styles NOT allowed, even in a whitelist.
+#   
+#   @warn       This is a warning to anyone who decides to modify this
+#               later, blocking js alone is not safe.
+#               
+#               Href and src are not allowed. If allowing them later,
+#               it must be validated first:
+#                   Eg: href        http / https
+#                       src         http / https
+#               
+#               Reject every other url type. Don't whitelist src 
+#               or href without validating the url.
+#   
+#   @params     allowed         hashref         Allowed attribs for tag
+#               raw             str             Raw attrib str
+#   @return     attr_safe       list            Safe name="value" str
+# #
+
+sub _html_safe_attribs
+{
+    my ( $attr_allowed, $str ) = @_;
+
+    my @attr_safe;
+    my %attr_seen;
+
+    while ( $str =~ /([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|[^\s"'<>`=]+))?/g )
+    {
+        my $attr_name   = lc( $1 );
+        my $attr_val    = defined( $2 ) ? $2 : $3;
+
+        next if $attr_seen{ $attr_name }++;
+        next if !defined( $attr_val );      # unquoted / no value
+        next if $attr_name =~ /^on/;        # event handlers
+        next if $attr_name eq 'style';      # css injection
+
+        my $rule = $attr_allowed->{ $attr_name };
+        next
+            if !$rule;
+
+        # #
+        #   Specific values only
+        # #
+
+        if ( ref( $rule ) eq 'HASH' )
+        {
+            my %dup;
+            my @attr_keep = grep { $rule->{ $_ } && !$dup{ $_ }++ } split( ' ', $attr_val );        # final attribs to keep
+
+            next
+                if !@attr_keep;
+
+            $attr_val = join( ' ', @attr_keep );
+        }
+
+        push @attr_safe, $attr_name . '="' . html_escape( $attr_val, '&<>"' ) . '"';
+    }
+
+    return @attr_safe;
 }
 
 # #
 #   Sanitize › HTML › Escape
 #	
-#   Escape all HTML-sensitive chars (&, <, >, ", ') into their entity variant.
-#	Unlike html_safe(), no tags are restored; everything is escaped.
-#	
-#	Optionally accepts a second arg specifying which chars to escape.
-#	When omitted, all 5 chars are escaped (default).
-#	
-#	@assoc		ConfigServer::Sanitize::html_escape
-#	@package	ConfigServer::Sanitize
-#   @usage      my $safe = html_escape( '<script>alert(1)</script>' );
-#					# returns: &lt;script&gt;alert(1)&lt;/script&gt;
-#				my $safe = html_escape( $line, '&<>' );
-#					# escapes only &, <, >
-#   @scope      public
-#   @param      text        str        				html to escape
-#   @param      chars       str        				(optional) characters to escape; default '&<>"\'' 
-#   @return                 str         			escaped text safe for HTML attributes
+#   Make text safer for html, replace special chars with html entities.
+#   Html tags NOT allowed / restored.
+#   
+#   Supports optional 2nd arg; selects which supported chars to escape.
+#   Any other chars are ignored.
+#   
+#   Escapes:
+#       &   => &amp;
+#       <   => &lt;
+#       >   => &gt;
+#       "   => &quot;
+#       '   => &#39;
+#   
+#   @param      html        str                     Html to esc
+#               chars       str                     (optional) Chars to esc; def: '&<>"\'' 
+#   @return                 str                     Escaped text
 # #
 
-my %HTML_ESCAPE_MAP = (
+my %MAP_HTML_ESCAPE =
+(
     '&' => '&amp;',
     '<' => '&lt;',
     '>' => '&gt;',
@@ -230,75 +364,98 @@ my %HTML_ESCAPE_MAP = (
 
 sub html_escape
 {
-    my ( $text, $chars ) = @_;
-    return '' unless defined $text;
+    my ( $html, $chars ) = @_;
+
+    return ''
+        if !defined( $html );
 
     if ( defined $chars )
     {
+        $chars =~ s/[^&<>"']//g;
+        return $html
+            if $chars eq '';
+
         my $class = quotemeta( $chars );
-        return $text unless $text =~ /[$class]/;
-        $text =~ s/([$class])/$HTML_ESCAPE_MAP{$1}/sg;
+        return $html
+            if $html !~ /[$class]/;
+    
+        $html =~ s/([$class])/$MAP_HTML_ESCAPE{$1}/sg;
     }
     else
     {
-        return $text if $text !~ tr/&<>"'//;
-        $text =~ s/([&<>"'])/$HTML_ESCAPE_MAP{$1}/sg;
+        return $html
+            if $html !~ tr/&<>"'//;
+
+        $html =~ s/([&<>"'])/$MAP_HTML_ESCAPE{$1}/sg;
     }
 
-    return $text;
+    return $html;
 }
 
 # #
 #   Sanitize › ANSI › Strip
-#	
-#   Remove ANSI escape sequences (SGR) from string.
-#	Strip color, bold, underline, blink, reverse, reset, etc.
-#	Make sure we only target CSI SGR sequences (\e[...m); leave text alone.
-#	
-#	@package	ConfigServer::Sanitize
-#   @usage      my $clean = strip_ansi( "\e[1;31mError\e[0m: colored mess" );
-#					# returns: Error: colored mess
-#   @scope      public
-#   @param      text        str        				str containing ANSI sequences
-#   @return                 str         			str with ANSI sequences removed
+#   
+#   Remove terminal colors / styles, keep regular text.
+#   
+#   @param      str             str|undef       Text with ansi codes
+#   @return     clean           str             Text cleaned (no ansi)
+#                                                   str         Stripped text (without ansi)
+#                                                   ''          Input undef
 # #
 
 sub strip_ansi
 {
-    my ( $text ) = @_;
-    return '' unless defined $text;
+    my ( $str ) = @_;
 
-    $text =~ s/\e\[[0-9;]*m//g;
+    return ''
+        if !defined( $str );
 
-    return $text;
+    $str =~ s/\e\[[0-9;]*m//g;
+
+    return $str;
 }
 
 # #
 #   Sanitize › URI › Escape
+#   
+#   Make text safe to add to web addr (eg: query or param).
+#   Convert utf8 text to bytes before encoding.
 #	
-#   Percent-encode strings for use in URI. All chars except RFC 3986 
-#	unreserved chars (A-Za-z0-9 - . _ ~) are encoded as %XX hex pairs.
-#	Handles UTF-8 flagged strings by encoding to bytes first.
+#   Replacement for perl package URI::Escape::uri_escape; no external deps.
+#   
+#   Allowed:
+#       a-z 0-9 - . _ ~
+#   
+#   Replace unallowed chars with percent encoded val:
+#       space   => %20
+#       =       => %3D
+#       &       => %26
+#   
+#   @eg         https://configserver.dev/page
+#                   => https%3A%2F%2Fconfigserver.dev%2Fpage
 #	
-#   In-house replacement for perl package URI::Escape::uri_escape; no external deps.
-#	
-#	@package	ConfigServer::Sanitize
-#	@ref		https://metacpan.org/pod/URI::Escape
-#				https://raw.githubusercontent.com/libwww-perl/URI/185b40aabcef277d7dffdd2ba7c1c38f00302084/lib/URI/Escape.pm
-#   @usage      use ConfigServer::Sanitize qw(uri_escape);
-#					my $encoded = uri_escape( "configserver=foo&bar" );
-#					# returns: configserver%3Dfoo%26bar
-#   @scope      public
-#   @param      str         str         			string to encode
-#   @return                 str         			percent-encoded string
+#   @warn       Don't use to encode an entire url.
+#               This sub encodes : and / such as:
+#                   https://
+#   
+#	@ref        https://metacpan.org/pod/URI::Escape
+#               https://raw.githubusercontent.com/libwww-perl/URI/185b40aabcef277d7dffdd2ba7c1c38f00302084/lib/URI/Escape.pm
+#   
+#   @param      str             str|undef       Text to encode
+#   @return     encoded         str|undef       Encoded text
+#                                                   undef       Input undef
 # #
 
 sub uri_escape
 {
     my ( $str ) = @_;
-    return undef unless defined $str;
 
-    utf8::encode( $str ) if utf8::is_utf8( $str );
+    return undef
+        if !defined( $str );
+
+    utf8::encode( $str )
+        if utf8::is_utf8( $str );
+
     $str =~ s/([^A-Za-z0-9\-\.\_\~])/sprintf( "%%%02X", ord( $1 ) )/ge;
 
     return $str;
