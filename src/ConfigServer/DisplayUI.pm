@@ -4831,11 +4831,10 @@ sub cloudflare
     print 			" \$( 'button' ).click( function() {\n";
     print 				" \$( 'body' ).css( 'cursor', 'progress' );\n";
     print				" var myurl;\n";
-    print 				" if ( this.id == 'cflistbtn' ) 		{ myurl = '$script?action=cflist&type='+\$( \"#cflist #type\" ).val( ) + '&domains=' + \$( \"#domains\" ).val( ); }\n";
-    print 				" if ( this.id == 'cftempdenybtn' ) 	{ myurl = '$script?action=cftempdeny&do='+\$( \"#cftempdeny #do\" ).val( ) + '&target='+\$( \"#cftempdeny #target\" ).val( ).replace( /\\s/g, '' )+'&domains=' + \$( \"#domains\" ).val( ); }\n";
-    print 				" if ( this.id == 'cfaddbtn' ) 			{ myurl = '$script?action=cfadd&type='+\$( \"#cfadd #type\" ).val( ) + '&target='+\$( \"#cfadd #target\" ).val( ).replace( /\\s/g,'' ) + '&domains=' + \$( \"#domains\" ).val( ); }\n";
-    print 				" if ( this.id == 'cfremovebtn' ) 		{ myurl = '$script?action=cfremove&target=' + \$( \"#cfremove #target\" ).val( ).replace( /\\s/g,'' )+'&domains=' + \$( \"#domains\" ).val( ); }\n";
-#	print 				" alert('URL:'+myurl);\n";
+    print 				" if ( this.id == 'cflistbtn' )         { myurl = '$script?action=cflist&type=' + encodeURIComponent( \$( \"#cflist #type\" ).val( ) ) + '&domains=' + encodeURIComponent( \$( \"#domains\" ).val( ) ); }\n";
+    print 				" if ( this.id == 'cftempdenybtn' )     { myurl = '$script?action=cftempdeny&do=' + encodeURIComponent( \$( \"#cftempdeny #do\" ).val( ) ) + '&target=' + encodeURIComponent( \$( \"#cftempdeny #target\" ).val( ).replace( /\\s/g, '' ) ) + '&domains=' + encodeURIComponent( \$( \"#domains\" ).val( ) ); }\n";
+    print 				" if ( this.id == 'cfaddbtn' )          { myurl = '$script?action=cfadd&type=' + encodeURIComponent( \$( \"#cfadd #type\" ).val( ) ) + '&target=' + encodeURIComponent( \$( \"#cfadd #target\" ).val( ).replace( /\\s/g, '' ) ) + '&domains=' + encodeURIComponent( \$( \"#domains\" ).val( ) ); }\n";
+    print 				" if ( this.id == 'cfremovebtn' )       { myurl = '$script?action=cfremove&target=' + encodeURIComponent( \$( \"#cfremove #target\" ).val( ).replace( /\\s/g, '' ) ) + '&domains=' + encodeURIComponent( \$( \"#domains\" ).val( ) ); }\n";
     print 				" \$( '#CFajax' ).html( '<div id=\"loader\"></div><div class=\"panel panel-info\"><div class=\"panel-heading\">Loading ...</div></div>' );\n";
     print 				" \$( '#CFajax' ).load( myurl );\n";
     print 				" \$( 'body' ).css( 'cursor', 'default' );\n";
