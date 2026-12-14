@@ -1151,9 +1151,15 @@ EOF
                                 print $line;
                                 $total += length $line;
                             }
-                            waitpid ($pid, 0);
-                            unless ($total) {print "<---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in $file ---->\n"}
-                            alarm(0);
+
+                            waitpid( $pid, 0 );
+
+                            if ( !$total )
+                            {
+                                print "&lt;---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in " . ConfigServer::Sanitize::html_escape( $file ) . " ----&gt;\n"
+                            }
+
+                            alarm( 0 );
                         }
                     }
                     else
@@ -1182,12 +1188,15 @@ EOF
                             print $line;
                             $total += length $line;
                         }
-                        waitpid ($pid, 0);
-                        unless ($total)
+
+                        waitpid( $pid, 0 );
+
+                        if ( !$total )
                         {
-                            print "<---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in $logfile ---->\n"
+                            print "&lt;---- No matches found for \"" . ConfigServer::Sanitize::html_escape( $FORM{grep} ) . "\" in " . ConfigServer::Sanitize::html_escape( $logfile ) . " ----&gt;\n"
                         }
-                        alarm(0);
+
+                        alarm( 0 );
                     }
                 };
                 alarm(0);
