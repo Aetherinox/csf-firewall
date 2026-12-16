@@ -90,10 +90,11 @@ return 1
     if caller;
 
 # #
-#   Restrict new files and dirs to owner access only.
+#   Restrict new files to owner access only.
 #   
 #   Files:  0600
-#   Dirs:   0700
+#   Dirs:   0600 (no exec bit); LFD sets the main dirs to 0700
+#           explicitly with chmod in the main loop.
 # #
 
 umask( 0177 );

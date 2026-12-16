@@ -3681,7 +3681,7 @@ EOF
             }
         }
 
-        &getethdev;
+        &_getethdev;
         my ( $childin, $childout);
         my $pid 		= IPC::Open3::open3( $childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n");
         my @iptstatus 	= <$childout>;
@@ -4137,13 +4137,12 @@ EOF
         __						"<div class='panel-body'>\n";
         __							"CSF will always be <b>free</b>. If you wish to donate / contribute to CSF, you will receive the following benefits:\n";
         __							"<ul style='text-align:left;'>\n";
-        __								"<li style='font-size:9pt;'><a target='_blank' href='https://docs.configserver.dev/insiders'>License key for <a target='_blank' href='https://docs.configserver.dev/insiders'>Insiders access</a></b> and our <a target='_blank' href='https://blocklist.configserver.dev/help'>Blocklist Service</a> API</li>\n";
-        __								"<li style='font-size:9pt;'><a target='_blank' href='https://docs.configserver.dev/insiders'>Insiders access</a> to early releases of CSF before the public.</b></li>\n";
+        __								"<li style='font-size:9pt;'><a target='_blank' href='https://docs.configserver.dev/insiders'>License key</a> for <a target='_blank' href='https://docs.configserver.dev/insiders'>Insiders access</a></b> to early releases of CSF before the public.</li>\n";
         __								"<li style='font-size:9pt;'>Access to our <a target='_blank' href='https://blocklist.configserver.dev/help'>Blocklist Service</a> API with features such as <code>?include</code>, <code>?excldue</code>, <code>?limit</code>. (Over 1 million blocked bad-actor IPs)</li>\n";
+        __								"<li style='font-size:9pt;'>Access to security tools via our <a target='_blank' href='https://sponsor.configserver.dev/'>Sponsor Portal</a></li>\n";
         __								"<li style='font-size:9pt;'><a target='_blank' href='https://discord.configserver.dev'>Discord</a> Sponsor role.</li>\n";
         __								"<li style='font-size:9pt;'>This message and sponsor icon will disappear in CSF Interface.</li>\n";
         __								"<li style='font-size:9pt;'>Added to our <a target='_blank' href='https://docs.configserver.dev/insiders/sponsors/'>Sponsor</a> membership page.</li>\n";
-        __								"<li style='font-size:9pt;'>Recommend perks to us (they can't block access to any CSF features).</li>\n";
         __							"</ul>\n";
         __						"</div>\n";
                             }
@@ -4151,17 +4150,14 @@ EOF
         __                      "<table class='table table-bordered table-striped' style='margin-bottom:0px;'>\n";
                                     if ( !$config{SPONSOR_LICENSE} )
                                     {
-        __                              "<tr><td><a target='_blank' href='https://buymeacoffee.com/aetherinox' class='btn btn-default' style='width: 200px;'>Contribute</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
+        __                              "<tr><td><a target='_blank' href='https://buymeacoffee.com/aetherinox' class='btn btn-default' style='width: 200px;'>Join as Sponsor</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
                                     }
                                     else
                                     {
         __                              "<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/sponsors/' class='btn btn-default' style='width: 200px;'>Sponsor Status</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
                                     }
         __                          "<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/about' class='btn btn-default' style='width: 200px;'>Insiders Channel</a></td><td style='width:100%'><div id='insiders-status'>Checking status ... </div></td></tr>\n";
-                                    if ( ConfigServer::License::portal_enabled( license => $config{SPONSOR_LICENSE} ) )
-                                    {
-        __                              "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'><a href='javascript:fillfield(\"ignoreip\",\"$ENV{REMOTE_ADDR}\")'><span class='glyphicon glyphicon-info-sign' style='font-size:1.3em;top:0;vertical-align:middle;padding-right:5px;' data-tooltip='tooltip' title='External Sponsor Portal provided as a thank you to sponsors. No CSF features are paywalled.'></span></a> Access to server diagnostics, port scanning, IP reputation, security checks, and more, with zero logging.</td></tr>\n";
-                                    }
+        __                          "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'><a href='javascript:fillfield(\"ignoreip\",\"$ENV{REMOTE_ADDR}\")'><span class='glyphicon glyphicon-info-sign' style='font-size:1.3em;top:0;vertical-align:middle;padding-right:5px;' data-tooltip='tooltip' title='External Sponsor Portal provided as a thank you to sponsors. No CSF features are paywalled.'></span></a> Access to server diagnostics, port scanning, IP reputation, security checks, and more, with zero logging.</td></tr>\n";
         __                      "</table>\n";
         __                  "</form>\n";
         __                  "<form id='license-portal' action='$script' method='post' target='_blank' rel='noopener'><input type='hidden' name='action' value='license_portal'></form>\n";
@@ -4409,7 +4405,7 @@ sub printcmd
 #   @return     void
 # #
 
-sub getethdev
+sub _getethdev
 {
     my $ethdev = ConfigServer::GetEthDev->new( );
     my %g_ipv4 = $ethdev->ipv4;
@@ -4422,7 +4418,7 @@ sub getethdev
 
     if ( $config{IPV6} )
     {
-        foreach my $key (keys %g_ipv6)
+        foreach my $key ( keys %g_ipv6 )
         {
             eval
             {

@@ -141,10 +141,11 @@ use constant
 };
 
 # #
-#   Restrict new files and dirs to owner access only.
+#   Restrict new files to owner access only.
 #   
 #   Files:  0600
-#   Dirs:   0700
+#   Dirs:   0600 (no exec bit); LFD sets the main dirs to 0700
+#           explicitly with chmod in the main loop.
 # #
 
 umask( 0177 );
@@ -3116,25 +3117,24 @@ while ( 1 )
 	}
 
 	my $perms = sprintf "%04o", ( stat( "/etc/csf" ) )[2] & oct( "07777" );
-	if ( $perms != "0600" )
+	if ( $perms ne "0700" )
 	{
-		chmod ( 0600, "/etc/csf" );
-
-		logfile( "normal", "info", "[STARTUP] Permissions* on /etc/csf reset to 0600 [currently: $perms]" );
+		chmod ( 0700, "/etc/csf" );
+		logfile( "normal", "info", "[STARTUP] Permissions* on /etc/csf reset to 0700 [currently: $perms]" );
 	}
 
 	$perms = sprintf "%04o", ( stat( "/var/lib/csf" ) )[2] & oct( "07777" );
-	if ( $perms != "0600" )
+	if ( $perms ne "0700" )
 	{
-		chmod ( 0600, "/var/lib/csf" );
-		logfile( "normal", "info", "[STARTUP] Permissions* on /var/lib/csf reset to 0600 [currently: $perms]" );
+		chmod ( 0700, "/var/lib/csf" );
+		logfile( "normal", "info", "[STARTUP] Permissions* on /var/lib/csf reset to 0700 [currently: $perms]" );
 	}
 
 	$perms = sprintf "%04o", ( stat( "/usr/local/csf" ) )[2] & oct( "07777" );
-	if ( $perms != "0600" )
+	if ( $perms ne "0700" )
 	{
-		chmod ( 0600, "/usr/local/csf" );
-		logfile( "normal", "info", "[STARTUP] Permissions* on /usr/local/csf reset to 0600 [currently: $perms]" );
+		chmod ( 0700, "/usr/local/csf" );
+		logfile( "normal", "info", "[STARTUP] Permissions* on /usr/local/csf reset to 0700 [currently: $perms]" );
 	}
 
 	$locktimeout+=$duration;
