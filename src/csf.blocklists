@@ -147,10 +147,10 @@
 
 # #
 #   @blocklist              C.I. Army Malicious IP List
-#   @details:               https://ciarmy.com
+#   @details:               https://cinsscore.com
 # #
 
-#   CIARMY|86400|0|http://ciarmy.com/list/ci-badguys.txt
+#   CIARMY|86400|0|https://cinsscore.com/list/ci-badguys.txt
 
 # #
 #   @blocklist              BruteForceBlocker IP List
