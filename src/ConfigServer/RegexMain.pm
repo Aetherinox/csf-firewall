@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.05.2026
+#   @updated            12.14.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -68,7 +68,7 @@ our @EXPORT_OK   = qw( );
 #	Declare › Version
 # #
 
-our $VERSION    = '16.00';
+our $VERSION    = '16.02';
 
 # #
 #	Declare › Vars
@@ -154,7 +154,43 @@ my $ethdev  = ConfigServer::GetEthDev->new();
 %brd        = $ethdev->brd;
 %ips        = $ethdev->ipv4;
 
-if ( -e "/usr/local/csf/bin/regex.custom.pm" ) { require "/usr/local/csf/bin/regex.custom.pm" } ##no critic
+# #
+#	Declare › Regex › SSH Src Address
+#   
+#   When SSH login fails, sshd logs the username the client typed;
+#   along with the address the client connected from:
+#       Eg: Invalid user aeth from 10.10.10.10 port 22
+#   
+#   Client can pick any username, including one that looks like an
+#   address, because you know, why not:
+#       Eg: Invalid user x from 8.8.8.8 port 22 from 10.10.10.10 port 22
+#   
+#   Real address always the last in the log line. This stops attacker
+#   from avoiding a block, or from grabbing someone else's IP.
+#   
+# #
+# #
+
+sub sshd_split_source
+{
+    my ( $text ) = @_;
+
+    $text =~ s/\s+$//;                  # trailing spaces
+    $text =~ s/ \[preauth\]$//;         # [preauth]
+    $text =~ s/ ssh\d$//;               # ssh1 / ssh2 / ssh3
+    $text =~ s/ port \d{1,5}$//;        # port 22
+
+    return
+        if $text !~ s/ from (\S+)$//;
+
+    return ( $1, $text );
+}
+
+
+if ( -e "/usr/local/csf/bin/regex.custom.pm" )
+{
+    require "/usr/local/csf/bin/regex.custom.pm"; ##no critic
+}
 
 sub processline
 {
@@ -187,43 +223,47 @@ sub processline
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed none for (\S*) from (\S+) port \S+/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed none for (?:invalid user )?(.*)$/))
     {
-        my $ip      = $4;
-        my $acc     = $3;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed password for (invalid user |illegal user )?(\S*) from (\S+)( port \S+ \S+\s*)?/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed password for (?:invalid user |illegal user )?(.*)$/))
     {
-        my $ip      = $5;
-        my $acc     = $4;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed keyboard-interactive(\/pam)? for (invalid user )?(\S*) from (\S+) port \S+/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Failed keyboard-interactive(?:\/pam)? for (?:invalid user )?(.*)$/))
     {
-        my $ip      = $6;
-        my $acc     = $4;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Invalid user (\S*) from (\S+)/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Invalid user (.*)$/))
     {
-        my $ip      = $4;
-        my $acc     = $3;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: User (\S*) from (\S+)\s* not allowed because not listed in AllowUsers/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: User (.*) from (\S+)\s* not allowed because not listed in AllowUsers\s*$/))
     {
         my $ip      = $4;
         my $acc     = $3;
@@ -250,10 +290,12 @@ sub processline
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
     }
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: error: maximum authentication attempts exceeded for (\S*) from (\S+)/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: error: maximum authentication attempts exceeded for (?:invalid user )?(.*)$/))
     {
-        my $ip      = $4;
+        my ( $ip )  = sshd_split_source( $3 );
         my $acc     = "";
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
@@ -263,10 +305,11 @@ sub processline
     #	Debian/Ubuntu
     # #
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Illegal user (\S*) from (\S+)/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: Illegal user (.*)$/))
     {
-        my $ip      = $4;
-        my $acc     = $3;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
@@ -276,10 +319,11 @@ sub processline
     #	Gentoo
     # #
 
-    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: error: PAM: Authentication failure for (\S*) from (\S+)/))
+    if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($globlogs{SSHD_LOG}{$lgfile})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) (\S+ )?sshd(?:-[0-9A-Za-z_]+)?\[\d+\]: error: PAM: Authentication failure for (?:illegal user )?(.*)$/))
     {
-        my $ip      = $4;
-        my $acc     = $3;
+        my ( $ip, $acc ) = sshd_split_source( $3 );
+        return
+            if !defined( $ip );
         $ip         =~ s/^::ffff://;
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed SSH login from","$ip|$acc","sshd")} else {return}
@@ -491,7 +535,7 @@ sub processline
     #   Vsftpd
     # #
 
-    if (($config{LF_FTPD}) and ($globlogs{FTPD_LOG}{$lgfile}) and ($line =~ /^\S+\s+\S+\s+\d+\s+\S+\s+\d+ \[pid \d+] \[(\S+)\] FAIL LOGIN: Client "(\S+)"/)) {
+    if (($config{LF_FTPD}) and ($globlogs{FTPD_LOG}{$lgfile}) and ($line =~ /^\S+\s+\S+\s+\d+\s+\S+\s+\d+ \[pid \d+] \[(.*)\] FAIL LOGIN: Client "(\S+)"\s*$/)) {
         my $ip      = $2;
         my $acc     = $1;
         $ip         =~ s/^::ffff://;
@@ -543,7 +587,7 @@ sub processline
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed web page login from","$ip|$acc","htpasswd")} else {return}
     }
 
-    if (($config{LF_HTACCESS}) and ($globlogs{HTACCESS_LOG}{$lgfile}) and ($line =~ /^\S+ \S+ \[error\] \S+ \*\S+ user \"(\S*)\": password mismatch, client: (\S+),/)) {
+    if (($config{LF_HTACCESS}) and ($globlogs{HTACCESS_LOG}{$lgfile}) and (scalar( () = $line =~ /, client: /g ) == 1) and ($line =~ /^\S+ \S+ \[error\] \S+ \*\S+ user \"(\S*)\": password mismatch, client: (\S+),/)) {
         my $ip      = $2;
         my $acc     = $1;
         $ip         =~ s/^::ffff://;
@@ -551,7 +595,15 @@ sub processline
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed web page login from","$ip|$acc","htpasswd")} else {return}
     }
 
-    if (($config{LF_HTACCESS}) and ($globlogs{HTACCESS_LOG}{$lgfile}) and ($line =~ /^\S+ \S+ \[error\] \S+ \*\S+ user \"(\S*)\" was not found in \".*?\", client: (\S+),/)) {
+    if (($config{LF_HTACCESS}) and ($globlogs{HTACCESS_LOG}{$lgfile}) and (scalar( () = $line =~ /, client: /g ) == 1) and ($line =~ /^\S+ \S+ \[error\] \S+ \*\S+ user \"(\S*)\" was not found, client: (\S+),/)) {
+        my $ip      = $2;
+        my $acc     = $1;
+        $ip         =~ s/^::ffff://;
+
+        if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed web page login from","$ip|$acc","htpasswd")} else {return}
+    }
+
+    if (($config{LF_HTACCESS}) and ($globlogs{HTACCESS_LOG}{$lgfile}) and (scalar( () = $line =~ /, client: /g ) == 1) and ($line =~ /^\S+ \S+ \[error\] \S+ \*\S+ user \"(\S*)\" was not found in \".*?\", client: (\S+),/)) {
         my $ip      = $2;
         my $acc     = $1;
         $ip =~ s/^::ffff://;
@@ -725,7 +777,7 @@ sub processline
     #   Webmin
     # #
 
-    if (($config{LF_WEBMIN}) and ($globlogs{WEBMIN_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ webmin\[\d+\]: Invalid login as (\S+) from (\S+)/)) {
+    if (($config{LF_WEBMIN}) and ($globlogs{WEBMIN_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ webmin\[\d+\]: Invalid login as (.*) from (\S+)\s*$/)) {
         my $ip  = $3;
         my $acc = $2;
         $ip     =~ s/^::ffff://;
@@ -745,10 +797,11 @@ sub processline
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed DirectAdmin login from","$ip|$acc","directadmin")} else {return}
     }
 
-    if (($config{LF_DIRECTADMIN}) and ($globlogs{DIRECTADMIN_LOG_R}{$lgfile}) and ($line =~ /^\[\S+\s+\S+\s+\S+\]: (<\S+> )?IMAP Error: Login failed for (\S+) (against \S+ )?from (\S+)\. AUTHENTICATE PLAIN: Authentication failed\. in \/var\/www\/html\/roundcubemail/)) {
-        my $ip  = $4;
+    if (($config{LF_DIRECTADMIN}) and ($globlogs{DIRECTADMIN_LOG_R}{$lgfile}) and ($line =~ /^\[\S+\s+\S+\s+\S+\]: (<\S+> )?IMAP Error: Login failed for (.*) from (\S+)\. AUTHENTICATE PLAIN: Authentication failed\. in \/var\/www\/html\/roundcubemail/)) {
+        my $ip  = $3;
         my $acc = $2;
         $ip     =~ s/^::ffff://;
+        $acc    =~ s/ against \S+$//;
     
         if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed DirectAdmin Roundcube login from","$ip|$acc","directadmin")} else {return}
     }
