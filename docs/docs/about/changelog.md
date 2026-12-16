@@ -17,10 +17,27 @@ tags:
 
 </p>
 
-### <!-- md:version stable- --> 16.02 <small>Dec 11 2026</small> { id="16.02" }
+### <!-- md:version stable- --> 16.02 <small>Dec 15 2026</small> { id="16.02" }
 
-- `fix(lfd)`: Process tracking ignored IPs whose hexadecimal notation starts with a letter, or with one or more zeros followed by a letter.
-- `docs(blog)`: Update overall design to be easier to navigate.
+- `feat(ui)`: Redesign **ServerCheck** security checks and reporting
+- `feat(ui)`: Add **ServerCheck** shutdown confirmation
+- `feat(ui)`: Add tag highlighting
+- `refactor(ui)`: Use fully qualified names for package `DisplayUI.pm`
+- `fix(security)`: Prevent exposure of restricted content
+- `fix(security)`: Prevent unauthorized actions in the web interface
+- `fix(security)`: Prevent LFD from blocking the wrong login IP
+- `fix(security)`: Escape version and log values
+- `fix(security)`: Sanitize log search input in web ui
+- `fix(lfd)`: Process tracking ignored IPs whose hexadecimal notation starts with a letter, or with one or more zeros followed by a letter
+- `fix(ui)`: Encode Cloudflare request params
+- `fix(ui)`: Prevent false success if `csf.ignore` can't be opened
+- `fix(ui)`: Preserve missing settings from web ui forms instead of emptying the value
+- `fix(ui)`: Require valid ip or cidr for quick ignore
+- `fix(ui)`: Reset the match count for each log file (`$total`)
+- `fix(ui)`: Escape logs grep output
+- `fix(ui)`: Tabs break `SECTION:` marker with no body panel
+- `docs(ui)`: Improve docs navigation and design
+- `ci(release)`: Test modules and Perl syntax before release
 
 <br />
 
