@@ -336,6 +336,41 @@ jobs:
                   echo -e "Last Commit ........... $commit_last"
 
             # #
+            #   Upload › Test › Perl
+            #   
+            #   Runs all tests in /tests folder against code in src/.
+            #   Also checks perl syntax.
+            # #
+
+            - name: >-
+                  🧪 Test › Perl › Syntax
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq libwww-perl
+                  sudo mkdir -p /etc/csf /usr/local/csf/lib
+                  sudo cp src/csf.generic.conf /etc/csf/csf.conf
+                  sudo cp src/sanity.txt /usr/local/csf/lib/sanity.txt
+                  sudo chmod g-w /var/log
+
+                  failed=0
+                  while IFS= read -r -d '' file; do
+                      if sudo perl -Isrc -c "$file" > /tmp/perlc.log 2>&1; then
+                          echo "✅ $file"
+                      else
+                          echo "❌ $file"
+                          sed 's/^/      /' /tmp/perlc.log
+                          failed=$((failed + 1))
+                      fi
+                  done < <(find src -type f \( -name '*.pm' -o -name '*.pl' -o -name '*.cgi' \) ! -path 'src/cpanel/Driver/*' -print0 | sort -z)
+
+                  [ "$failed" -eq 0 ] || { echo "❌ $failed file(s) failed perl -c"; exit 1; }
+
+            - name: >-
+                  🧪 Test › Perl › Units
+              run: |
+                  sudo env CSF_SOURCE=source prove --color -v -r tests/
+
+            # #
             #   Upload › Verbose › List Tree
             # #
 
