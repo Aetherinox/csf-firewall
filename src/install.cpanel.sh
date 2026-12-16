@@ -692,7 +692,6 @@ run chmod -v 700 /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf.cgi
 
 run cp -avf csf/ /usr/local/cpanel/whostmgr/docroot/cgi/configserver/
 run cp -avf cpanel/Driver /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/
-run cp -avf ui/images/icon.gif /usr/local/cpanel/whostmgr/docroot/themes/x/icons/csf.gif
 run cp -avf cpanel/csf.tmpl /usr/local/cpanel/whostmgr/docroot/templates/
 
 # #
