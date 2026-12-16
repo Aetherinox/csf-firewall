@@ -42,7 +42,7 @@
 #   0177:       Sensitive non exec files, creds, configs, logs
 # #
 
-umask 0177
+umask 0077
 
 # #
 #   Restrict exec searches to trusted system dirs.
@@ -200,14 +200,14 @@ for d in $dirs; do
     if [ -d "$d" ]; then
         info "    Skip mkdir. Folder already exists ${bluel}${d}${greym}"
     else
-        info "    Creating and setting permissions ${bluel}600${greym} on folder ${bluel}${d}${greym}"
+        info "    Creating and setting permissions ${bluel}700${greym} on folder ${bluel}${d}${greym}"
         run mkdir -p "$d"
         if [ $? -eq 0 ]; then
-            run chmod 600 "$d"
+            run chmod 700 "$d"
             if [ $? -eq 0 ]; then
-                ok "    Successfully created folder and set permission ${bluel}600${greym} on ${greenl}${d}${greym}"
+                ok "    Successfully created folder and set permission ${bluel}700${greym} on ${greenl}${d}${greym}"
             else
-                error "    Failed to set permission ${bluel}600${greym} on folder ${redl}${d}${greym}"
+                error "    Failed to set permission ${bluel}700${greym} on folder ${redl}${d}${greym}"
             fi
         else
             error "    Failed to create folder ${redl}${d}${greym}"
@@ -517,10 +517,10 @@ if [ "$dr" = "false" ]; then
     chcon -h system_u:object_r:bin_t:s0 /usr/sbin/lfd
     chcon -h system_u:object_r:bin_t:s0 /usr/sbin/csf
 
-    mkdir webmin/csf/images
-    mkdir ui/images
-    mkdir da/images
-    mkdir interworx/images
+    mkdir -p webmin/csf/images
+    mkdir -p ui/images
+    mkdir -p da/images
+    mkdir -p interworx/images
 
     cp -avf csf/* webmin/csf/images/
     cp -avf csf/* ui/images/
@@ -639,23 +639,26 @@ if [ "$dr" = "false" ]; then
 
     mkdir -p /usr/local/man/man1/
     cp -avf csf.1.txt /usr/local/man/man1/csf.1
-    man csf | col -b > csf.help
+    if man -l csf.1.txt 2>/dev/null | col -b > csf.help.tmp && [ -s csf.help.tmp ]; then
+        mv -f csf.help.tmp csf.help
+    else
+        rm -f csf.help.tmp
+    fi
     cp -avf csf.help /usr/local/csf/lib/
     chmod 755 /usr/local/man/
     chmod 755 /usr/local/man/man1/
     chmod 644 /usr/local/man/man1/csf.1
 
-    chmod -R 600 /etc/csf
-    chmod -R 600 /var/lib/csf
-    chmod -R 600 /usr/local/csf/bin
-    chmod -R 600 /usr/local/csf/lib
-    chmod -R 600 /usr/local/csf/tpl
-    chmod -R 600 /usr/local/csf/profiles
+    find /etc/csf /var/lib/csf /usr/local/csf -type d -exec chmod 700 {} +
+    find /etc/csf /var/lib/csf /usr/local/csf/bin /usr/local/csf/lib \
+        /usr/local/csf/tpl /usr/local/csf/profiles -type f -exec chmod 600 {} +
     chmod 600 /var/log/lfd.log*
 
-    chmod -v 700 /usr/local/csf/bin/*.pl /usr/local/csf/bin/*.sh /usr/local/csf/bin/*.pm
-    chmod -v 700 /etc/csf/*.pl /etc/csf/*.cgi /etc/csf/*.sh /etc/csf/*.php /etc/csf/*.py
-    chmod -v 700 /etc/csf/webmin/csf/index.cgi
+    for f in /usr/local/csf/bin/*.pl /usr/local/csf/bin/*.sh /usr/local/csf/bin/*.pm \
+             /etc/csf/*.pl /etc/csf/*.cgi /etc/csf/*.sh /etc/csf/*.php /etc/csf/*.py \
+             /etc/csf/webmin/csf/index.cgi; do
+        [ -e "$f" ] && chmod -v 700 "$f"
+    done
     chmod -v 644 /etc/cron.d/lfd-cron
     chmod -v 644 /etc/cron.d/csf-cron
 fi
@@ -682,9 +685,9 @@ installer_auto_migration "${CSF_AUTO_CPANEL}"
 #	@desc			Set various cpanel file permissions, create directories, copy files.
 # #
 
-run mkdir /usr/local/cpanel/whostmgr/docroot/cgi/configserver
+run mkdir -p /usr/local/cpanel/whostmgr/docroot/cgi/configserver
 run chmod 700 /usr/local/cpanel/whostmgr/docroot/cgi/configserver
-run mkdir /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf
+run mkdir -p /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf
 run chmod 700 /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf
 
 run cp -avf cpanel/csf.cgi /usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf.cgi
@@ -1063,7 +1066,7 @@ for file in $files; do
         run chown -f "${CSF_CHOWN_GENERAL}" "$file"
         ok "    Set ownership ${greenl}${CSF_CHOWN_GENERAL}${greym} for file ${bluel}${file}${greym}"
     else
-        warn "    Could not set ownership ${yellowl}${CSF_CHOWN_GENERAL}${greym}; file does not exist: ${yellowl}${file}${greym}"
+        info "    Skipping ownership; file not present on this system: ${bluel}${file}${greym}"
     fi
 done
 
