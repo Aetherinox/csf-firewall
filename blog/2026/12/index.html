@@ -3206,6 +3206,8 @@
       
         
       
+        
+      
     
     
     
@@ -3571,6 +3573,36 @@
     
   
     security:pt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../securitytoken/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    security:token
   
 
     
@@ -3967,7 +3999,7 @@
     <div class="md-post__meta md-meta">
       <ul class="md-meta__list">
         <li class="md-meta__item">
-          <time datetime="2026-12-11 00:00:00+00:00">Friday, December 11, 2026</time></li>
+          <time datetime="2026-12-15 00:00:00+00:00">Tuesday, December 15, 2026</time></li>
         
           <li class="md-meta__item">
             in
@@ -3979,7 +4011,7 @@
           
           <li class="md-meta__item">
             
-              4 min read
+              10 min read
             
           </li>
         
@@ -3990,9 +4022,14 @@
   </header>
   <div class="md-post__content md-typeset">
     <h2 id="release-v1602"><a class="toclink" href="../release-v1602/">Release: v16.02</a></h2>
-<p>The <strong>v16.02</strong> release addresses a very important bug in <abbr title="Login Failure Daemon">LFD</abbr>'s <strong>Suspicious Process</strong> tracking. Connections to or from roughly 40% of all IPs were being ignored, and on certain servers, all connections were ignored by <abbr title="Login Failure Daemon">LFD</abbr>. This meant that suspicious activity could potentially go unreported.</p>
-<p>This bug has existed in <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> since <code>v12.06</code>.</p>
-<p>We recommend updating to <code>v16.02</code> as soon as possible.</p>
+<p>The <strong>v16.02</strong> release fixes three security vulnerabilities, along with several long standing bugs, some of which have existed in <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> for years. Users are strongly advised to update as soon as possible.</p>
+<p>More information is available in the full blog post. However, certain details about these are not fully disclosed, in order to give users time to update.</p>
+<ul>
+<li><a href="../release-v1602/#fix-prevent-exposure-of-restricted-content">Security: Prevent exposure of restricted content</a></li>
+<li><a href="../release-v1602/#fix-prevent-unauthorized-actions-in-the-web-interface">Security: Prevent unauthorized actions in the web interface</a></li>
+<li><a href="../release-v1602/#fix-prevent-lfd-from-blocking-the-wrong-login-ip">Security: Prevent <abbr title="Login Failure Daemon">LFD</abbr> from blocking the wrong login IP</a></li>
+</ul>
+<p><span class="twemoji icon-clr-yellow" title="Important"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M256 0c14.7 0 28.2 8.1 35.2 21l216 400c6.7 12.4 6.4 27.4-.8 39.5S486.1 480 472 480L40 480c-14.1 0-27.1-7.4-34.4-19.5s-7.5-27.1-.8-39.5l216-400c7-12.9 20.5-21 35.2-21zm0 168c-13.3 0-24 10.7-24 24l0 112c0 13.3 10.7 24 24 24s24-10.7 24-24l0-112c0-13.3-10.7-24-24-24zm26.7 216a26.7 26.7 0 1 0 -53.3 0 26.7 26.7 0 1 0 53.3 0z"></path></svg></span> <strong>Recommendation:</strong> All users update to the latest version.</p>
 
     
       <nav class="md-post__action">
