@@ -14,17 +14,53 @@
 
 ChangeLog:
 
-16.02 - fix(lfd): 'process tracking' ignored 40% of all client IPs;
-        misread as 0.0.0.0 and skipped.
+16.02 - feat(ui): Redesign "ServerCheck" security checks and reporting
 
-        fix(license): users with 'Sponsor' license now only checked
-        once at CSF startup.
+        feat(ui): Add "ServerCheck" shutdown confirmation
+    
+        feat(ui): Add tag highlighting
+    
+        refactor(ui): Use fully qualified names for package
+        "DisplayUI.pm"
+
+        fix(security): Prevent exposure of restricted content
+
+        fix(security): Prevent unauthorized actions in the web interface
+
+        fix(security): Prevent LFD from blocking the wrong login IP
+
+        fix(security): Escape version and log values
+
+        fix(security): Sanitize log search input in web ui
+
+        fix(lfd): Process tracking ignored IPs whose hexadecimal
+        notation starts with a letter, or with one or more zeros
+        followed by a letter
+
+        fix(ui): Encode Cloudflare request params
+
+        fix(ui): Prevent false success if "csf.ignore" can't be opened
+
+        fix(ui): Preserve missing settings from web ui forms instead
+        of emptying the value
+
+        fix(ui): Require valid ip or cidr for quick ignore
+
+        fix(ui): Reset the match count for each log file "$total"
+
+        fix(ui): Escape logs grep output
+
+        fix(ui): Tabs break `SECTION:` marker with no body panel
+
+        docs(ui): Improve docs navigation and design
+
+        ci(release): Test modules and Perl syntax before release
 
 16.01 - fix(csf): undefined subroutine 'Packages::getcommand'
         (ref #150).
 
-        fix(packages): global symbol '$config_obj' requires explicit package
-        name (ref #150).
+        fix(packages): global symbol '$config_obj' requires explicit
+        package name (ref #150).
 
 16.00 - feat(ui): reintroduce the CSF upgrade interface in the web UI.
 
