@@ -152,6 +152,8 @@ use constant
     CACHE_FILE          => "/var/lib/csf/license.cache",
     TIMEOUT_FG          => 10,
     TIMEOUT_BG          => 30,
+    TIMEOUT_FIRST       => 5,
+    OFFLINE_RETRY_TIME  => 300,                 # 5 min
     RECHECK_TIME        => 86400,               # 1 day
     OFFLINE_GRACE_TIME  => 30 * 86400,          # 30 day
     RESP_BYTES_MAX      => 1024 * 64,           # 64 KiB
@@ -1445,23 +1447,34 @@ sub status
     my $now     = time;
 
     # #
-    #   Key missing, stale, or doesn't match; recheck in bg
+    #   First Check for key
+    #   
+    #   No cache yet, or the cache belongs to a different key (key just
+    #   added or changed?).
+    #   
+    #   Check now so that the first page load shows the real result.
+    #   
+    #   Short timeout; verify() writes to cache, so every page reload
+    #   after this one reads it.
     # #
 
-    my $last    = 0;
-    if ( $cache )
+    if ( !$cache or $cache->{fingerprint} ne $fp )
     {
-        $last   = $cache->{attempted} > $cache->{checked} ? $cache->{attempted} : $cache->{checked};
+        my ( $is_valid, $msg, $nfo ) = verify( %opts, timeout => TIMEOUT_FIRST );
+        return ( $is_valid ? 1 : 0, $msg, $nfo );
     }
 
+    # #
+    #   Cached result for this key exists; recheck in bg when:
+    #       -   Last check older than RECHECK_TIME (1d)
+    #       -   Last attempt was offline, and OFFLINE_RETRY_TIME (5m) has passed
+    # #
+
+    my $last = $cache->{attempted} > $cache->{checked} ? $cache->{attempted} : $cache->{checked};
+
     verify_background( %opts )
-        if !$cache or $cache->{fingerprint} ne $fp or ( $now - $last ) > RECHECK_TIME;
-
-    return ( 0, MSG_UNVERIFIED, {} )
-        if !$cache;
-
-    return ( 0, MSG_CHANGED, { %{$cache}, valid => 0, message => MSG_CHANGED } )
-        if $cache->{fingerprint} ne $fp;
+        if ( $now - $last ) > RECHECK_TIME
+        or ( !$cache->{checked} and ( $now - $cache->{attempted} ) > OFFLINE_RETRY_TIME );
 
     return ( 0, MSG_EXPIRED, { %{$cache}, valid => 0, message => MSG_EXPIRED } )
         if $cache->{valid} and OFFLINE_GRACE_TIME > 0 and ( $now - $cache->{checked} ) > OFFLINE_GRACE_TIME;
@@ -1548,7 +1561,7 @@ sub _json_escape
 #   
 #   Convert char num into json \uXXXX format.
 #   
-#   Nums:
+#   Numbers:
 #       0 - 65535           One escape val
 #       65536+              Two escape val
 # #
@@ -2417,6 +2430,27 @@ sub portal_session
 sub portal_html
 {
     my ( $ok, $msg, $sess ) = portal_session( @_ );
+
+    # #
+    #   No valid license key
+    #   
+    #   Send user to sponsor portal homepage. The page will explain what
+    #   the sponsor program is, and how to get a license key.
+    # #
+
+    if ( !$ok and index( $msg, MSG_PORTAL_LICENSE ) == 0 )
+    {
+        my $url     = ConfigServer::Sanitize::html_escape( PORTAL_URL );
+        my $text    = ConfigServer::Sanitize::html_escape( $msg );
+
+        return <<"END_HTML";
+<div class='bs-callout bs-callout-warning'>$text</div>
+<p>Redirecting to <a href='$url' rel='noreferrer'>$url</a> ...</p>
+<script>
+( window.top || window ).location.replace( '$url' );
+</script>
+END_HTML
+    }
 
     return "<div class='bs-callout bs-callout-danger'>" . ConfigServer::Sanitize::html_escape( $msg ) . "</div>\n"
         if !$ok;
