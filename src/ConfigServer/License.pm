@@ -287,6 +287,7 @@ my @PORTAL_CONFIG_KEYS = qw(
     UI
     UI_ALLOW
     UI_BLOCK_PRIVATE_NET
+    UI_CSRF
     UI_USER
     UI_PASS
     RESTRICT_UI
@@ -300,6 +301,9 @@ my @PORTAL_CONFIG_KEYS = qw(
 #   
 #   Reads the cached license file:
 #       Eg: /var/lib/csf/license.cache
+#   
+#   @params     void
+#   @return     path            str             Absolute path to cached license file
 # #
 
 sub _file_cache
@@ -311,6 +315,9 @@ sub _file_cache
 #   License › Paths › License URL
 #   
 #   Gets license url
+#   
+#   @params     void
+#   @return     url             str             License api endpoint
 # #
 
 sub _license_url
@@ -477,6 +484,12 @@ sub _fingerprint
 #   License › Clean String
 #   
 #   Clean chars before using the str.
+#   
+#   @usage      my $clean = _clean( " Error:\tbad <value>\n\x{0000}\x{263A} " );
+#                   >   "Error: bad value"
+#   
+#   @params     str             str|undef       Message to clean
+#   @return     str             str             Cleaned msg
 # #
 
 sub _clean
@@ -503,6 +516,15 @@ sub _clean
 #                       eg: space => %20
 #                           + => %2B
 #                           @ => %40
+#   
+#   @usage      my $esc = _uri_escape( 'license key+1@csf.dev' );
+#                   >   license%20key%2B1%40csf.dev
+#   
+#               my $esc = _uri_escape( 'ABC-123_test.csf~key' );
+#                   >   ABC-123_test.csf~key
+#   
+#   @params     str             str             Text to esc
+#   @return     str             str             Text safe for use in url
 # #
 
 sub _uri_escape
@@ -928,7 +950,7 @@ sub url_redact
 #   
 #   Convert values returned by json decoder into Perl bools.
 #   
-#   Supports json bool obj, scalarref, num, and text values:
+#   Supports json bool objects, scalarref, num, and text values:
 #       "true"
 #       "false"
 # #
@@ -999,6 +1021,12 @@ sub _json_parse
 #       -   Enabled
 #   
 #   Does not check the actual license key.
+#
+#   @params     valid           int             License validity
+#               message         str|undef       License status message
+#               nfo             hashref|undef   Verification or cache info
+#               insiders        str|undef       SPONSOR_RELEASE_INSIDERS value
+#   @return     data            hashref         Normalized license status data
 # #
 
 sub _data_build
@@ -1094,6 +1122,11 @@ sub _cache_read
 #   successfully.
 #   
 #   If it fails, remove temp file, keep current cache.
+#   
+#   @params     data            hashref         Key / value pairs to store
+#   @return     status          int             License write status
+#                                                   1           Write successful
+#                                                   0           Write failed
 # #
 
 sub _cache_write
@@ -1145,6 +1178,12 @@ sub _cache_write
 #   
 #   Return 'unknown' if version.txt file can't be read or has bad
 #   chars.
+#   
+#   @usage      my $version = _csf_version( );
+#                   >   16.02
+#   
+#   @params     void
+#   @return     version         str             CSF ver or 'unknown'
 # #
 
 sub _csf_version
@@ -1177,6 +1216,19 @@ sub _csf_version
 #               2 = LWP::UserAgent
 #               3 = curl/wget
 #           URLPROXY = ""
+#   
+#   @usage      Two ways to provide settings:
+#               1.  Read URLGET and URLPROXY from /etc/csf/csf.conf:
+#                   my $uget = _urlget( );
+#   
+#               2.  Use custom values instead of csf.conf:
+#                   my $uget = _urlget( { URLGET => 1, URLPROXY => 'http://proxy.configserver.dev:8080' });
+#   
+#   @note       Use 'HTTP::Tiny' when the selected 'LWP' method is not
+#               available.
+#   
+#   @params     cfg             hashref|undef   (Optional) Loaded csf.conf settings
+#   @return     urlget          obj             ConfigServer::URLGet obj
 # #
 
 sub _urlget
@@ -1986,6 +2038,12 @@ sub verify_background
 #   License › Portal › Url
 #   
 #   Build sponsor portal url from PORTAL_URL and path.
+#   
+#   @usage      my $url = _portal_url( '/api/session' );
+#                   >   https://sponsor.configserver.dev/api/session
+#   
+#   @params     path            str             Path starting with '/'
+#   @return     url             str             Full portal url
 # #
 
 sub _portal_url
@@ -2002,6 +2060,17 @@ sub _portal_url
 #   
 #   Could start a background license check if saved result is bad,
 #   missing, old
+#   
+#   @usage      Use SPONSOR_LICENSE from csf.conf:
+#                   my $show = ConfigServer::License::portal_enabled( );
+#   
+#               Use Custom Settings:
+#                   my $show = ConfigServer::License::portal_enabled( license => $cfg{SPONSOR_LICENSE} );
+#   
+#   @params     opts            hash            License opts; see status( )
+#   @return     enabled         int             Portal Enabled
+#                                                   0           Hide button
+#                                                   1           License valid
 # #
 
 sub portal_enabled
@@ -2020,6 +2089,12 @@ sub portal_enabled
 #       -   CSF csf.conf specifies a range of ports using ':'.
 #           Sponsor portal specifies a range using '-'.
 #       -   Comma separated
+#
+#   @usage      my $list = _portal_ports_list( '22,80, 443,30000:35000,abc,0' );
+#                   >   22,80,443,30000-35000
+#
+#   @params     port_list       str             Comma separated ports / ranges
+#   @return     list            str             Cleaned list; '' if none
 # #
 
 sub _portal_ports_list
@@ -2075,6 +2150,18 @@ sub _portal_ports_list
 #   
 #   'TCP6_IN' only sent to portal when /etc/csf/csf.conf is set:
 #       IPV6 = "1"
+#
+#   @usage      Use csf.conf:
+#                   my $ports = _portal_ports( );
+#
+#               Use loaded config:
+#                   my $ports = _portal_ports( \%cfg );
+#                       >   { tcp_in => '20,21,22,2077-2078', tcp6_in => '22,80,443' }
+#
+#   @params     cfg             hashref|undef   (Optional) Loaded CSF config
+#   @return     ports_tcp       hashref         Cleaned ports list
+#                   tcp_in      str                 TCP_IN
+#                   tcp6_in     str                 TCP6_IN; only when IPV6 = 1
 # #
 
 sub _portal_ports
@@ -2106,6 +2193,18 @@ sub _portal_ports
 #   Send 'SPONSOR_RELEASE_INSIDERS' from /etc/csf/csf.conf to portal,
 #   update check also looks to see if there is a newer version of CSF
 #   from the insiders channel.
+#
+#   @usage      Use csf.conf:
+#                   my $insiders = _portal_insiders( );
+#
+#               Use loaded config:
+#                   my $insiders = _portal_insiders( \%cfg );
+#                       >   1
+#
+#   @params     cfg             hashref|undef   (Optional) Loaded CSF config
+#   @return     insiders        int             Insiders setting status
+#                                                   0           Disabled
+#                                                   1           Enabled
 # #
 
 sub _portal_insiders
@@ -2181,6 +2280,7 @@ sub _portal_config
         pt_limit                => $num->( $conf{PT_LIMIT} ) > 0 ? 1 : 0,
         ui                      => $on->( $conf{UI} ),
         ui_block_private_net    => $on->( $conf{UI_BLOCK_PRIVATE_NET} ),
+        ui_csrf                 => $on->( $conf{UI_CSRF} ),
         ui_allow                => $on->( $conf{UI_ALLOW} ),
         ui_weak_login           => $weak,
         restrict_ui             => $range->( $conf{RESTRICT_UI}, 0, 2 ),
@@ -2302,7 +2402,16 @@ sub portal_session
 #   
 #   Success:    Form posts one time token to the portal and submits.
 #               No token in url / history / ref header.
-#   Failure:    Err message
+#   Failure:    Err message.
+#   
+#   @usage      Use SPONSOR_LICENSE from csf.conf:
+#                   print ConfigServer::License::portal_html( );
+#   
+#               Use Custom Settings:
+#                   print ConfigServer::License::portal_html( license => $cfg{SPONSOR_LICENSE}, config => \%cfg );
+#   
+#   @params     opts            hash            License opts; see portal_session( )
+#   @return     html            str             Html for the web ui
 # #
 
 sub portal_html

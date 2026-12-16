@@ -207,14 +207,16 @@ my %CSRF_ACTIONS_READONLY = map { $_ => 1 } (
 
 my %MAP_HTML_HIGHLIGHT =
 (
-    '(recommended)'     => undef,
-    '(required)'        => '#CC0000',
-    '(optional)'        => '#30569d',
-    '(default)'         => '#1CAE65',
+    '(recommended)'     => '#1CAE65',
+    '(danger)'          => '#F55555',
+    '(warning)'         => '#C18E47',
+    '(required)'        => '#7B3FA2',
+    '(optional)'        => '#3862B0',
+    '(default)'         => '#9C9C9C',
 );
 
 # #
-#	Alias › Output
+#   Alias › Output
 # #
 
 sub __
@@ -231,7 +233,7 @@ sub __
 }
 
 # #
-#	Main
+#   Main
 # #
 
 sub main
@@ -246,14 +248,14 @@ sub main
     $|                  = 1;
 
     # #
-    #	Date
+    #   Date
     # #
 
     my @t               = localtime;
     my $year            = $t[ 5 ] + 1900;
 
     # #
-    #	Load config file
+    #   Load config file
     # #
 
     my $thisui          = $config{THIS_UI};
@@ -262,13 +264,13 @@ sub main
     $config{THIS_UI}    = $thisui;
 
     # #
-    #	Get codename
+    #   Get codename
     # #
 
     my $codename = ConfigServer::Config->getCodename();
 
     # #
-    #	Get IPs
+    #   Get IPs
     # #
 
     $ipscidr6   = Net::CIDR::Lite->new;
@@ -276,7 +278,7 @@ sub main
     $ipv6reg    = $config->ipv6reg;
 
     # #
-    #	Cloudflare Services
+    #   Cloudflare Services
     # #
 
     if ( $config{CF_ENABLE} )
@@ -471,7 +473,7 @@ sub main
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
             sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or die "Unable to open file: $!";
-            close ($OUT);
+            close ( $OUT );
         }
         else
         {
@@ -772,12 +774,12 @@ sub main
 
         @data = sort @data;
         my $options = "<select id='csfLogNum' onchange='csfTimerRefresh()'>\n";
-        my $cnt = 0;
+        my $cnt_i   = 0;
 
         foreach my $file ( @data )
         {
             $file =~ s/$cleanreg//g;
-            if ($file eq "")
+            if ( $file eq "" )
             {
                 next
             }
@@ -804,11 +806,14 @@ sub main
             {
                 if ( -f $globfile )
                 {
-                    my $size = int( (stat($globfile) )[7]/1024);
-                    $options .= "<option value='$cnt'";
-                    if ($globfile eq "/var/log/lfd.log") {$options .= " selected"}
-                    $options .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
-                    $cnt++;
+                    my $size    = int( (stat($globfile) )[7]/1024);
+                    $options    .= "<option value='$cnt_i'";
+                    if ( $globfile eq "/var/log/lfd.log" )
+                    {
+                        $options .= " selected"
+                    }
+                    $options    .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
+                    $cnt_i++;
                 }
             }
         }
@@ -905,7 +910,7 @@ EOF
 
         @data = sort @data;
 
-        my $cnt = 0;
+        my $cnt_i = 0;
         my $logfile = "/var/log/lfd.log";
         my $hit = 0;
         foreach my $file ( @data )
@@ -939,13 +944,14 @@ EOF
             {
                 if ( -f $globfile )
                 {
-                    if ( $FORM{lognum} == $cnt )
+                    if ( $FORM{lognum} == $cnt_i )
                     {
-                        $logfile = $globfile;
-                        $hit = 1;
+                        $logfile    = $globfile;
+                        $hit        = 1;
+
                         last;
                     }
-                    $cnt++;
+                    $cnt_i++;
                 }
             }
 
@@ -1026,11 +1032,11 @@ EOF
 
         @data = sort @data;
         my $options = "<select id='csfLogNum'>\n";
-        my $cnt = 0;
+        my $cnt_i   = 0;
         foreach my $file ( @data )
         {
             $file =~ s/$cleanreg//g;
-            if ($file eq "")
+            if ( $file eq "" )
             {
                 next
             }
@@ -1057,11 +1063,14 @@ EOF
             {
                 if ( -f $globfile )
                 {
-                    my $size = int( (stat($globfile) )[7]/1024);
-                    $options .= "<option value='$cnt'";
-                    if ($globfile eq "/var/log/lfd.log") {$options .= " selected"}
-                    $options .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
-                    $cnt++;
+                    my $size    = int( ( stat( $globfile ) )[ 7 ] / 1024 );
+                    $options    .= "<option value='$cnt_i'";
+                    if ( $globfile eq "/var/log/lfd.log" )
+                    {
+                        $options .= " selected"
+                    }
+                    $options    .= ">" . ConfigServer::Sanitize::html_escape( $globfile ) . " ($size kb)</option>\n";
+                    $cnt_i++;
                 }
             }
         }
@@ -1142,7 +1151,7 @@ EOF
         }
         @data = sort @data;
 
-        my $cnt = 0;
+        my $cnt_i = 0;
         my $logfile = "/var/log/lfd.log";
         my $hit = 0;
 
@@ -1176,13 +1185,14 @@ EOF
             {
                 if ( -f $globfile )
                 {
-                    if ( $FORM{lognum} == $cnt )
+                    if ( $FORM{lognum} == $cnt_i )
                     {
                         $logfile = $globfile;
                         $hit = 1;
                         last;
                     }
-                    $cnt++;
+
+                    $cnt_i++;
                 }
             }
 
@@ -1635,7 +1645,7 @@ EOF
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
             sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
-            close ($OUT);
+            close ( $OUT );
         }
         else
         {
@@ -1674,13 +1684,13 @@ EOF
         open ( my $OUT, ">>", "/etc/csf/csf.ignore" ) or die "Unable to open ignore file: $!";
         flock ( $OUT, Fcntl::LOCK_EX( ) );
         print $OUT "$FORM{ip}\n";
-        close ($OUT);
+        close ( $OUT );
         print "<b>Done</b>.</p></div>\n";
         if ($config{THIS_UI})
         {
             print "<div><p>Signal lfd to <i>restart</i>...</p>\n<pre class='comment' style='white-space: pre-wrap;'>\n";
             sysopen (my $OUT, "/var/lib/csf/lfd.restart", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
-            close ($OUT);
+            close ( $OUT );
         }
         else
         {
@@ -2072,7 +2082,7 @@ EOF
         print "<input type='hidden' name='action' value='saveconf'>\n";
     
         # #
-        #	Process csf.conf config
+        #   Process csf.conf config
         # #
 
         my $is_first_section = 1;
@@ -2080,16 +2090,16 @@ EOF
         my $comment = 0;
 
         # #
-        #	HEADER block parser
-        #	
-        #	Updated main functionality around 10/25 so that a new section was introduced
-        #	HEADER:csf.conf
+        #   HEADER block parser
+        #   
+        #   Updated main functionality around 10/25 so that a new section was introduced
+        #   HEADER:csf.conf
         #   
         #   This allows us to add information about a specific config file and show that
         #   to users when they view the "Firewall Configuration" page.
         #   
-        #	The HEADER: block is completely optional, and we maintain reverse compatibility
-        #	so that users can copy/paste old configs from previous versions.
+        #   The HEADER: block is completely optional, and we maintain reverse compatibility
+        #   so that users can copy/paste old configs from previous versions.
         # #
 
         my $header_found  = 0;
@@ -2105,7 +2115,7 @@ EOF
             my $line = $confdata[ $i ];
 
             # #
-            #	Match lines like "# HEADER:csf.conf" (any number of # and spaces)
+            #   Match lines like "# HEADER:csf.conf" (any number of # and spaces)
             # #
 
             if ( defined $line && $line =~ /^\s*#+\s*HEADER\s*:\s*(.*)/i )
@@ -2115,7 +2125,7 @@ EOF
                 $header_title =~ s/^\s+|\s+$//g;
 
                 # #
-                #	Find start index including decorative lines
+                #   Find start index including decorative lines
                 # #
     
                 my $start = $i;
@@ -2125,7 +2135,7 @@ EOF
                 }
 
                 # #
-                #	Collect lines under header
+                #   Collect lines under header
                 # #
 
                 my $cur = $i + 1;
@@ -2136,7 +2146,7 @@ EOF
                     chomp $raw;
 
                     # #
-                    #	Blank comment line (just "#" or "#   ") => push empty string
+                    #   Blank comment line (just "#" or "#   ") => push empty string
                     # #
     
                     if ( $raw =~ /^\s*#\s*$/ )
@@ -2147,7 +2157,7 @@ EOF
                     }
 
                     # #
-                    #	Skip decorative lines like "# #", "###   " after HEADER: tag
+                    #   Skip decorative lines like "# #", "###   " after HEADER: tag
                     # #
     
                     if ( $raw =~ /^\s*#\s*#\s*$/ )
@@ -2157,10 +2167,10 @@ EOF
                     }
 
                     # #
-                    #	HEADER: text is handled differently than SECTION: tag.
-                    #	Strip leading # and space.
-                    #	
-                    #	@todo		investigate later post v15.10
+                    #   HEADER: text is handled differently than SECTION: tag.
+                    #   Strip leading # and space.
+                    #   
+                    #   @todo		investigate later post v15.10
                     # #
 
                     $raw        =~ s/^\s*#([ \t]*)//;
@@ -2173,7 +2183,7 @@ EOF
                 }
 
                 # #
-                #	Include trailing decorative lines
+                #   Include trailing decorative lines
                 # #
     
                 my $last = $cur - 1;
@@ -2183,7 +2193,7 @@ EOF
                 }
 
                 # #
-                #	Remove header block
+                #   Remove header block
                 # #
     
                 if ( $last >= $start )
@@ -2406,7 +2416,7 @@ EOF
             else
             {
                 # #
-                #	Handles SECTION: parsing
+                #   Handles SECTION: parsing
                 #   Skip decorative comments with "# #" and blank lines
                 # #
         
@@ -2456,7 +2466,7 @@ EOF
                     my $j = $i + 1;
 
                     # #
-                    #	Skip all decorative lines with just "# #"
+                    #   Skip all decorative lines with just "# #"
                     #   after SECTION:
                     # #
 
@@ -2466,7 +2476,7 @@ EOF
                     }
 
                     # #
-                    #	Collect desc lines
+                    #   Collect desc lines
                     # #
 
                     while ( $j <= $#confdata )
@@ -2480,7 +2490,7 @@ EOF
                     }
 
                     # #
-                    #	See what follows: skip all "# #" and blank
+                    #   See what follows: skip all "# #" and blank
                     #   lines, then see if the next meaningful line
                     #   is a comment.
                     # #
@@ -2494,7 +2504,7 @@ EOF
                     if ( @section_desc && $k <= $#confdata && $confdata[$k] =~ /^\#\s/ )
                     {
                         # #
-                        #	SECTION: has desc
+                        #   SECTION: has desc
                         # #
 
                         print "<div id='$section_id' class='section-block' style='margin-block-start: 3em !important;'>\n";
@@ -2516,7 +2526,7 @@ EOF
                     }
 
                     # #
-                    #	SECTION: has no desc; just show section name and move on
+                    #   SECTION: has no desc; just show section name and move on
                     # #
 
                     else
@@ -2552,7 +2562,7 @@ EOF
                 }
 
                 # #
-                #	Generate hyperlink
+                #   Generate hyperlink
                 #   
                 #   Allow plain text str to be turned into url,
                 #   without using href. Must start with https
@@ -2638,8 +2648,8 @@ EOD
 
         sysopen (my $OUT, "/etc/csf/csf.conf", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
         flock ( $OUT, Fcntl::LOCK_EX( ) );
-        seek ($OUT, 0, 0);
-        truncate ($OUT, 0);
+        seek ( $OUT, 0, 0 );
+        truncate ( $OUT, 0 );
         for (my $x = 0; $x < @confdata;$x++)
         {
             if ( ($confdata[$x] !~ /^\#/) and ( $confdata[$x] =~ /=/) )
@@ -2672,7 +2682,7 @@ EOD
 
         ConfigServer::Config::resetconfig();
         my $newconfig = ConfigServer::Config->loadconfig();
-        my %newconfig = $config->config;
+        my %newconfig = $newconfig->config;
         foreach my $key (keys %newconfig)
         {
             my ( $insane,$range,$default) = ConfigServer::Sanity::sanity( $key,$newconfig{$key});
@@ -3790,13 +3800,13 @@ EOF
         print "</ul><br>\n";
 
         # #
-        #	Tab > Parent
+        #   Tab > Parent
         # #
 
         print "<div class='tab-content'>\n";
 
         # #
-        #	Tab > Home
+        #   Tab > Home
         # #
 
         print "<div id='home' class='tab-pane active'>\n";
@@ -3852,8 +3862,8 @@ EOF
         print "<thead><tr><th colspan='2'><span>Upgrade</span></th></tr></thead>";
 
         # #
-        #	can_upgrade int     0, 1
-        #	resp        str     upgrade status or version
+        #   can_upgrade int     0, 1
+        #   resp        str     upgrade status or version
         # #
 
         my ( $can_upgrade, $resp )  = &version_get( "csf", $myv );
@@ -3889,7 +3899,7 @@ EOF
         print "</div>\n";
 
         # #
-        #	Tab > csf
+        #   Tab > csf
         # #
 
         __ "<div id='csf' class='tab-pane active'>\n";
@@ -3905,15 +3915,18 @@ EOF
         __ "<thead><tr><th colspan='2'><span>CSF - ConfigServer Firewall</span></th></tr></thead>";
 
         # #
-        #	Webmin
-        #	
-        #	Numerous users have wanted the return of the "Firewall Configuration" button.
-        #	
-        #	Webmin authentik-dark js looks for element "conf", takes the url from it, and adds a settings button at the top, and
-        #	then hides the original button.
-        #	
-        #	This allows that process to take place, without modifying Webmin's theme by adding a second button since we have
-        #	zero control over the theme.
+        #   Webmin
+        #   
+        #   Numerous users have wanted the return of the
+        #   "Firewall Configuration" button.
+        #   
+        #   Webmin authentik-dark js looks for element "conf", takes
+        #   the url from it, and adds a settings button at the top, and
+        #   then hides the original button.
+        #   
+        #   This allows that process to take place, without modifying
+        #   Webmin's theme by adding a second button since we have
+        #   zero control over the theme.
         # #
 
         if ( $codename eq 'webmin' && $config{UI_WEBMIN_SHOW_BUTTON_CONFIG} == 1 )
@@ -3947,7 +3960,7 @@ EOF
         __ "</div> <!-- end id='csf' -->\n"; # end TAB id='csf'
 
         # #
-        #	Tab > lfd
+        #   Tab > lfd
         # #
 
         __ 	"<div id='lfd' class='tab-pane active'>\n";
@@ -3978,7 +3991,7 @@ EOF
         __ "</div> <!-- end id='lfd' -->\n"; # end TAB id='lfd'
 
         # #
-        #	Cluster
+        #   Cluster
         # #
 
         if ( $config{CLUSTER_SENDTO} )
@@ -4036,37 +4049,37 @@ EOF
         }
 
         # #
-        #	Tab > Other
+        #   Tab > Other
         # #
 
         __ "<div id='other' class='tab-pane active'>\n";
 
         if ( $config{CF_ENABLE} )
         {
-            __		"<table class='table table-bordered table-striped'>\n";
-            __			"<thead><tr><th colspan='2'><span>Cloudflare Integration</span></th></tr></thead>";
+            __      "<table class='table table-bordered table-striped'>\n";
+            __          "<thead><tr><th colspan='2'><span>Cloudflare Integration</span></th></tr></thead>";
                         # Button › Cloudflare › Configure
-            __			"<tr><td><form action='$script' method='post'><button name='action' value='cloudflareedit' type='submit' class='btn btn-default' style='width: 200px;'"
+            __          "<tr><td><form action='$script' method='post'><button name='action' value='cloudflareedit' type='submit' class='btn btn-default' style='width: 200px;'"
                             . ($config{CF_ENABLE} ? '' : ' disabled="disabled"') 
                             . ">Configure</button></td><td style='width:100%'>"
                             . ($config{CF_ENABLE} ? '' : "<span class='glyphicon glyphicon-cog' style='font-size:1.3em;' data-tooltip='tooltip' title='Requires CF_ENABLE=\"1\"'></span> ") 
                             . "<span>Modify the CSF Cloudflare config file <code>csf.cloudflare</code>. Must configure this to populate user list.</span></td></tr>\n";
 
                         # Button › Cloudflare › Rules
-            __			"<tr><td><form action='$script' method='post'><button name='action' value='cloudflare' type='submit' class='btn btn-default' style='width: 200px;'"
+            __          "<tr><td><form action='$script' method='post'><button name='action' value='cloudflare' type='submit' class='btn btn-default' style='width: 200px;'"
                             . ($config{CF_ENABLE} ? '' : ' disabled="disabled"') 
                             . ">User IP Rules</button></td><td style='width:100%'>"
                             . ($config{CF_ENABLE} ? '' : "<span class='glyphicon glyphicon-cog' style='font-size:1.3em;' data-tooltip='tooltip' title='Requires CF_ENABLE=\"1\"'></span> ") 
                             . "<span>Setup associated users and IP rules</span></td></tr>\n";
-            __		"</table>\n";
+            __      "</table>\n";
         }
 
         if ( $config{SMTPAUTH_RESTRICT} )
         {
-            __ 		"<table class='table table-bordered table-striped'>\n";
-            __ 			"<thead><tr><th colspan='2'><span>cPanel SMTP AUTH Restrictions</span></th></tr></thead>";
-            __ 			"<tr><td><form action='$script' method='post'><button name='action' value='smtpauth' type='submit' class='btn btn-default' style='width: 200px;'>Edit SMTP AUTH</button></form></td><td style='width:100%'>Edit the file that allows SMTP AUTH to be advertised to listed IP addresses (csf.smtpauth)</td></tr>\n";
-            __ 		"</table>\n";
+            __      "<table class='table table-bordered table-striped'>\n";
+            __          "<thead><tr><th colspan='2'><span>cPanel SMTP AUTH Restrictions</span></th></tr></thead>";
+            __          "<tr><td><form action='$script' method='post'><button name='action' value='smtpauth' type='submit' class='btn btn-default' style='width: 200px;'>Edit SMTP AUTH</button></form></td><td style='width:100%'>Edit the file that allows SMTP AUTH to be advertised to listed IP addresses (csf.smtpauth)</td></tr>\n";
+            __      "</table>\n";
         }
 
         if ( -e "/usr/local/cpanel/version" or $config{DIRECTADMIN} or $config{INTERWORX} )
@@ -4081,38 +4094,38 @@ EOF
                 $resellers = "InterWorx Resellers"
             }
 
-            __ 		"<table class='table table-bordered table-striped'>\n";
-            __ 			"<thead><tr><th colspan='2'><span>$resellers</span></th></tr></thead>";
-            __ 			"<tr><td><form action='$script' method='post'><button name='action' value='reseller' type='submit' class='btn btn-default' style='width: 200px;'>Edit Reseller Privs</button></form></td><td style='width:100%'>Privileges can be assigned to $resellers accounts by editing this file (csf.resellers)</td></tr>\n";
-            __ 		"</table>\n";
+            __      "<table class='table table-bordered table-striped'>\n";
+            __          "<thead><tr><th colspan='2'><span>$resellers</span></th></tr></thead>";
+            __          "<tr><td><form action='$script' method='post'><button name='action' value='reseller' type='submit' class='btn btn-default' style='width: 200px;'>Edit Reseller Privs</button></form></td><td style='width:100%'>Privileges can be assigned to $resellers accounts by editing this file (csf.resellers)</td></tr>\n";
+            __      "</table>\n";
         }
 
-        __ 			"<table class='table table-bordered table-striped'>\n";
-        __ 				"<thead><tr><th colspan='2'><span>Tools</span></th></tr></thead>";
-        __ 				"<tr><td><form action='$script' method='post'><button name='action' value='csftest' type='submit' class='btn btn-default' style='width: 200px;'>Test iptables</button></form></td><td style='width:100%'>Check that iptables has the required modules to run csf</td></tr>\n";
-        __ 			"</table>\n";
-        __ 		"</div> <!-- end id='other' -->\n"; # end TAB id='other'
+        __          "<table class='table table-bordered table-striped'>\n";
+        __              "<thead><tr><th colspan='2'><span>Tools</span></th></tr></thead>";
+        __              "<tr><td><form action='$script' method='post'><button name='action' value='csftest' type='submit' class='btn btn-default' style='width: 200px;'>Test iptables</button></form></td><td style='width:100%'>Check that iptables has the required modules to run csf</td></tr>\n";
+        __          "</table>\n";
+        __      "</div> <!-- end id='other' -->\n"; # end TAB id='other'
 
         # #
-        #	Tab > Resources
+        #   Tab > Resources
         # #
 
-        __ 		"<div id='resources' class='tab-pane active'>\n";
-        __			"<form action='$script' method='post'>\n";
-        __				"<table class='table table-bordered table-striped'>\n";
-        __					"<thead><tr><th colspan='2'>Resources</th></tr></thead>";
-        __					"<tr><td><a href='https://github.com/aetherinox/csf-firewall' target='_blank' class='btn btn-default' style='width: 200px;'>Repository</a></td><td style='width:100%'>View our source code; submit issues to the developers</td></tr>\n";
-        __					"<tr><td><a href='https://docs.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Documentation</a></td><td style='width:100%'>View the CSF documentation</td></tr>\n";
-        __					"<tr><td><a href='https://download.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Download</a></td><td style='width:100%'>Manually download the latest version of CSF</td></tr>\n";
-        __					"<tr><td><a href='https://blocklist.configserver.dev/help' target='_blank' class='btn btn-default' style='width: 200px;'>Blocklist API</a></td><td style='width:100%'>Utilize our blocklist service with <code>csf.blocklists</code> to restrict malicious traffic and bad actors</td></tr>\n";
-        __					"<tr><td><a href='https://discord.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Discord</a></td><td style='width:100%'>Speak to others in the community, ask questions, share setups</td></tr>\n";
-        __					"<tr><td><a href='https://docs.configserver.dev/insiders' target='_blank' class='btn btn-default' style='width: 200px;'>Insiders</a></td><td style='width:100%'>Learn more about our insiders program</td></tr>\n";
-        __				"</table>\n";
-        __			"</form>\n";
-        __ 		"</div> <!-- end id='insiders' -->\n"; # end TAB id='insiders'
+        __      "<div id='resources' class='tab-pane active'>\n";
+        __          "<form action='$script' method='post'>\n";
+        __              "<table class='table table-bordered table-striped'>\n";
+        __                  "<thead><tr><th colspan='2'>Resources</th></tr></thead>";
+        __                  "<tr><td><a href='https://github.com/aetherinox/csf-firewall' target='_blank' class='btn btn-default' style='width: 200px;'>Repository</a></td><td style='width:100%'>View our source code; submit issues to the developers</td></tr>\n";
+        __                  "<tr><td><a href='https://docs.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Documentation</a></td><td style='width:100%'>View the CSF documentation</td></tr>\n";
+        __                  "<tr><td><a href='https://download.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Download</a></td><td style='width:100%'>Manually download the latest version of CSF</td></tr>\n";
+        __                  "<tr><td><a href='https://blocklist.configserver.dev/help' target='_blank' class='btn btn-default' style='width: 200px;'>Blocklist API</a></td><td style='width:100%'>Utilize our blocklist service with <code>csf.blocklists</code> to restrict malicious traffic and bad actors</td></tr>\n";
+        __                  "<tr><td><a href='https://discord.configserver.dev' target='_blank' class='btn btn-default' style='width: 200px;'>Discord</a></td><td style='width:100%'>Speak to others in the community, ask questions, share setups</td></tr>\n";
+        __                  "<tr><td><a href='https://docs.configserver.dev/insiders' target='_blank' class='btn btn-default' style='width: 200px;'>Insiders</a></td><td style='width:100%'>Learn more about our insiders program</td></tr>\n";
+        __              "</table>\n";
+        __          "</form>\n";
+        __      "</div> <!-- end id='insiders' -->\n"; # end TAB id='insiders'
 
         # #
-        #	Tab > Insiders
+        #   Tab > Insiders
         # #
 
         __ 		"<div id='insiders' class='tab-pane active'>\n";
@@ -4134,28 +4147,28 @@ EOF
         __							"</ul>\n";
         __						"</div>\n";
                             }
-        __					"<form action='$script' method='post'>\n";
-        __ 						"<table class='table table-bordered table-striped' style='margin-bottom:0px;'>\n";
+        __                  "<form action='$script' method='post'>\n";
+        __                      "<table class='table table-bordered table-striped' style='margin-bottom:0px;'>\n";
                                     if ( !$config{SPONSOR_LICENSE} )
                                     {
-        __ 								"<tr><td><a target='_blank' href='https://buymeacoffee.com/aetherinox' class='btn btn-default' style='width: 200px;'>Contribute</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
+        __                              "<tr><td><a target='_blank' href='https://buymeacoffee.com/aetherinox' class='btn btn-default' style='width: 200px;'>Contribute</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
                                     }
                                     else
                                     {
-        __ 								"<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/sponsors/' class='btn btn-default' style='width: 200px;'>Sponsor Status</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
+        __                              "<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/sponsors/' class='btn btn-default' style='width: 200px;'>Sponsor Status</a></td><td style='width:100%'><div id='license-status'>Checking license ... </div></td></tr>\n";
                                     }
-        __ 							"<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/about' class='btn btn-default' style='width: 200px;'>Insiders Channel</a></td><td style='width:100%'><div id='insiders-status'>Checking status ... </div></td></tr>\n";
+        __                          "<tr><td><a target='_blank' href='https://docs.configserver.dev/insiders/about' class='btn btn-default' style='width: 200px;'>Insiders Channel</a></td><td style='width:100%'><div id='insiders-status'>Checking status ... </div></td></tr>\n";
                                     if ( ConfigServer::License::portal_enabled( license => $config{SPONSOR_LICENSE} ) )
                                     {
-        __ 							    "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'><a href='javascript:fillfield(\"ignoreip\",\"$ENV{REMOTE_ADDR}\")'><span class='glyphicon glyphicon-info-sign' style='font-size:1.3em;top:0;vertical-align:middle;padding-right:5px;' data-tooltip='tooltip' title='External Sponsor Portal provided as a thank you to sponsors. No CSF features are paywalled.'></span></a> Access to server diagnostics, port scanning, IP reputation, security checks, and more, with zero logging.</td></tr>\n";
+        __                              "<tr><td><button type='submit' form='license-portal' class='btn btn-default' style='width: 200px;'>Portal</button></td><td style='width:100%'><a href='javascript:fillfield(\"ignoreip\",\"$ENV{REMOTE_ADDR}\")'><span class='glyphicon glyphicon-info-sign' style='font-size:1.3em;top:0;vertical-align:middle;padding-right:5px;' data-tooltip='tooltip' title='External Sponsor Portal provided as a thank you to sponsors. No CSF features are paywalled.'></span></a> Access to server diagnostics, port scanning, IP reputation, security checks, and more, with zero logging.</td></tr>\n";
                                     }
-        __						"</table>\n";
-        __ 					"</form>\n";
-        __ 					"<form id='license-portal' action='$script' method='post' target='_blank' rel='noopener'><input type='hidden' name='action' value='license_portal'></form>\n";
-        __				"</div>\n";
-        __			"</div>\n";
-        __ 		"</div> <!-- end id='insiders' -->\n"; # end TAB id='insiders'
-        __ "</div><!-- end class='tab-content' -->\n"; # end TAB class='tab-content'
+        __                      "</table>\n";
+        __                  "</form>\n";
+        __                  "<form id='license-portal' action='$script' method='post' target='_blank' rel='noopener'><input type='hidden' name='action' value='license_portal'></form>\n";
+        __              "</div>\n";
+        __          "</div>\n";
+        __      "</div> <!-- end id='insiders' -->\n"; # end TAB id='insiders'
+        __  "</div><!-- end class='tab-content' -->\n"; # end TAB class='tab-content'
 
 # #
 #   DisplayUI › License
@@ -4194,7 +4207,7 @@ print <<END_JS;
 END_JS
 
         # #
-        #	Mobile
+        #   Mobile
         # #
 
         if ( $config{STYLE_MOBILE} )
@@ -4244,7 +4257,7 @@ END_JS
                 }
             }
     
-            if (defined $ENV{WEBMIN_VAR} and defined $ENV{WEBMIN_CONFIG} and !$config{THIS_UI})
+            if ( defined $ENV{WEBMIN_VAR} and defined $ENV{WEBMIN_CONFIG} and !$config{THIS_UI} )
             {
                 print "<br><p><a href='/' class='btn btn-info btn-lg btn-block'><span class='glyphicon glyphicon-home'></span> Webmin Main Page</a></p>\n";
             }
@@ -4263,7 +4276,7 @@ END_JS
 
     }
 
-    unless ($FORM{action} eq "tailcmd" or $FORM{action} =~ /^cf/ or $FORM{action} eq "logtailcmd" or $FORM{action} eq "loggrepcmd")
+    if ( $FORM{action} ne "tailcmd" and $FORM{action} !~ /^cf/ and $FORM{action} ne "logtailcmd" and $FORM{action} ne "loggrepcmd" )
     {
         # #
         #   CSRF › Initialize
@@ -4272,7 +4285,7 @@ END_JS
         &_csrf_init( );
 
         # #
-        #	@notes          generic     loads theme switch, css, footer
+        #   @notes          generic     loads theme switch, css, footer
         #                   webmin      does not load configserver.css; uses its own built-in theme and bootstrap
         #                   cwp         loads theme switch, css, footer
         #                   directadmin loads theme switch, css, footer. (unless noscript used)
@@ -4307,7 +4320,7 @@ END_JS
                     print "<button id='btn-theme' class='btn-footer btn-theme'>Switch Theme</button>";
 
                     # #
-                    #	Only show logout button for generic installs; otherwise let the control panel handle it.
+                    #   Only show logout button for generic installs; otherwise let the control panel handle it.
                     # #
 
                     if ( $codename eq "generic" )
@@ -4337,38 +4350,42 @@ END_JS
 }
 
 # #
-#   Execute Command › Stream Output
-#	
-#   Runs an external command or script using open3(),
-#   captures both STDOUT and STDERR, and printing
-#   all output in real time to the console or UI.
-#	
-#   Halts further script execution until the external
-#	process has completed.
-#	
-#	Accepts as varArg
-#	
-#	@args			varArgs
-#	@usage			&printcmd( '/usr/sbin/csf','--profile','apply','disable_alerts');
-#					/usr/sbin/csf --profile apply disable_alerts
+#   Run Command › Stream Output
+#   
+#   Remove terminal clrs, print html escaped copy in browser,
+#   return same output as plain text. Without this, color codes print
+#   in output and look like a mess in control panels like CWP.
+#   
+#   Captures both STDOUT and STDERR.
+#   Wait for command to finish before returning.
+#   
+#   Accepts as varArg
+#   
+#   @usage          &printcmd( '/usr/sbin/csf','--profile','apply','disable_alerts');
+#                   /usr/sbin/csf --profile apply disable_alerts
+#   
+#   @params     cmd             list            Command and args
+#   @return     text            str|undef       Cleaned command output
+#                                                   undef       No output returned
 # #
 
 sub printcmd
 {
-    my @command 	= @_;
+    my @cmd     = @_;
 
     my ( $childin, $childout );
     my $text;
-    my $pid 		= IPC::Open3::open3( $childin, $childout, $childout, @command );
+    my $pid     = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
 
     while ( <$childout> )
     {
         $_ = ConfigServer::Sanitize::strip_ansi( $_ );
 
         # #
-        #   Handle \r like terminal does; keep only text after last \r.
+        #   Handle \r like terminal does; keep only text after
+        #   last \r.
         #   
-        #   Browsers turn \r into newline, and causes double spaced output
+        #   Browsers turn \r => newline, causes double spaced output
         # #
 
         s/\r\n/\n/g;
@@ -4379,25 +4396,17 @@ sub printcmd
     }
 
     waitpid ( $pid, 0 );
+
     return $text;
 }
 
 # #
-#   Network Interfaces › Gather Local IPs
-#	
-#   Retrieves all IPv4 and (optionally) IPv6 addresses
-#   assigned to the server’s network interfaces using
-#   ConfigServer::GetEthDev.
-#	
-#	Each IPv4 address is stored in %ips.
-#	
-#	IPv6 support is enabled ($config{IPV6}), each IPv6
-#	address is added to the $ipscidr6 object.
+#   DisplayUI › Net Interfaces › Get IPs
 #   
-#	Called as &getethdev; during initialization.
-#	
-#	@args			null
-#	@usage			&getethdev;
+#   Get the ipv4 and ipv6 addresses assigned to the server.
+#   
+#   @params     void
+#   @return     void
 # #
 
 sub getethdev
@@ -4418,7 +4427,7 @@ sub getethdev
             eval
             {
                 local $SIG{__DIE__} = undef;
-                $ipscidr6->add($key);
+                $ipscidr6->add( $key );
             };
         }
     }
@@ -4427,69 +4436,63 @@ sub getethdev
 }
 
 # #
-#   Chart › Generate Server Statistics Graphs
-#	
-#   Reads and processes CSF/LFD statistical data from
-#		› `/var/lib/csf/stats/lfdstats`
-#	
-#	Converts it into graphical charts using ConfigServer::ServerStats.
-#	
-#   Automatically determines the correct image directories
-#   and permissions based on the detected control panel
-#   environment (e.g., cPanel, DirectAdmin, InterWorx,
-#   CyberPanel, or CSF web interface mode).
-#	
-#   @args:			null
-#   @usage			&chart;
-#	@notes			› Detects env and sets image paths accordingly
-#       			› Reads / migrates legacy stat files if needed
-#       			› Calls ConfigServer::ServerStats::charts() to build charts
-#       			› Prints generated chart HTML to STDOUT
-#       			› Displays “no data” message if stats unavailable
+#   DisplayUI › Chart › Server Stats
+#   
+#   Read CSF/LFD stats and display them as graphical charts:
+#       /var/lib/csf/stats/lfdstats
+#   
+#   Use correct image folder based which control panel is used.
+#   Convert the old stats file when needed.
+#   
+#   @params     void
+#   @return     void
 # #
 
 sub chart
 {
     my $img;
-    my $imgdir = "";
-    my $imghddir = "";
+    my $imgdir      = "";
+    my $imghddir    = "";
 
     if ( -e "/usr/local/cpanel/version" )
     {
-        $imgdir = "/";
-        $imghddir = "";
+        $imgdir     = "/";
+        $imghddir   = "";
     }
     elsif ( -e "/usr/local/directadmin/conf/directadmin.conf" )
     {
-        $imgdir = "/CMD_PLUGINS_ADMIN/csf/images/";
-        $imghddir = "plugins/csf/images/";
-        umask(0133);
+        $imgdir     = "/CMD_PLUGINS_ADMIN/csf/images/";
+        $imghddir   = "plugins/csf/images/";
+
+        umask( 0133 );
     }
     elsif ( -e "/usr/local/interworx" )
     {
-        $imgdir = "/configserver/csf/";
-        $imghddir = "/usr/local/interworx/html/configserver/csf/";
-        umask(0133);
+        $imgdir     = "/configserver/csf/";
+        $imghddir   = "/usr/local/interworx/html/configserver/csf/";
+
+        umask( 0133 );
     }
     elsif ( -e "/usr/local/CyberCP/" )
     {
-        $imgdir = "/static/configservercsf/";
-        $imghddir = "/usr/local/CyberCP/public/static/configservercsf/";
-        umask(0133);
+        $imgdir     = "/static/configservercsf/";
+        $imghddir   = "/usr/local/CyberCP/public/static/configservercsf/";
+
+        umask( 0133 );
     }
 
     if ( $config{THIS_UI} )
     {
-        $imgdir = "$images/";
-        $imghddir = "/etc/csf/ui/images/";
+        $imgdir     = "$images/";
+        $imghddir   = "/etc/csf/ui/images/";
     }
 
     my $STATS;
-    if (-e "/var/lib/csf/stats/lfdstats")
+    if ( -e "/var/lib/csf/stats/lfdstats" )
     {
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        sysopen ( $STATS, "/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
-    elsif (-e "/var/lib/csf/stats/lfdmain")
+    elsif ( -e "/var/lib/csf/stats/lfdmain" )
     {
         sysopen ( my $OLDSTATS,"/var/lib/csf/stats/lfdmain", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
         flock ( $OLDSTATS, Fcntl::LOCK_EX( ) );
@@ -4497,16 +4500,20 @@ sub chart
         chomp @stats;
 
         my @newstats;
-        my $cnt = 0;
+        my $cnt_i = 0;
 
         foreach my $line ( @stats )
         {
-            if ( $cnt == 55 ) {push @newstats,""}
-            push @newstats,$line;
-            $cnt++;
+            if ( $cnt_i == 55 )
+            {
+                push @newstats, ""
+            }
+
+            push @newstats, $line;
+            $cnt_i++;
         }
 
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        sysopen ( $STATS, "/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
         flock ( $STATS, Fcntl::LOCK_EX( ) );
         seek ( $STATS, 0, 0 );
         truncate ( $STATS, 0 );
@@ -4517,21 +4524,21 @@ sub chart
         }
         close ( $STATS );
 
-        rename "/var/lib/csf/stats/lfdmain", "/var/lib/csf/stats/lfdmain.".time;
+        rename "/var/lib/csf/stats/lfdmain", "/var/lib/csf/stats/lfdmain." . time;
         close ( $OLDSTATS );
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        sysopen ( $STATS, "/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
     else
     {
-        sysopen ( $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        sysopen ( $STATS, "/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     }
 
     flock ( $STATS, Fcntl::LOCK_SH( ) );
     my @stats = <$STATS>;
     chomp @stats;
-    close ($STATS);
+    close ( $STATS );
 
-    if (@stats)
+    if ( @stats )
     {
         ConfigServer::ServerStats::charts($config{CC_LOOKUPS},$imghddir);
         print ConfigServer::ServerStats::charts_html($config{CC_LOOKUPS},$imgdir);
@@ -4547,67 +4554,70 @@ sub chart
     return;
 }
 
-# end chart
-###############################################################################
-# start systemstats
 sub systemstats
 {
     my $type = shift;
-    if ( $type eq "" ) { $type = "load" }
+    if ( $type eq "" )
+    {
+        $type = "load";
+    }
 
     my $img;
-    my $imgdir = "";
-    my $imghddir = "";
-    if (-e "/usr/local/cpanel/version")
+    my $imgdir      = "";
+    my $imghddir    = "";
+    if ( -e "/usr/local/cpanel/version" )
     {
-        if (-e "/usr/local/cpanel/bin/register_appconfig")
+        if ( -e "/usr/local/cpanel/bin/register_appconfig" )
         {
-            $imgdir = "csf/";
-            $imghddir = "cgi/configserver/csf/";
+            $imgdir     = "csf/";
+            $imghddir   = "cgi/configserver/csf/";
         }
         else
         {
-            $imgdir = "/";
-            $imghddir = "";
+            $imgdir     = "/";
+            $imghddir   = "";
         }
     }
-    elsif (-e "/usr/local/directadmin/conf/directadmin.conf")
+    elsif ( -e "/usr/local/directadmin/conf/directadmin.conf" )
     {
-        $imgdir = "/CMD_PLUGINS_ADMIN/csf/images/";
-        $imghddir = "plugins/csf/images/";
-        umask(0133);
+        $imgdir     = "/CMD_PLUGINS_ADMIN/csf/images/";
+        $imghddir   = "plugins/csf/images/";
+
+        umask( 0133 );
     }
-    elsif (-e "/usr/local/interworx")
+    elsif ( -e "/usr/local/interworx" )
     {
-        $imgdir = "/configserver/csf/";
-        $imghddir = "/usr/local/interworx/html/configserver/csf/";
-        umask(0133);
+        $imgdir     = "/configserver/csf/";
+        $imghddir   = "/usr/local/interworx/html/configserver/csf/";
+
+        umask( 0133 );
     }
-    elsif (-e "/usr/local/CyberCP/")
+    elsif ( -e "/usr/local/CyberCP/" )
     {
-        $imgdir = "/static/configservercsf/";
-        $imghddir = "/usr/local/CyberCP/public/static/configservercsf/";
-        umask(0133);
+        $imgdir     = "/static/configservercsf/";
+        $imghddir   = "/usr/local/CyberCP/public/static/configservercsf/";
+
+        umask( 0133 );
     }
-    if ($config{THIS_UI})
+    if ( $config{THIS_UI} )
     {
-        $imgdir = "$images/";
-        $imghddir = "/etc/csf/ui/images/";
+        $imgdir     = "$images/";
+        $imghddir   = "/etc/csf/ui/images/";
     }
 
-    if (defined $ENV{WEBMIN_VAR} and defined $ENV{WEBMIN_CONFIG})
+    if ( defined $ENV{WEBMIN_VAR} and defined $ENV{WEBMIN_CONFIG} )
     {
-        $imgdir = "/csf/";
-        $imghddir = "";
+        $imgdir     = "/csf/";
+        $imghddir   = "";
     }
 
-    sysopen (my $STATS,"/var/lib/csf/stats/system", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+    sysopen ( my $STATS, "/var/lib/csf/stats/system", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     flock ( $STATS, Fcntl::LOCK_SH( ) );
     my @stats = <$STATS>;
     chomp @stats;
-    close ($STATS);
+    close ( $STATS );
 
-    if (@stats > 1)
+    if ( @stats > 1 )
     {
         ConfigServer::ServerStats::graphs($type,$config{ST_SYSTEM_MAXDAYS},$imghddir);
 
@@ -4693,16 +4703,16 @@ sub systemstats
 }
 
 # #
-#	DisplayUI › File › Edit
+#   DisplayUI › File › Edit
 # #
 
 sub editfile
 {
-    my $file 		= shift;
-    my $filename 	= File::Basename::basename( $file );   # $filename = "my.blocklist"
-    my $save 		= shift;
-    my $extra 		= shift;
-    my $ace 		= 0;
+    my $file        = shift;
+    my $filename    = File::Basename::basename( $file );   # $filename = "my.blocklist"
+    my $save        = shift;
+    my $extra       = shift;
+    my $ace         = 0;
 
     sysopen ( my $IN, $file, Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or die "Unable to open file: $!";
     flock ( $IN, Fcntl::LOCK_SH( ) );
@@ -4710,7 +4720,7 @@ sub editfile
     close ( $IN );
     chomp @confdata;
 
-    if (-e "/usr/local/cpanel/3rdparty/share/ace-editor/optimized/src-min-noconflict/ace.js")
+    if ( -e "/usr/local/cpanel/3rdparty/share/ace-editor/optimized/src-min-noconflict/ace.js" )
     {
         $ace = 1
     }
@@ -4801,7 +4811,7 @@ EOF
     {
 
         # #
-        #	File Blocklists
+        #   File Blocklists
         # #
 
         if ( $filename eq 'csf.blocklists' )
@@ -4838,7 +4848,7 @@ EOF
         print "<div class='panel-heading panel-heading-cxs'>Modify <code>$file</code></div>\n";
 
         # #
-        #	Edit File Body
+        #   Edit File Body
         # #
 
         print "<div class='panel-body'>\n";
@@ -4866,13 +4876,13 @@ EOF
 }
 
 # #
-#	DisplayUI › File › Save
+#   DisplayUI › File › Save
 # #
 
 sub savefile
 {
-    my $file 		= shift;
-    my $restart 	= shift;
+    my $file        = shift;
+    my $restart     = shift;
 
     $FORM{formdata} =~ s/\r//g;
     if ( $FORM{ace} == "1" )
@@ -4888,26 +4898,26 @@ sub savefile
 
     sysopen (my $OUT, $file, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
     flock ( $OUT, Fcntl::LOCK_EX( ) );
-    seek ($OUT, 0, 0);
-    truncate ($OUT, 0);
+    seek ( $OUT, 0, 0 );
+    truncate ( $OUT, 0 );
     if ($FORM{formdata} !~ /\n$/)
     {
         $FORM{formdata} .= "\n"
     }
     print $OUT $FORM{formdata};
-    close ($OUT);
+    close ( $OUT );
 
-    if ($restart eq "csf")
+    if ( $restart eq "csf" )
     {
         print "<div>Changes saved. You should restart csf.</div>\n";
         print "<div><form action='$script' method='post'><input type='hidden' name='action' value='restart'><input type='submit' class='btn btn-default' value='Restart csf'></form></div>\n";
     }
-    elsif ($restart eq "lfd")
+    elsif ( $restart eq "lfd" )
     {
         print "<div>Changes saved. You should restart lfd.</div>\n";
         print "<div><form action='$script' method='post'><input type='hidden' name='action' value='lfdrestart'><input type='submit' class='btn btn-default' value='Restart lfd'></form></div>\n";
     }
-    elsif ($restart eq "both")
+    elsif ( $restart eq "both" )
     {
         print "<div>Changes saved. You should restart csf and lfd.</p>\n";
         print "<div><form action='$script' method='post'><input type='hidden' name='action' value='restartboth'><input type='submit' class='btn btn-default' value='Restart csf+lfd'></form></div>\n";
@@ -4921,7 +4931,7 @@ sub savefile
 }
 
 # #
-#	DisplayUI › Cloudflare
+#   DisplayUI › Cloudflare
 # #
 
 sub cloudflare
@@ -4948,11 +4958,11 @@ sub cloudflare
 
     print "</select></td></tr>\n";
 
-#	} else {
-#		print "<tr><td>Select the domain(s), then select the action below</td><td style='width:100%'><select data-placeholder='Select domain(s)' class='chosen-select' id='domains' name='domains' multiple>\n";
-#		foreach my $domain (keys %{$scope->{domain}}) {print "<option>$domain</option>\n"}
-#		print "</select></td></tr>\n";
-#	}
+#   } else {
+#   	print "<tr><td>Select the domain(s), then select the action below</td><td style='width:100%'><select data-placeholder='Select domain(s)' class='chosen-select' id='domains' name='domains' multiple>\n";
+#   	foreach my $domain (keys %{$scope->{domain}}) {print "<option>$domain</option>\n"}
+#   	print "</select></td></tr>\n";
+#   }
 
     print 	"<tr><td><button type='button' id='cflistbtn' class='btn btn-default' disabled='true'>CF List Rules</button></td><td style='width:100%'><form action='#' id='cflist'>List <select name='type' id='type'><option>all</option><option>block</option><option>challenge</option><option>whitelist</option></select> rules in CloudFlare ONLY for the chosen accounts</form></td></tr>";
     print 	"<tr><td><button type='button' id='cfaddbtn' class='btn btn-default' disabled='true'>CloudFlare Add</button></td><td style='width:100%'><form action='#' id='cfadd'>Add <select name='type' id='type'><option>block</option><option>challenge</option><option>whitelist</option></select> rule for target <input type='text' name='target' value='' size='18' id='target'> in CloudFlare ONLY for the chosen accounts</form></td></tr>\n";
@@ -5015,9 +5025,11 @@ sub cloudflare
 
     return;
 }
-# end cloudflare
-###############################################################################
-# start resize
+
+# #
+#   DisplayUI › Resize
+# #
+
 sub resize
 {
     my $part = shift;
@@ -5063,7 +5075,7 @@ EOF
 }
 
 # #
-#	DisplayUI › CSRF › Enabled
+#   DisplayUI › CSRF › Enabled
 #   
 #   Toggle CSRF by editing /etc/csf/csf.conf with:
 #       UI_CSRF = "1"       enabled
@@ -5086,18 +5098,18 @@ sub _csrf_enabled
 }
 
 # #
-#	DisplayUI › CSRF › Token
+#   DisplayUI › CSRF › Token
 #   
 #   Gets current, or generates new CSRF token:
-#   -   Created on the first csf web ui page load
-#   -   Use 64 hex chars from /dev/urandom.
-#   -   Stored in root only file.
+#       -   Created on the first csf web ui page load
+#       -   Use 64 hex chars from /dev/urandom.
+#       -   Stored in root only file.
 #   
 #   Delete the token file to rotate the token, any open ui pages
 #   have to be reloaded.
 #   
 #   @params     void
-#	@return     token           str             64 hex chars
+#   @return     token           str             64 hex chars
 # #
 
 sub _csrf_token_get
@@ -5141,13 +5153,12 @@ sub _csrf_token_get
 }
 
 # #
-#	DisplayUI › CSRF › Check Allowed Req
+#   DisplayUI › CSRF › Check Allowed Req
 #   
 #   Check if curent form request action is allowed.
-#   
-#   -   Actions flagged as 'readonly' donn't need a token.
-#   -   Actions / forms that make changes to the server must have
-#       a valid csrf token matching the current session.
+#       -   Actions flagged as 'readonly' donn't need a token.
+#       -   Actions / forms that make changes to the server must have
+#           a valid csrf token matching the current session.
 #   
 #   @params     void
 #   @return     status          int             Req status
@@ -5186,7 +5197,7 @@ sub _csrf_request_allowed
 }
 
 # #
-#	DisplayUI › CSRF › Initialize JS
+#   DisplayUI › CSRF › Initialize JS
 #   
 #   Adds csf_token to:
 #       -   All forms that submit back to the same scheme/domain/port
@@ -5291,7 +5302,7 @@ END_CSRF_JS
 }
 
 # #
-#	DisplayUI › Print › Return Button
+#   DisplayUI › Print › Return Button
 # #
 
 sub renderBtnReturn
@@ -5302,11 +5313,11 @@ sub renderBtnReturn
 }
 
 # #
-#	DisplayUI › Confirm Modal
-#	
-#	start confirmmodal
-#		print "<button type='button' class='btn-settings-base btn-ok strict-width-settings confirmButton' data-query='Are you sure?' data-href='$script?action=fix' data-toggle='modal' data-target='#confirmmodal'>Submit</button>\n";
-#		&confirmmodal;
+#   DisplayUI › Confirm Modal
+#   
+#   start confirmmodal
+#   	print "<button type='button' class='btn-settings-base btn-ok strict-width-settings confirmButton' data-query='Are you sure?' data-href='$script?action=fix' data-toggle='modal' data-target='#confirmmodal'>Submit</button>\n";
+#   	&confirmmodal;
 # #
 
 sub confirmmodal
@@ -5352,7 +5363,7 @@ sub confirmmodal
 #   @usage      my $html = _html_highlight( $html );
 #   
 #   @test       Note:           Validate def, hex / named clrs, case insensitive matching, repeated text, and html safe
-#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::DisplayUI -e 'my $failed = 0; my $default = q{<span style="color:#ff6c6c;font-weight:800;">}; my $required = q{<span style="color:#CC0000;font-weight:800;">}; my $optional = q{<span style="color:blue;font-weight:800;">}; my $warning = q{<span style="color:orange;font-weight:800;">}; my @tests = ([q{undefined},undef,q{}],[q{empty},q{},q{}],[q{plain text},q{plain text},q{plain text}],[q{default color},q{Use (recommended)},q{Use }.$default.q{(recommended)</span>}],[q{case insensitive},q{Use (ReComMenDed)},q{Use }.$default.q{(ReComMenDed)</span>}],[q{hex color},q{This is (required)},q{This is }.$required.q{(required)</span>}],[q{named color},q{This is (optional)},q{This is }.$optional.q{(optional)</span>}],[q{warning color},q{WARNING message},$warning.q{WARNING</span> message}],[q{multiple matches},q{(required) warning (optional)},$required.q{(required)</span> }.$warning.q{warning</span> }.$optional.q{(optional)</span>}],[q{repeated matches},q{warning and WARNING},$warning.q{warning</span> and }.$warning.q{WARNING</span>}],[q{allowed html},q{<b>(recommended)</b>},q{<b>}.$default.q{(recommended)</span></b>}],[q{unsafe html},q{<script>warning</script>},q{&lt;script&gt;}.$warning.q{warning</span>&lt;/script&gt;}],[q{class unchanged},q{<span class="warning">warning</span>},q{<span class="warning">}.$warning.q{warning</span></span>}],[q{event removed},q{<span class="safe" onclick="alert(1)">warning</span>},q{<span class="safe">}.$warning.q{warning</span></span>}],[q{no match},q{Nothing configured},q{Nothing configured}]); for my $test (@tests) { my ($name,$input,$expected) = @{$test}; my $actual = ConfigServer::DisplayUI::_html_highlight($input); my $actual_out = $actual eq q{} ? q{<empty>} : $actual; my $expected_out = $expected eq q{} ? q{<empty>} : $expected; my $status = $actual eq $expected ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-24s => %s [%s]\n",$name,$actual_out,$status; printf "%-24s => %s\n",q{expected},$expected_out if $status eq q{FAILED}; } printf "%-24s => %s\n",q{result},($failed ? q{FAILED} : q{OK}); exit($failed ? 1 : 0);'
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::DisplayUI -e 'my $failed = 0; my $default = q{<span style="color:#ff6c6c;font-weight:800;">}; my $required = q{<span style="color:#CC0000;font-weight:800;">}; my $optional = q{<span style="color:#30569d;font-weight:800;">}; my $dflt = q{<span style="color:#1CAE65;font-weight:800;">}; my @tests = ([q{undefined},undef,q{}],[q{empty},q{},q{}],[q{plain text},q{plain text},q{plain text}],[q{default color},q{Use (recommended)},q{Use }.$default.q{(recommended)</span>}],[q{case insensitive},q{Use (ReComMenDed)},q{Use }.$default.q{(ReComMenDed)</span>}],[q{hex color},q{This is (required)},q{This is }.$required.q{(required)</span>}],[q{optional color},q{This is (optional)},q{This is }.$optional.q{(optional)</span>}],[q{default word},q{(DEFAULT) message},$dflt.q{(DEFAULT)</span> message}],[q{multiple matches},q{(required) (default) (optional)},$required.q{(required)</span> }.$dflt.q{(default)</span> }.$optional.q{(optional)</span>}],[q{repeated matches},q{(default) and (DEFAULT)},$dflt.q{(default)</span> and }.$dflt.q{(DEFAULT)</span>}],[q{allowed html},q{<b>(recommended)</b>},q{<b>}.$default.q{(recommended)</span></b>}],[q{unsafe html},q{<script>(default)</script>},q{&lt;script&gt;}.$dflt.q{(default)</span>&lt;/script&gt;}],[q{class unchanged},q{<span class="note">(default)</span>},q{<span class="note">}.$dflt.q{(default)</span></span>}],[q{event removed},q{<span class="safe" onclick="alert(1)">(default)</span>},q{<span class="safe">}.$dflt.q{(default)</span></span>}],[q{word not in map},q{warning message},q{warning message}],[q{no match},q{Nothing configured},q{Nothing configured}]); for my $test (@tests) { my ($name,$input,$expected) = @{$test}; my $actual = ConfigServer::DisplayUI::_html_highlight($input); my $actual_out = $actual eq q{} ? q{<empty>} : $actual; my $expected_out = $expected eq q{} ? q{<empty>} : $expected; my $status = $actual eq $expected ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-24s => %s [%s]\n",$name,$actual_out,$status; printf "%-24s => %s\n",q{expected},$expected_out if $status eq q{FAILED}; } printf "%-24s => %s\n",q{result},($failed ? q{FAILED} : q{OK}); exit($failed ? 1 : 0);'
 #   
 #   @params     html            str|undef       Html text
 #   @return     html            str             Html text with highlighted word
@@ -5459,7 +5470,7 @@ sub _html_highlight
 }
 
 # #
-#	DisplayUI › Version › Get
+#   DisplayUI › Version › Get
 #   
 #   Gets current version of CSF running on the server, pass as $ver,
 #   compare that to the latest version available (generated by CSGET
@@ -5586,7 +5597,7 @@ sub version_get
 }
 
 # #
-#	DisplayUI › Version › Get Manual
+#   DisplayUI › Version › Get Manual
 #   
 #   Stable          https://$config{DOWNLOADSERVER}/csf/version.txt
 #   Insiders / RC   https://$config{DOWNLOADSERVER}/csf/version.txt?channel=insiders

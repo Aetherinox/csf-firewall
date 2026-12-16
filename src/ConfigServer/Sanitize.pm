@@ -433,7 +433,7 @@ sub strip_ansi
 #   
 #   @eg         https://configserver.dev/page
 #                   => https%3A%2F%2Fconfigserver.dev%2Fpage
-#	
+#   
 #   @warn       Don't use to encode an entire url.
 #               This sub encodes : and / such as:
 #                   https://
