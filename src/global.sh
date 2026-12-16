@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.30.2026
+#   @updated            12.16.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -1353,14 +1353,19 @@ copi( )
     _c_parent=""
 
     # #
-    #   Options:
-    #       '-m, --if-missing':
-    #           Replaces old func 'copy_if_missing()'
-    #               Eg: copi --if-missing 'config.txt' '/etc/csf/config.txt'
+    #   No opts:
+    #       Copy src and overwrite matching dest files
     #   
-    #       '-n, --or-new':
-    #           Replaces old func 'copy_or_new()'
-    #               Eg: copi --or-new 'config.txt' '/etc/csf/config.txt'
+    #   -m, --if-missing:
+    #       Copy only when the dest does not exist.
+    #       Leave existing dest unchanged.
+    #   
+    #   -m, --or-new:
+    #       Copy as normal if specified dest does not exist
+    #       If dest exists, keep it and copy the src to dest.new.
+    #   
+    #   --:
+    #       Stop reading otps. The next two args are src and dest.
     # #
 
     case "${1:-}" in
@@ -1381,8 +1386,14 @@ copi( )
             ;;
     esac
 
+    # #
+    #   Require exactly 2 args:
+    #       1. Src to copy
+    #       2. Dest
+    # #
+
     if [ "$#" -ne 2 ]; then
-        warn "    copi requires a src and dest"
+        warn "    copi requires a <src> and <dest>"
         return 4
     fi
 
@@ -1390,7 +1401,9 @@ copi( )
     _c_dest="$2"
 
     # #
-    #   Src must exist
+    #   Stop if src doesn't exist
+    #   
+    #   Test links separately so a broken link can still be copied.
     # #
 
     if [ ! -e "${_c_src}" ] && [ ! -L "${_c_src}" ]; then
@@ -1399,12 +1412,26 @@ copi( )
     fi
 
     # #
-    #   File || symlink copy mode
+    #   File or Link Copy
+    #   
+    #   Figure out the final dest filename before we decide if to
+    #   overwrite, skip, or create a .new filename.
     # #
 
     if [ -f "${_c_src}" ] || [ -L "${_c_src}" ]; then
         _c_src_name="${_c_src%/}"
         _c_name="${_c_src_name##*/}"
+
+        # #
+        #   Dest is an existing folder:
+        #       Copy into it using the src filename.
+        #   
+        #   Dest ends with / or /.:
+        #       Treat it as a folder and use the src filename.
+        #   
+        #   Otherwise:
+        #       Treat the dest as the exact output filename.
+        # #
 
         if [ -d "${_c_dest}" ]; then
             _c_final="${_c_dest%/}/${_c_name}"
@@ -1422,10 +1449,23 @@ copi( )
             esac
         fi
 
+        # #
+        #   Decides what to do when the dest already exists:
+        #   
+        #   overwrite:
+        #       Continue and replace the existing file.
+        #   
+        #   if-missing:
+        #       Stop successfully without copying.
+        #   
+        #   or-new:
+        #       Keep existing file and copy to dest.new.
+        # #
+
         case "${_c_opt}" in
             if-missing)
                 if [ -e "${_c_final}" ] || [ -L "${_c_final}" ]; then
-                    label "     Dest already exists; skipping ${navy}${_c_final}${end}"
+                    info "    Skip copy. Dest already exists ${bluel}${_c_final}${end}"
                     return 0
                 fi
                 ;;
@@ -1433,15 +1473,36 @@ copi( )
             or-new)
                 if [ -e "${_c_final}" ] || [ -L "${_c_final}" ]; then
                     _c_final="${_c_final}.new"
-                    label "     Dest already exists; copying to ${navy}${_c_final}${end}"
+                    info "    Dest already exists; copying to ${bluel}${_c_final}${end}"
                 fi
                 ;;
         esac
+
+        # #
+        #   A file or link cannot replace an existing folder
+        #   
+        #   Example:
+        #       Cmd:        copi 'config.txt' '/etc/csf/'
+        #       Result:     /etc/csf/config.txt
+        #   
+        #   If /etc/csf/config.txt is a folder, refuse the copy.
+        # #
 
         if [ -d "${_c_final}" ]; then
             error "    Dest exists and is a dir ${redl}${_c_final}${end}"
             return 2
         fi
+
+        # #
+        #   Find and create the dest parent folder.
+        #   
+        #   Example:
+        #       Cmd:        copi 'config.txt' '/etc/csf/config.txt'
+        #       Result:     /etc/csf/config.txt
+        #       Parent:     /etc/csf
+        #   
+        #   Create /etc/csf if it does not already exist.
+        # #
 
         case "${_c_final}" in
             */*)
@@ -1455,20 +1516,45 @@ copi( )
 
         mkdir -p "${_c_parent}" || return 1
 
-        label "     Copying ${navy}${_c_name}${greym} › ${navy}${_c_final}${end}"
+        # #
+        #   Copy File or Link
+        #   
+        #   cp -a preserves file's mode, owner, timestamps, and link.
+        #   
+        #   Example:
+        #       Cmd:        copi 'config.txt' '/etc/csf/config.txt'
+        #       Src:        config.txt
+        #       Result:     /etc/csf/config.txt
+        # #
+
+        info "    Copying ${bluel}${_c_name}${greym} › ${bluel}${_c_final}${end}"
         cp -a -- "${_c_src}" "${_c_final}" || return 2
 
         return 0
     fi
 
     # #
-    #   Dir copy mode
+    #   Directory Copy
+    #   
+    #   Work out if the dest is the exact new folder name or a parent
+    #   folder that should contain the src folder.
     # #
 
     if [ -d "${_c_src}" ]; then
         _c_src_dir="${_c_src%/}"
         [ -n "${_c_src_dir}" ] || _c_src_dir="/"
         _c_final="${_c_dest}"
+
+        # #
+        #   Is a dest ending with / or /. Treated as a parent folder.
+        #   Add the src folder name to create the final dest.
+        #   
+        #   Example:
+        #       Cmd:        copi './tpl' '/usr/local/csf/'
+        #       Src:        ./tpl
+        #       Dest:       /usr/local/csf/
+        #       Result:     /usr/local/csf/tpl
+        # #
 
         case "${_c_dest}" in
             */ | */.)
@@ -1480,20 +1566,40 @@ copi( )
                 ;;
         esac
 
+        # #
+        #   Decide what to do when any file, folder, or link already
+        #   exists at the dest path:
+        #   
+        #   overwrite:
+        #       Continue. An existing folder is merged; an existing
+        #       file or link is refused by the check below.
+        #   
+        #   if-missing:
+        #       Stop without copying (successful).
+        #   
+        #   or-new:
+        #       Keep the existing path and copy the folder to dest.new.
+        #           (adds .new to the end)
+        # #
+
         case "${_c_opt}" in
             if-missing)
                 if [ -e "${_c_final}" ] || [ -L "${_c_final}" ]; then
-                    label "     Dest already exists; skipping ${navy}${_c_final}${end}"
+                    info "    Skip copy. Dest already exists ${bluel}${_c_final}${end}"
                     return 0
                 fi
                 ;;
             or-new)
                 if [ -e "${_c_final}" ] || [ -L "${_c_final}" ]; then
                     _c_final="${_c_final}.new"
-                    label "     Dest already exists; copying to ${navy}${_c_final}${end}"
+                    info "    Dest already exists; copying to ${bluel}${_c_final}${end}"
                 fi
                 ;;
         esac
+
+        # #
+        #   A src folder cannot replace an existing file or link
+        # #
 
         if [ -e "${_c_final}" ] || [ -L "${_c_final}" ]; then
             if [ ! -d "${_c_final}" ]; then
@@ -1503,9 +1609,24 @@ copi( )
         fi
 
         if [ -d "${_c_final}" ]; then
-            label "     Copying ${navy}${_c_src_dir}${greym} › ${navy}${_c_final}${end}"
+
+            # #
+            #   Dest folder exists
+            #   
+            #   Merge the src contents into dest folder. Matching files
+            #   are replaced; unrelated dest files left alone.
+            # #
+
+            info "    Copying ${bluel}${_c_src_dir}${greym} › ${bluel}${_c_final}${end}"
             cp -a -- "${_c_src_dir}/." "${_c_final}/" || return 2
         else
+
+            # #
+            #   Dest folder doesn't exist
+            #   
+            #   Create its parent and copy complete src folder
+            # #
+
             case "${_c_final}" in
                 */*)
                     _c_parent="${_c_final%/*}"
@@ -1518,7 +1639,7 @@ copi( )
 
             mkdir -p "${_c_parent}" || return 1
 
-            label "     Copying ${navy}${_c_src_dir}${greym} › ${navy}${_c_final}${end}"
+            info "    Copying ${bluel}${_c_src_dir}${greym} › ${bluel}${_c_final}${end}"
             cp -a -- "${_c_src_dir}" "${_c_final}" || return 2
         fi
 
@@ -1526,7 +1647,8 @@ copi( )
     fi
 
     # #
-    #   Unknown type
+    #   Src exists, but src not a supported file, link, or folder
+    #       Unknown type
     # #
 
     warn "    No such file or dir ${yellowl}${_c_src}${greym}"

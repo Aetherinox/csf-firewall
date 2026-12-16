@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.29.2026
+#   @updated            12.16.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -164,6 +164,13 @@ installer_check_perl_modules
 
 # #
 #	Create Main Structure
+#   
+#   CSF_ETC="/etc/csf"
+#   CSF_VAR="/var/lib/csf"
+#   CSF_USR="/usr/local/csf"
+#   CSF_BIN="/usr/local/csf/bin"
+#   CSF_TPL="/usr/local/csf/tpl"
+#   CSF_CONF="/etc/csf/csf.conf"
 # #
 
 dirs="
@@ -202,7 +209,7 @@ for d in $dirs; do
 done
 
 # #
-#	Manage CSF Specific Files
+#   Manage CSF Specific Files
 # #
 
 if [ -e "/etc/csf/alert.txt" ]; then
@@ -210,283 +217,119 @@ if [ -e "/etc/csf/alert.txt" ]; then
 fi
 
 # #
-#	Copy › Main CSF Config
-#	
-#	csf.conf						cPanel
-#	csf.generic.conf				Generic
-#	csf.interworx.conf				Interworx
-#	csf.directadmin.conf			DirectAdmin
-#	csf.cyberpanel.conf				CyberPanel
-#	csf.vesta.conf					Vesta
-#	csf.cwp.conf					Control Web Panel
+#   Copy › Main CSF Config
+#   
+#   csf.conf                    cPanel
+#   csf.generic.conf            Generic
+#   csf.interworx.conf          Interworx
+#   csf.directadmin.conf        DirectAdmin
+#   csf.cyberpanel.conf         CyberPanel
+#   csf.vesta.conf              Vesta
+#   csf.cwp.conf                Control Web Panel
 # #
 
 if [ "$dr" = "false" ]; then
-    if [ ! -e "/etc/csf/csf.conf" ]; then
-        cp -avf csf.vesta.conf /etc/csf/csf.conf
-    fi
+    run copi --if-missing "csf.vesta.conf"          "/etc/csf/csf.conf"
+    run copi --if-missing "csf.vesta.allow"         "/etc/csf/csf.allow"
+    run copi --if-missing "csf.deny"                "/etc/csf/"
+    run copi --if-missing "csf.redirect"            "/etc/csf/"
+    run copi --if-missing "csf.resellers"           "/etc/csf/"
+    run copi --if-missing "csf.dirwatch"            "/etc/csf/"
+    run copi --if-missing "csf.syslogs"             "/etc/csf/"
+    run copi --if-missing "csf.logfiles"            "/etc/csf/"
+    run copi --if-missing "csf.logignore"           "/etc/csf/"
+    run copi --or-new     "csf.blocklists"          "/etc/csf/"
+    run copi --if-missing "csf.vesta.ignore"        "/etc/csf/csf.ignore"
+    run copi --if-missing "csf.vesta.pignore"       "/etc/csf/csf.pignore"
+    run copi --if-missing "csf.rignore"             "/etc/csf/"
+    run copi --if-missing "csf.fignore"             "/etc/csf/"
+    run copi --if-missing "csf.signore"             "/etc/csf/"
+    run copi --if-missing "csf.suignore"            "/etc/csf/"
+    run copi --if-missing "csf.uidignore"           "/etc/csf/"
+    run copi --if-missing "csf.mignore"             "/etc/csf/"
+    run copi --if-missing "csf.sips"                "/etc/csf/"
+    run copi --if-missing "csf.dyndns"              "/etc/csf/"
+    run copi --if-missing "csf.syslogusers"         "/etc/csf/"
+    run copi --if-missing "csf.smtpauth"            "/etc/csf/"
+    run copi --if-missing "csf.rblconf"             "/etc/csf/"
+    run copi --if-missing "csf.cloudflare"          "/etc/csf/"
+    run copi --if-missing "alert.txt"               "/usr/local/csf/tpl/"
+    run copi --if-missing "reselleralert.txt"       "/usr/local/csf/tpl/"
+    run copi --if-missing "logalert.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "logfloodalert.txt"       "/usr/local/csf/tpl/"
+    run copi --if-missing "syslogalert.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "integrityalert.txt"      "/usr/local/csf/tpl/"
+    run copi --if-missing "exploitalert.txt"        "/usr/local/csf/tpl/"
+    run copi --if-missing "queuealert.txt"          "/usr/local/csf/tpl/"
+    run copi --if-missing "modsecipdbalert.txt"     "/usr/local/csf/tpl/"
+    run copi --if-missing "tracking.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "connectiontracking.txt"  "/usr/local/csf/tpl/"
+    run copi --if-missing "processtracking.txt"     "/usr/local/csf/tpl/"
+    run copi --if-missing "accounttracking.txt"     "/usr/local/csf/tpl/"
+    run copi --if-missing "usertracking.txt"        "/usr/local/csf/tpl/"
+    run copi --if-missing "sshalert.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "webminalert.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "sualert.txt"             "/usr/local/csf/tpl/"
+    run copi --if-missing "sudoalert.txt"           "/usr/local/csf/tpl/"
+    run copi --if-missing "consolealert.txt"        "/usr/local/csf/tpl/"
+    run copi --if-missing "uialert.txt"             "/usr/local/csf/tpl/"
+    run copi --if-missing "cpanelalert.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "scriptalert.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "relayalert.txt"          "/usr/local/csf/tpl/"
+    run copi --if-missing "filealert.txt"           "/usr/local/csf/tpl/"
+    run copi --if-missing "watchalert.txt"          "/usr/local/csf/tpl/"
+    run copi --or-new     "loadalert.txt"           "/usr/local/csf/tpl/"
+    run copi --if-missing "resalert.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "portscan.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "uidscan.txt"             "/usr/local/csf/tpl/"
+    run copi --if-missing "permblock.txt"           "/usr/local/csf/tpl/"
+    run copi --if-missing "netblock.txt"            "/usr/local/csf/tpl/"
+    run copi --if-missing "portknocking.txt"        "/usr/local/csf/tpl/"
+    run copi --if-missing "forkbombalert.txt"       "/usr/local/csf/tpl/"
+    run copi --if-missing "recaptcha.txt"           "/usr/local/csf/tpl/"
+    run copi --if-missing "apache.main.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "apache.http.txt"         "/usr/local/csf/tpl/"
+    run copi --if-missing "apache.https.txt"        "/usr/local/csf/tpl/"
+    run copi --if-missing "litespeed.main.txt"      "/usr/local/csf/tpl/"
+    run copi --if-missing "litespeed.http.txt"      "/usr/local/csf/tpl/"
+    run copi --if-missing "litespeed.https.txt"     "/usr/local/csf/tpl/"
+    run copi              "x-arf.txt"               "/usr/local/csf/tpl/"
 
-    if [ ! -d /var/lib/csf ]; then
-        mkdir -v -p -m 0700 /var/lib/csf
-    fi
-    if [ ! -d /usr/local/csf/lib ]; then
-        mkdir -v -p -m 0700 /usr/local/csf/lib
-    fi
-    if [ ! -d /usr/local/csf/bin ]; then
-        mkdir -v -p -m 0700 /usr/local/csf/bin
-    fi
-    if [ ! -d /usr/local/csf/tpl ]; then
-        mkdir -v -p -m 0700 /usr/local/csf/tpl
-    fi
+    run copi --if-missing "regex.custom.pm"                 "/usr/local/csf/bin/"
+    run copi --if-missing "pt_deleted_action.pl"            "/usr/local/csf/bin/"
+    run copi --if-missing "messenger"                       "/etc/csf/"
+    run copi --if-missing "messenger/index.recaptcha.html"  "/etc/csf/messenger/"
+    run copi --if-missing "ui"                              "/etc/csf/"
 
-    if [ ! -e "/etc/csf/csf.allow" ]; then
-        cp -avf csf.vesta.allow /etc/csf/csf.allow
-    fi
-    if [ ! -e "/etc/csf/csf.deny" ]; then
-        cp -avf csf.deny /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.redirect" ]; then
-        cp -avf csf.redirect /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.resellers" ]; then
-        cp -avf csf.resellers /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.dirwatch" ]; then
-        cp -avf csf.dirwatch /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.syslogs" ]; then
-        cp -avf csf.syslogs /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.logfiles" ]; then
-        cp -avf csf.logfiles /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.logignore" ]; then
-        cp -avf csf.logignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.blocklists" ]; then
-        cp -avf csf.blocklists /etc/csf/.
-    else
-        cp -avf csf.blocklists /etc/csf/csf.blocklists.new
-    fi
-    if [ ! -e "/etc/csf/csf.ignore" ]; then
-        cp -avf csf.vesta.ignore /etc/csf/csf.ignore
-    fi
-    if [ ! -e "/etc/csf/csf.pignore" ]; then
-        cp -avf csf.vesta.pignore /etc/csf/csf.pignore
-    fi
-    if [ ! -e "/etc/csf/csf.rignore" ]; then
-        cp -avf csf.rignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.fignore" ]; then
-        cp -avf csf.fignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.signore" ]; then
-        cp -avf csf.signore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.suignore" ]; then
-        cp -avf csf.suignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.uidignore" ]; then
-        cp -avf csf.uidignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.mignore" ]; then
-        cp -avf csf.mignore /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.sips" ]; then
-        cp -avf csf.sips /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.dyndns" ]; then
-        cp -avf csf.dyndns /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.syslogusers" ]; then
-        cp -avf csf.syslogusers /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.smtpauth" ]; then
-        cp -avf csf.smtpauth /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.rblconf" ]; then
-        cp -avf csf.rblconf /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/csf.cloudflare" ]; then
-        cp -avf csf.cloudflare /etc/csf/.
-    fi
+    # #
+    #   Cron › Rename old cron file names, then copy if missing
+    # #
 
-    if [ ! -e "/usr/local/csf/tpl/alert.txt" ]; then
-        cp -avf alert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/reselleralert.txt" ]; then
-        cp -avf reselleralert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/logalert.txt" ]; then
-        cp -avf logalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/logfloodalert.txt" ]; then
-        cp -avf logfloodalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/syslogalert.txt" ]; then
-        cp -avf syslogalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/integrityalert.txt" ]; then
-        cp -avf integrityalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/exploitalert.txt" ]; then
-        cp -avf exploitalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/queuealert.txt" ]; then
-        cp -avf queuealert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/modsecipdbalert.txt" ]; then
-        cp -avf modsecipdbalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/tracking.txt" ]; then
-        cp -avf tracking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/connectiontracking.txt" ]; then
-        cp -avf connectiontracking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/processtracking.txt" ]; then
-        cp -avf processtracking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/accounttracking.txt" ]; then
-        cp -avf accounttracking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/usertracking.txt" ]; then
-        cp -avf usertracking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/sshalert.txt" ]; then
-        cp -avf sshalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/webminalert.txt" ]; then
-        cp -avf webminalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/sualert.txt" ]; then
-        cp -avf sualert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/sudoalert.txt" ]; then
-        cp -avf sudoalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/consolealert.txt" ]; then
-        cp -avf consolealert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/uialert.txt" ]; then
-        cp -avf uialert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/cpanelalert.txt" ]; then
-        cp -avf cpanelalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/scriptalert.txt" ]; then
-        cp -avf scriptalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/relayalert.txt" ]; then
-        cp -avf relayalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/filealert.txt" ]; then
-        cp -avf filealert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/watchalert.txt" ]; then
-        cp -avf watchalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/loadalert.txt" ]; then
-        cp -avf loadalert.txt /usr/local/csf/tpl/.
-    else
-        cp -avf loadalert.txt /usr/local/csf/tpl/loadalert.txt.new
-    fi
-    if [ ! -e "/usr/local/csf/tpl/resalert.txt" ]; then
-        cp -avf resalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/portscan.txt" ]; then
-        cp -avf portscan.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/uidscan.txt" ]; then
-        cp -avf uidscan.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/permblock.txt" ]; then
-        cp -avf permblock.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/netblock.txt" ]; then
-        cp -avf netblock.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/portknocking.txt" ]; then
-        cp -avf portknocking.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/forkbombalert.txt" ]; then
-        cp -avf forkbombalert.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/recaptcha.txt" ]; then
-        cp -avf recaptcha.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/apache.main.txt" ]; then
-        cp -avf apache.main.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/apache.http.txt" ]; then
-        cp -avf apache.http.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/apache.https.txt" ]; then
-        cp -avf apache.https.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/litespeed.main.txt" ]; then
-        cp -avf litespeed.main.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/litespeed.http.txt" ]; then
-        cp -avf litespeed.http.txt /usr/local/csf/tpl/.
-    fi
-    if [ ! -e "/usr/local/csf/tpl/litespeed.https.txt" ]; then
-        cp -avf litespeed.https.txt /usr/local/csf/tpl/.
-    fi
-    cp -avf x-arf.txt /usr/local/csf/tpl/.
-
-    if [ ! -e "/usr/local/csf/bin/regex.custom.pm" ]; then
-        cp -avf regex.custom.pm /usr/local/csf/bin/.
-    fi
-    if [ ! -e "/usr/local/csf/bin/pt_deleted_action.pl" ]; then
-        cp -avf pt_deleted_action.pl /usr/local/csf/bin/.
-    fi
-    if [ ! -e "/etc/csf/messenger" ]; then
-        cp -avf messenger /etc/csf/.
-    fi
-    if [ ! -e "/etc/csf/messenger/index.recaptcha.html" ]; then
-        cp -avf messenger/index.recaptcha.html /etc/csf/messenger/.
-    fi
-    if [ ! -e "/etc/csf/ui" ]; then
-        cp -avf ui /etc/csf/.
-    fi
     if [ -e "/etc/cron.d/csfcron.sh" ]; then
-        mv -fv /etc/cron.d/csfcron.sh /etc/cron.d/csf-cron
+        run mv -fv "/etc/cron.d/csfcron.sh" "/etc/cron.d/csf-cron"
     fi
-    if [ ! -e "/etc/cron.d/csf-cron" ]; then
-        cp -avf csfcron.sh /etc/cron.d/csf-cron
-    fi
+
     if [ -e "/etc/cron.d/lfdcron.sh" ]; then
-        mv -fv /etc/cron.d/lfdcron.sh /etc/cron.d/lfd-cron
+        run mv -fv "/etc/cron.d/lfdcron.sh" "/etc/cron.d/lfd-cron"
     fi
-    if [ ! -e "/etc/cron.d/lfd-cron" ]; then
-        cp -avf lfdcron.sh /etc/cron.d/lfd-cron
-    fi
-    sed -i "s%/etc/init.d/lfd restart%/usr/sbin/csf --lfd restart%" /etc/cron.d/lfd-cron
-    if [ -e "/usr/local/csf/bin/servercheck.pm" ]; then
-        rm -f /usr/local/csf/bin/servercheck.pm
-    fi
-    if [ -e "/etc/csf/cseui.pl" ]; then
-        rm -f /etc/csf/cseui.pl
-    fi
-    if [ -e "/etc/csf/csfui.pl" ]; then
-        rm -f /etc/csf/csfui.pl
-    fi
-    if [ -e "/etc/csf/csfuir.pl" ]; then
-        rm -f /etc/csf/csfuir.pl
-    fi
-    if [ -e "/usr/local/csf/bin/cseui.pl" ]; then
-        rm -f /usr/local/csf/bin/cseui.pl
-    fi
-    if [ -e "/usr/local/csf/bin/csfui.pl" ]; then
-        rm -f /usr/local/csf/bin/csfui.pl
-    fi
-    if [ -e "/usr/local/csf/bin/csfuir.pl" ]; then
-        rm -f /usr/local/csf/bin/csfuir.pl
-    fi
-    if [ -e "/usr/local/csf/bin/regex.pm" ]; then
-        rm -f /usr/local/csf/bin/regex.pm
-    fi
+
+    run copi --if-missing "csfcron.sh"                      "/etc/cron.d/csf-cron"
+    run copi --if-missing "lfdcron.sh"                      "/etc/cron.d/lfd-cron"
+    run sed -i "s%/etc/init.d/lfd restart%/usr/sbin/csf --lfd restart%" "/etc/cron.d/lfd-cron"
+
+    # #
+    #   Legacy › Remove old files no longer used
+    # #
+
+    run rm -f \
+        "/usr/local/csf/bin/servercheck.pm" \
+        "/etc/csf/cseui.pl" \
+        "/etc/csf/csfui.pl" \
+        "/etc/csf/csfuir.pl" \
+        "/usr/local/csf/bin/cseui.pl" \
+        "/usr/local/csf/bin/csfui.pl" \
+        "/usr/local/csf/bin/csfuir.pl" \
+        "/usr/local/csf/bin/regex.pm"
 fi
 
 # #
@@ -496,64 +339,162 @@ fi
 installer_version_getold
 
 if [ "$dr" = "false" ]; then
-    rm -f /etc/csf/csf.pl /usr/sbin/csf /etc/csf/lfd.pl /usr/sbin/lfd
-    chmod 700 csf.pl lfd.pl
-    cp -avf csf.pl /usr/sbin/csf
-    cp -avf lfd.pl /usr/sbin/lfd
-    chmod 700 /usr/sbin/csf /usr/sbin/lfd
-    chown "${CSF_CHOWN_GENERAL}" /usr/sbin/csf /usr/sbin/lfd
-    ln -svf /usr/sbin/csf /etc/csf/csf.pl
-    ln -svf /usr/sbin/lfd /etc/csf/lfd.pl
-    ln -svf /usr/local/csf/bin/csftest.pl /etc/csf/
-    ln -svf /usr/local/csf/bin/pt_deleted_action.pl /etc/csf/
-    ln -svf /usr/local/csf/bin/remove_apf_bfd.sh /etc/csf/
-    ln -svf /usr/local/csf/bin/uninstall.sh /etc/csf/
-    ln -svf /usr/local/csf/bin/regex.custom.pm /etc/csf/
-    ln -svf /usr/local/csf/lib/webmin /etc/csf/
+
+    # #
+    #   Binaries › csf / lfd
+    #   
+    #   Remove old bins / symlinks first, so that the copy always
+    #   creates fresh files instead of writing into the old ones
+    # #
+
+    run rm -f "/etc/csf/csf.pl" "/usr/sbin/csf" "/etc/csf/lfd.pl" "/usr/sbin/lfd"
+    run chmod 700 "csf.pl" "lfd.pl"
+
+    run copi "csf.pl"                   "/usr/sbin/csf"
+    run copi "lfd.pl"                   "/usr/sbin/lfd"
+
+    run chmod 700 "/usr/sbin/csf" "/usr/sbin/lfd"
+    run chown "${CSF_CHOWN_GENERAL}" "/usr/sbin/csf" "/usr/sbin/lfd"
+
+    # #
+    #   Symlinks › /etc/csf points to installed files
+    # #
+
+    run -l ln -svf "/usr/sbin/csf"                         "/etc/csf/csf.pl"
+    run -l ln -svf "/usr/sbin/lfd"                         "/etc/csf/lfd.pl"
+    run -l ln -svf "/usr/local/csf/bin/csftest.pl"         "/etc/csf/"
+    run -l ln -svf "/usr/local/csf/bin/pt_deleted_action.pl" "/etc/csf/"
+    run -l ln -svf "/usr/local/csf/bin/remove_apf_bfd.sh"  "/etc/csf/"
+    run -l ln -svf "/usr/local/csf/bin/uninstall.sh"       "/etc/csf/"
+    run -l ln -svf "/usr/local/csf/bin/regex.custom.pm"    "/etc/csf/"
+    run -l ln -svf "/usr/local/csf/lib/webmin"             "/etc/csf/"
+
+    # #
+    #   Alerts › /etc/csf/alerts points to templ folder
+    #   
+    #   Skipped if already exists: older installs might have a real
+    #   folder there, and 'ln' would then create the link inside it.
+    # #
+
     if [ ! -e "/etc/csf/alerts" ]; then
-        ln -svf /usr/local/csf/tpl /etc/csf/alerts
+        run ln -svf "/usr/local/csf/tpl"                "/etc/csf/alerts"
     fi
-    chcon -h system_u:object_r:bin_t:s0 /usr/sbin/lfd
-    chcon -h system_u:object_r:bin_t:s0 /usr/sbin/csf
 
-    mkdir -p webmin/csf/images
-    mkdir -p ui/images
-    mkdir -p da/images
-    mkdir -p interworx/images
+    # #
+    #   SELinux › Label csf / lfd as programs
+    #   
+    #   Only run if SELinux enabled; chcon prints error it's off.
+    # #
 
-    cp -avf csf/* webmin/csf/images/
-    cp -avf csf/* ui/images/
-    cp -avf csf/* da/images/
-    cp -avf csf/* interworx/images/
+    if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+        if command -v restorecon >/dev/null 2>&1; then
+            run restorecon -v "/usr/sbin/csf" "/usr/sbin/lfd"
+        else
+            run chcon -h system_u:object_r:bin_t:s0 "/usr/sbin/csf" "/usr/sbin/lfd"
+        fi
+    fi
 
-    cp -avf messenger/*.php messenger/*.html /etc/csf/messenger/
-    cp -avf uninstall.vesta.sh /usr/local/csf/bin/uninstall.sh
-    cp -avf csftest.pl /usr/local/csf/bin/
-    cp -avf remove_apf_bfd.sh /usr/local/csf/bin/
-    cp -avf readme.txt /etc/csf/
-    cp -avf sanity.txt /usr/local/csf/lib/
-    cp -avf defaults.txt /usr/local/csf/lib/
-    cp -avf csf.rbls /usr/local/csf/lib/
-    cp -avf restricted.txt /usr/local/csf/lib/
-    cp -avf changelog.txt /etc/csf/
-    cp -avf downloadservers /etc/csf/
-    cp -avf install.txt /etc/csf/
-    cp -avf version.txt /etc/csf/
-    cp -avf license.txt /etc/csf/
-    cp -avf ConfigServer /usr/local/csf/lib/
-    cp -avf Net /usr/local/csf/lib/
-    cp -avf Geo /usr/local/csf/lib/
-    cp -avf Crypt /usr/local/csf/lib/
-    cp -avf HTTP /usr/local/csf/lib/
-    cp -avf JSON /usr/local/csf/lib/
-    cp -avf version/* /usr/local/csf/lib/
-    cp -avf csf.div /usr/local/csf/lib/
-    cp -avf csfajaxtail.js /usr/local/csf/lib/
-    cp -avf ui/images /etc/csf/ui/.
-    cp -avf profiles /usr/local/csf/
-    cp -avf csf.conf /usr/local/csf/profiles/reset_to_defaults.conf
-    cp -avf lfd.logrotate /etc/logrotate.d/lfd
-    chcon --reference /etc/logrotate.d /etc/logrotate.d/lfd
+    # #
+    #   Images › Folders in package that images are copied into
+    # #
+
+    run mkdir -p "webmin/csf/images" "ui/images" "da/images" "interworx/images"
+
+    # #
+    #   Images › Copy contents of ./csf into each pnl's /images folder.
+    #   
+    #   @note       No trailing '/' on dest = copy what's inside ./csf,
+    #               NOT the folder
+    # #
+
+    run copi "csf"                      "webmin/csf/images"
+    run copi "csf"                      "ui/images"
+    run copi "csf"                      "da/images"
+    run copi "csf"                      "interworx/images"
+
+    # #
+    #   Messenger › .php and .html files
+    # #
+
+    for f in messenger/*.php messenger/*.html; do
+        [ -e "$f" ] && run copi "$f" "/etc/csf/messenger/"
+    done
+
+    # #
+    #   Files › Always overwrite
+    # #
+
+    run copi "uninstall.vesta.sh"       "/usr/local/csf/bin/uninstall.sh"
+    run copi "csftest.pl"               "/usr/local/csf/bin/"
+    run copi "remove_apf_bfd.sh"        "/usr/local/csf/bin/"
+    run copi "readme.txt"               "/etc/csf/"
+    run copi "sanity.txt"               "/usr/local/csf/lib/"
+    run copi "defaults.txt"             "/usr/local/csf/lib/"
+    run copi "csf.rbls"                 "/usr/local/csf/lib/"
+    run copi "restricted.txt"           "/usr/local/csf/lib/"
+    run copi "changelog.txt"            "/etc/csf/"
+    run copi "downloadservers"          "/etc/csf/"
+    run copi "install.txt"              "/etc/csf/"
+    run copi "version.txt"              "/etc/csf/"
+    run copi "license.txt"              "/etc/csf/"
+    run copi "csf.div"                  "/usr/local/csf/lib/"
+    run copi "csfajaxtail.js"           "/usr/local/csf/lib/"
+
+    # #
+    #   Log Rotate
+    # #
+
+    run copi "lfd.logrotate"            "/etc/logrotate.d/lfd"
+    if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+        if command -v restorecon >/dev/null 2>&1; then
+            run restorecon -v "/etc/logrotate.d/lfd"
+        else
+            run chcon --reference "/etc/logrotate.d" "/etc/logrotate.d/lfd"
+        fi
+    fi
+
+    # #
+    #   APF › Compatibility Stub
+    #   
+    #   Some panels ( InterWorx, CyberPanel ) manage the firewall by
+    #   calling APF commands. This stub sits in place of 'apf' and
+    #   passes those calls to CSF instead.
+    # #
+
+    run copi "apf_stub.pl"              "/etc/csf/"
+
+    # #
+    #   Folders › Copy folder into lib
+    #       ( trailing '/' = put folder inside dest )
+    #   
+    #   @note       'Geo' folder removed from CSF in v14.02
+    # #
+
+    run copi "ConfigServer"             "/usr/local/csf/lib/"
+    run copi "Net"                      "/usr/local/csf/lib/"
+    run copi "Geo"                      "/usr/local/csf/lib/"
+    run copi "Crypt"                    "/usr/local/csf/lib/"
+    run copi "HTTP"                     "/usr/local/csf/lib/"
+    run copi "JSON"                     "/usr/local/csf/lib/"
+
+    # #
+    #   version/* › Contents goes into lib ( no trailing '/' )
+    # #
+
+    run copi "version"                  "/usr/local/csf/lib"
+
+    # #
+    #   UI images › Must run AFTER 'csf' => 'ui/images' above
+    # #
+
+    run copi "ui/images"                "/etc/csf/ui/"
+
+    # #
+    #   Profiles
+    # #
+
+    run copi "profiles"                 "/usr/local/csf/"
+    run copi "csf.conf"                 "/usr/local/csf/profiles/reset_to_defaults.conf"
 
     # #
     #   Copies src/webmin => /usr/local/csf/lib/webmin
@@ -624,8 +565,15 @@ else
     ok "    File ${greenl}/usr/local/csf/bin/csfpost.sh${greym} already exists in valid location"
 fi
 
+# #
+#   ISPConfig › Remove Legacy CSF Plugin
+#   
+#   Only deleted when marker file found. Prevents a folder with the
+#   same name that isn't the old CSF plugin is left alone.
+# #
+
 if [ -e "/usr/local/ispconfig/interface/web/csf/ispconfig_csf" ]; then
-    run rm -Rfv /usr/local/ispconfig/interface/web/csf/
+    run -l rm -Rfv "/usr/local/ispconfig/interface/web/csf/"
 fi
 
 # #
@@ -633,27 +581,62 @@ fi
 # #
 
 if [ "$dr" = "false" ]; then
-    rm -fv /etc/csf/csf.spamhaus /etc/csf/csf.dshield /etc/csf/csf.tor /etc/csf/csf.bogon
+    # #
+    #   Blocklists › Remove legacy list files ( replaced by csf.blocklists )
+    # #
 
-    mkdir -p /usr/local/man/man1/
-    cp -avf csf.1.txt /usr/local/man/man1/csf.1
-    cp -avf csf.help /usr/local/csf/lib/
-    chmod 755 /usr/local/man/
-    chmod 755 /usr/local/man/man1/
-    chmod 644 /usr/local/man/man1/csf.1
+    run -l rm -fv "/etc/csf/csf.spamhaus" "/etc/csf/csf.dshield" "/etc/csf/csf.tor" "/etc/csf/csf.bogon"
 
-    find /etc/csf /var/lib/csf /usr/local/csf -type d -exec chmod 700 {} +
-    find /etc/csf /var/lib/csf /usr/local/csf/bin /usr/local/csf/lib \
+    # #
+    #   Man Page & Help
+    #   
+    #   csf.1.txt   › 'man csf'
+    #   csf.help    › 'csf --help'; ships pre-built in the package
+    #   
+    #   @note       Run to update man:
+    #                   man -l csf.1.txt | col -b > csf.help
+    # #
+
+    run mkdir -p "/usr/local/man/man1/"
+    run copi "csf.1.txt"                "/usr/local/man/man1/csf.1"
+    run copi "csf.help"                 "/usr/local/csf/lib/"
+    run chmod 755 "/usr/local/man/" "/usr/local/man/man1/"
+    run chmod 644 "/usr/local/man/man1/csf.1"
+
+    # #
+    #   Perms › Owner only
+    #   
+    #   Folders     700     ( need execute bit to be entered )
+    #   Files       600
+    # #
+
+    run find /etc/csf /var/lib/csf /usr/local/csf -type d -exec chmod 700 {} +
+    run find /etc/csf /var/lib/csf /usr/local/csf/bin /usr/local/csf/lib \
         /usr/local/csf/tpl /usr/local/csf/profiles -type f -exec chmod 600 {} +
-    chmod 600 /var/log/lfd.log*
+
+    # #
+    #   Logs › lfd.log and rotated copies; skipped on new install ( no log yet )
+    # #
+
+    for f in /var/log/lfd.log*; do
+        [ -e "$f" ] && run chmod 600 "$f"
+    done
+
+    # #
+    #   Scripts › Exec by owner only
+    # #
 
     for f in /usr/local/csf/bin/*.pl /usr/local/csf/bin/*.sh /usr/local/csf/bin/*.pm \
              /etc/csf/*.pl /etc/csf/*.cgi /etc/csf/*.sh /etc/csf/*.php /etc/csf/*.py \
              /etc/csf/webmin/csf/index.cgi; do
-        [ -e "$f" ] && chmod -v 700 "$f"
+        [ -e "$f" ] && run -l chmod -v 700 "$f"
     done
-    chmod -v 644 /etc/cron.d/lfd-cron
-    chmod -v 644 /etc/cron.d/csf-cron
+
+    # #
+    #   Cron › MUST be readable by cron ( 644 )
+    # #
+
+    run -l chmod -v 644 "/etc/cron.d/lfd-cron" "/etc/cron.d/csf-cron"
 fi
 
 # #
@@ -681,7 +664,7 @@ prinp "${APP_NAME_SHORT:-CSF} > Systemd & SysV Init Setup" \
        "Detecting init system (systemd or SysV Init)"
 
 # #
-#	Check systemd assigned to PID 1
+#   Check systemd assigned to PID 1
 # #
 
 _user_system="Unknown"
@@ -776,7 +759,7 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
         info "    Folder already exists ${bluel}${path_usr_system}${greym}; skipping creation${greym}"
     fi
 
-    run copi "lfd.service" "/usr/lib/systemd/system/"
+    run -l copi "lfd.service" "/usr/lib/systemd/system/"
     lfd_service_copy_status=$?
 
     if [ "${lfd_service_copy_status}" -ne 0 ]; then
@@ -784,7 +767,7 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
         exit "${lfd_service_copy_status}"
     fi
 
-    run copi "csf.service" "/usr/lib/systemd/system/"
+    run -l copi "csf.service" "/usr/lib/systemd/system/"
     csf_service_copy_status=$?
 
     if [ "${csf_service_copy_status}" -ne 0 ]; then
@@ -822,26 +805,26 @@ if [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ]; then
     fi
 
     # #
-    #	Reload daemon
+    #   Reload daemon
     # #
 
     info "    Running systemctl ${bluel}daemon-reload${greym}"
-    run systemctl daemon-reload
+    run -l systemctl daemon-reload
 
     # #
-    #	Enable csf / lfd services
-    #	Disable firewalld
+    #   Enable csf / lfd services
+    #   Disable firewalld
     # #
 
     info "    Enabling systemctl services ${bluel}csf.service${greym} and ${bluel}lfd.service${greym}"
-    run systemctl enable csf.service
-    run systemctl enable lfd.service
+    run -l systemctl enable csf.service
+    run -l systemctl enable lfd.service
 
     if systemctl list-unit-files --no-legend --no-pager 2>/dev/null | grep -q '^firewalld\.service[[:space:]]'; then
         info "    Disabling systemctl service ${bluel}firewalld${greym}"
-        run systemctl disable firewalld.service
-        run systemctl stop firewalld.service
-        run systemctl mask firewalld.service
+        run -l systemctl disable firewalld.service
+        run -l systemctl stop firewalld.service
+        run -l systemctl mask firewalld.service
     else
         info "    Systemctl service ${bluel}firewalld.service${greym} was not found; skipping"
     fi
@@ -892,6 +875,44 @@ else
 
     ok "    Detected ${greenl}${_user_system}${greym}"
 fi
+
+# #
+#   Installer › Integration › VestaCP
+#   
+#   @panel      VestaCP
+#   @desc       Adds the CSF page to the VestaCP web interface.
+#                   › vestacp/*     => /usr/local/vesta/web/list/csf/
+#                   › csf/*         => /usr/local/vesta/web/list/csf/images/
+#                   › csf.pl        => /usr/local/vesta/bin/  ( Vesta's command for CSF )
+# #
+
+prinp "${APP_NAME_SHORT:-CSF} > VestaCP Integration" \
+       "This step will set up integration between ${APP_NAME_SHORT:-CSF} and VestaCP."
+
+if [ -d "/usr/local/vesta/web/list" ]; then
+
+    # Vesta › CSF page folder
+    run mkdir -p "/usr/local/vesta/web/list/csf"
+
+    # Vesta › Page files (no trailing '/' = copy what inside vestacp/)
+    run copi "vestacp"                  "/usr/local/vesta/web/list/csf"
+
+    # Vesta › Images (no trailing '/' = copy what's inside csf/)
+    run copi "csf"                      "/usr/local/vesta/web/list/csf/images"
+
+    # Vesta › Web files readable by the webserver
+    run find "/usr/local/vesta/web/list/csf" -type d -exec chmod 755 {} +
+    run find "/usr/local/vesta/web/list/csf" -type f -exec chmod 644 {} +
+
+    # Vesta › Move csf.pl into Vesta's bin folder; root only
+    run mv -f "/usr/local/vesta/web/list/csf/csf.pl" "/usr/local/vesta/bin/"
+    run chmod 700 "/usr/local/vesta/bin/csf.pl"
+
+else
+    warn "    VestaCP not found at ${yellowl}/usr/local/vesta${greym}; skipping VestaCP integration"
+fi
+
+
 
 # #
 #	Step › Permissions
@@ -957,19 +978,6 @@ for file in $files; do
         info "    Skipping ownership; file not present on this system: ${bluel}${file}${greym}"
     fi
 done
-
-# #
-#	@app			VestaCP
-#	@desc			Set specific VestaCP integration
-# #
-
-run mkdir -v -m 0600 /usr/local/vesta/web/list/csf/
-run cp -avf vestacp/* /usr/local/vesta/web/list/csf/
-run cp -avf csf /usr/local/vesta/web/list/csf/images/
-run find /usr/local/vesta/web/list/csf -type d -exec chmod -v 755 {} \;
-run find /usr/local/vesta/web/list/csf -type f -exec chmod -v 644 {} \;
-run mv /usr/local/vesta/web/list/csf/csf.pl /usr/local/vesta/bin/
-run chmod 700 /usr/local/vesta/bin/csf.pl
 
 # #
 #   Installer › Integration › Webmin
