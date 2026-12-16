@@ -545,7 +545,7 @@
 
     a.md-nav__link--active
     {
-        color: #ff4592;
+        color: #fd236a;
     }
 
     .md-typeset .md-button
@@ -1227,6 +1227,42 @@
         background-color: #FFF;
         color: #2760b9;
         border: .1rem solid #FFF !important;
+    }
+
+    /*
+        Button › Blue
+    */
+
+    .md-button.md-button--blue
+    {
+        background-color: #334479;
+        border: 1px solid #FFFFFF17;
+        color: #FFF !important;
+    }
+
+    .md-button.md-button--blue:hover
+    {
+        background-color: #283660;
+        border: 1px solid #FFFFFF17;
+        color: #FFF !important;
+    }
+
+    /*
+        Button › Dark Red
+    */
+
+    .md-button.md-button--darkred
+    {
+        background-color: unset;
+        border: 1px solid #c43563;
+        color: #FFF !important;
+    }
+
+    .md-button.md-button--darkred:hover
+    {
+        background-color: unset;
+        border: 1px solid #FFFFFF;
+        color: #FFF !important;
     }
 
     /*
@@ -1957,7 +1993,7 @@
 
     a.md-nav__link--active
     {
-        color: #ff4592;
+        color: #fd236a;
     }
 
     .md-typeset .md-button
@@ -2657,6 +2693,54 @@
     }
 
     /*
+        Button › Blue
+    */
+
+    .md-button.md-button--blue
+    {
+        background-color: unset;
+        border: 1px solid #334479;
+        color: #FFF !important;
+    }
+
+    .md-button.md-button--blue:hover
+    {
+        background-color: #334479;
+        border: 1px solid #FFFFFF17;
+        color: #FFF !important;
+    }
+
+    /*
+        Button › Dark Red
+    */
+
+    .md-button.md-button--darkred
+    {
+        background-color: unset;
+        border: 1px solid #d00e4d;
+        color: #FFF !important;
+    }
+
+    .md-button.md-button--darkred:hover
+    {
+        background-color: #841a3c;
+        border: 1px solid #ac4444fa;
+        color: #FFF !important;
+    }
+
+    .md-typeset .quote > .admonition-title,
+    .md-typeset .quote > summary
+    {
+        background-color: rgba(201, 201, 201, 0.1) !important;
+    }
+
+    .md-typeset .admonition.quote,
+    .md-typeset details.quote
+    {
+        border-color: rgb(63, 63, 63);
+    }
+
+    /*
         Alert Box
     */
 
@@ -2890,20 +2974,157 @@
         color: #707070;
     }
 
+    /*
+        Security
+    */
+
+    .md-typeset .security-severity {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-bottom: 1px solid color-mix(in srgb, var(--security-severity-color) 25%, transparent);
+        border-radius: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin: 0.1rem 1.3em 0.8rem;
+        padding: 11px 0 0.55rem;
+    }
+    
+    .md-typeset .security-severity--urgent {
+        --security-severity-color: #f50057;
+    }
+    
+    .md-typeset .security-severity--low {
+        --security-severity-color: #1976d2;
+    }
+    
+    .md-typeset .security-severity--medium {
+        --security-severity-color: #f9a825;
+    }
+    
+    .md-typeset .security-severity--high {
+        --security-severity-color: #ef6c00;
+    }
+    
+    .md-typeset .security-severity--critical {
+        --security-severity-color: #d50000;
+    }
+    
+    .md-typeset .security-severity__label {
+        color: var(--md-default-fg-color--light);
+        font-size: 0.56rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+    }
+    
+    .md-typeset .security-severity__value,
+    .md-typeset .security-severity__score {
+        background: color-mix(in srgb, var(--security-severity-color) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--security-severity-color) 35%, transparent);
+        border-radius: 0.2rem;
+        color: var(--security-severity-color);
+        font-size: 0.62rem;
+        font-weight: 700;
+        line-height: 1.3;
+        padding: 0.08rem 0.35rem;
+    }
+
+    .md-typeset .admonition.bug .security-severity__score
+    {
+        background: color-mix(in srgb, var(--security-score-color) 12%, transparent);
+        border-color: color-mix(in srgb, var(--security-score-color) 35%, transparent);
+        color: var(--security-score-color);
+    }
+
+    .md-typeset .admonition.bug .security-severity__score--1
+    {
+        --security-score-color: #9ca3af;
+    }
+
+    .md-typeset .admonition.bug .security-severity__score--2
+    {
+        --security-score-color: #3b82f6;
+    }
+
+    .md-typeset .admonition.bug .security-severity__score--3
+    {
+        --security-score-color: #d6a700;
+    }
+
+    .md-typeset .admonition.bug .security-severity__score--4
+    {
+        --security-score-color: #f97316;
+    }
+
+    .md-typeset .admonition.bug .security-severity__score--5
+    {
+        --security-score-color: #f50057;
+    }
+    
+    .md-typeset .security-severity__divider
+    {
+        background: color-mix(in srgb, currentColor 20%, transparent);
+        height: 0.8rem;
+        margin: 0 0.15rem;
+        width: 1px;
+    }
+
+    .md-typeset .security-severity-score
+    {
+        align-items: baseline;
+        display: inline-flex;
+        gap: 0.12rem;
+        line-height: 1;
+    }
+
+    .md-typeset .security-severity-score__current
+    {
+        font-size: 0.78rem;
+        font-weight: 800;
+    }
+
+    .md-typeset .security-severity-score__separator
+    {
+        font-size: 0.55rem;
+        font-weight: 500;
+        opacity: 0.55;
+    }
+
+    .md-typeset .security-severity-score__maximum
+    {
+        font-size: 0.52rem;
+        font-weight: 700;
+        opacity: 0.75;
+    }
+
+    .md-typeset .admonition.bug > p:empty {
+        display: none;
+    }
+
+    .md-typeset .bug > .admonition-title, .md-typeset .bug > summary
+    {
+        background-color: #800d32a1;
+    }
+
 }
 
-[data-md-component="announce"] {
+[data-md-component="announce"]
+{
     background:
         radial-gradient(ellipse at 50% 0, #FF773538, #0000 70%),
         #241C18;
 }
 
-[data-md-component="announce"] .md-banner {
+[data-md-component="announce"] .md-banner
+{
     background-color: transparent;
     color: #F7F7F8;
 }
 
-[data-md-component="announce"] .md-banner__inner {
+[data-md-component="announce"] .md-banner__inner
+{
     align-items: center;
     display: flex;
     margin-bottom: 0;
@@ -2911,18 +3132,21 @@
     padding: 0;
 }
 
-[data-md-component="announce"] .md-banner__button {
+[data-md-component="announce"] .md-banner__button
+{
     flex: 0 0 auto;
     float: none;
     margin-inline-end: .4rem;
     order: 2;
 }
 
-[data-md-component="announce"] .md-icon {
+[data-md-component="announce"] .md-icon
+{
     color: inherit;
 }
 
-.md-banner .mdx-announcement {
+.md-banner .mdx-announcement
+{
     align-items: center;
     color: inherit;
     display: flex;
@@ -2935,12 +3159,14 @@
 }
 
 .md-banner .mdx-announcement:hover,
-.md-banner .mdx-announcement:focus-visible {
+.md-banner .mdx-announcement:focus-visible
+{
     color: inherit;
     text-decoration: none;
 }
 
-.md-banner .mdx-announcement__label {
+.md-banner .mdx-announcement__label
+{
     align-items: center;
     background-color: #FF773521;
     border: 1px solid #FF8A8C47;
@@ -2955,7 +3181,8 @@
     padding: .12rem .45rem;
 }
 
-.md-banner .mdx-announcement__label::before {
+.md-banner .mdx-announcement__label::before
+{
     background: linear-gradient(135deg, #FF8A8C, #FFC120);
     border-radius: 50%;
     box-shadow: 0 0 .35rem #FF773573;
@@ -2964,12 +3191,14 @@
     width: .3rem;
 }
 
-.md-banner .mdx-announcement__message {
+.md-banner .mdx-announcement__message
+{
     min-width: 0;
     white-space: normal;
 }
 
-.md-banner .mdx-announcement__action {
+.md-banner .mdx-announcement__action
+{
     flex: 0 0 auto;
     font-weight: 700;
     text-decoration: underline;
@@ -2984,7 +3213,8 @@
     text-decoration-color: initial;
 }
 
-@media screen and (max-width: 600px) {
+@media screen and (max-width: 600px)
+{
     .md-banner .mdx-announcement {
         gap: .4rem;
     }
@@ -3006,6 +3236,19 @@
     {
         display:none
     }
+}
+
+.redacted
+{
+    display: inline-block;
+    padding: 0.08em 0.45em;
+    color: transparent !important;
+    background: linear-gradient(135deg, #252a31, #171a1f);
+    border: 1px solid #363c45;
+    border-radius: 4px;
+    box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.65), 0 1px 2px rgba(0, 0, 0, 0.25);
+    text-shadow: 0 0 7px rgba(255, 255, 255, 0.45);
+    user-select: none;
 }
 
 .md-banner .mdx-announcement:focus-visible .mdx-announcement__action,
@@ -4925,8 +5168,8 @@ details > summary ~ .tabbed-set
 .admonition > p.admonition-title ~ p
 {
     padding: 0.5em;
-    padding-left: 2.0em;
-    padding-right: 2.0em;
+    padding-left: 1.3em;
+    padding-right: 1.3em;
 }
 
 /*
