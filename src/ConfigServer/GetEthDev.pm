@@ -70,7 +70,14 @@ sub new
 
     POSIX::setlocale( POSIX::LC_ALL( ), "POSIX" );
 
-    if (-e $config{IP})
+    # #
+    #   Validate exec bin
+    #   
+    #   A path that exists but can't be ran (no exec bit), can make
+    #   open3() / lfd crash / die.
+    # #
+
+    if ( _bin_exists( $config{IP} ) )
     {
         my ( $childin, $childout );
         my $pid         = IPC::Open3::open3( $childin, $childout, $childout, $config{IP}, "-oneline", "addr" );
@@ -117,7 +124,7 @@ sub new
 
         $status = 0;
     }
-    elsif ( -e $config{IFCONFIG} )
+    elsif ( _bin_exists( $config{IFCONFIG} ) )
     {
         my ( $childin, $childout );
         my $pid         = IPC::Open3::open3( $childin, $childout, $childout, $config{IFCONFIG} );
@@ -192,6 +199,29 @@ sub new
     $self->{status} = $status;
 
     return $self;
+}
+
+# #
+#   Verify Bin Exists / Is Executable
+#   
+#   Make sure binary path from csf.conf exists, and is executable, before
+#   running the bin, otherwise it can crash lfd.
+#   
+#   @usage      if ( _is_exec( $config{IP} ) ) { ... }
+#   
+#   @param      path        str             path to bin
+#   @return                 int             0           Not executable
+#                                           1           executable file
+# #
+
+sub _bin_exists
+{
+    my ( $path ) = @_;
+
+    return 0
+        if !defined $path or $path eq "";
+
+    return ( -f $path and -x _ ) ? 1 : 0;
 }
 
 sub ifaces
