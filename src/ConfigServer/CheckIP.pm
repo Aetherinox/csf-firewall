@@ -77,11 +77,12 @@
 #                                           addr_normalize() => addr_get_embedded_v4
 # #
 
+## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
+
 # #
 #   Declare › Package
 # #
 
-## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
 package ConfigServer::CheckIP;
 
 # #

@@ -26,30 +26,37 @@
 # #
 
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
+
+# #
+#   Declare › Package
+# #
+
 package ConfigServer::Packages;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use warnings;
 use lib '/usr/local/csf/lib';
-use Fcntl qw(:DEFAULT :flock);
-use Carp;
-use ConfigServer::Config;
+use ConfigServer::Config ( );
 
 # #
-#   Packages.pm › Declare › Version
+#   Declare › Version
 # #
 
 our $VERSION 	= '16.00';
 
 # #
-#   Packages.pm › Declare › Config
+#   Declare › Config
 # #
 
-my $config      = ConfigServer::Config->loadconfig();
-my %config      = $config->config();
+my $config      = ConfigServer::Config->loadconfig( );
+my %config      = $config->config( );
 
 # #
-#	Packages.pm › Which
+#   Which
 #   
 #   Attempt to locate package binary on a system, similar to the Unix `which` command.
 #   
@@ -74,11 +81,9 @@ my %config      = $config->config();
 sub _which
 {
     my ( $bin ) = @_;
-    return undef if !defined $bin || $bin eq "";
 
-    # #
-    #   Absolute/relative path provided
-    # #
+    return undef
+        if !defined $bin || $bin eq "";
 
     if ( $bin =~ m{/} )
     {
@@ -86,14 +91,11 @@ sub _which
     }
 
     my @dirs;
-    my $path    = $ENV{PATH} // "";
+    my $path = defined( $ENV{PATH} ) ? $ENV{PATH} : "";
 
     if ( $path ne "" )
     {
-        # #
-        #   Env variable Linux typically uses ':', but be tolerant of ';'
-        # #
-    
+        # env var uses ':', but tolerant of ';'
         @dirs = grep { defined && $_ ne "" } split( /[:;]/, $path );
     }
 
@@ -113,52 +115,41 @@ sub _which
     foreach my $dir ( @dirs )
     {
         my $full = "$dir/$bin";
-        return $full if -x $full;
+        return $full
+            if -x $full;
     }
 
     return undef;
 }
 
 # #
-#   Packages.pm › Get Command
+#   Get Command
 #   
-#   Determines which package manager is available on the system;
-#   builds a full install command for a given package.
+#   Determines which package manager is available on server.
+#   Builds full install command for package.
 #   
-#   Look for package manager binaries using $PATH.
+#   Find package manager bins using $PATH.
 #   
-#   Supports key `all`, which sets the same package name for all
-#   package managers.
+#   Supports key 'all', uses same package name for all managers.
 #   
-#   If package name is different for each package manager, must
-#   specify each key for the package manager's package name 
-#   individually.
+#   If package name different for each package manager, must specify
+#   each key for the package manager's package name individually.
 #   
 #   @usage      my $cmd = getcommand( all => "openssl" );
 #               my $cmd = getcommand( apt => "openssl", pacman => "openssl" );
 #   
 #   @param      bin         hashref         keys:   package manager
 #                                           value:  package name to install
-#   @return                 str             full path to binary if found, otherwise undef
+#   @return                 str|undef       path to binary
+#                                               str             bin found
+#                                               undef           no package
 # #
 
 sub getcommand
 {
     my %pkg_hash    = @_;
 
-    # #
-    #   foreach my $key ( keys %pkg_hash )
-    #   {
-    #       print "$key => $pkg_hash{$key}\n";
-    #   }
-    # #
-
-    my $all     = delete $pkg_hash{all};
-
-    # #
-    #   Package Managers
-    # #
-
+    my $all = delete $pkg_hash{all};
     my @managers = (
         {
             name    => "apt",
@@ -202,14 +193,9 @@ sub getcommand
         },
     );
 
-    # #
-    #   Iterate package managers; find cmd path / cmd
-    # #
-
     foreach my $manager ( @managers )
     {
         my $pkg = defined( $all ) ? $all : $pkg_hash{ $manager->{name} };
-
         next
             if !defined $pkg || $pkg eq "";
 
@@ -219,13 +205,9 @@ sub getcommand
         {
             if ( my $found = _which( $cmd_name ) )
             {
-                # #
-                #   Use the manager (apt vs apt-get) that was found
-                # #
-    
-                $cmd_path   = $found;           # e.g. /usr/bin/apt
-                $cmd        = $cmd_path;        # start with full path
-                $cmd        =~ s{.*/}{};        # becomes: apt (or apt-get, dnf, etc.)
+                $cmd_path   = $found;       # eg: /usr/bin/apt
+                $cmd        = $cmd_path;    # full path
+                $cmd        =~ s{.*/}{};    # 'apt', 'apt-get', 'dnf'
 
                 last;
             }
@@ -240,3 +222,5 @@ sub getcommand
 
     return wantarray ? ( "Unknown", "Unknown", "Unknown" ) : "Unknown";
 }
+
+1;

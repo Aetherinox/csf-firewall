@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            12.17.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -24,38 +24,56 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
 
+# #
+#   Declare › Package
+# #
 
 package ConfigServer::GetIPs;
 
+# #
+#   Declare › Use
+# #
+
 use strict;
 use lib '/usr/local/csf/lib';
-use Carp;
-use Socket;
-use IPC::Open3;
-use ConfigServer::Config;
+use Socket ( );
+use IPC::Open3 ( );
+use ConfigServer::Config ( );
 
 # #
-#   GetIPs › Declare › Config
+#   Declare › Version
 # #
 
-my $config      = ConfigServer::Config->loadconfig();
-my %config      = $config->config();
+our $VERSION 	= "16.02";
+
+# #
+#   Declare › Config
+# #
+
+my $config      = ConfigServer::Config->loadconfig( );
+my %config      = $config->config( );
 my $ipv4reg     = ConfigServer::Config->ipv4reg;
 my $ipv6reg     = ConfigServer::Config->ipv6reg;
 
 # #
-#   GetIPs.pm › IPv6 › Process Side
+#   IPv6 › Process Side
 #   
-#   Parse one side of an ip6 addr (the left or right part around "::")
-#   into 16-bit hextet values.
+#   Converts one side of an ip6 addr into a list of sections.
+#   Side grabs the text before or after "::":
+#       2001:db8::1 =>
+#           left side:      2001:db8
+#           right side:     1
 #   
-#   Accepts standard hex groups and optional trailing embedded ip4 chunk,
-#   returns arrayref of parsed hextets, [] for an empty side, or undef
-#   if invalid.
+#   The final section could have an ip4 addr.
 #   
 #   @usage      _ipv6_side( '2001:db8:0:1' );
+#   @params     side            str|undef       One side of an ip6 addr
+#   @return     sections        arrayref|undef  Parsed ip6 sections
+#                                                   []          Side empty
+#                                                   undef       Side invalid
 # #
 
 sub _ipv6_side
@@ -66,21 +84,25 @@ sub _ipv6_side
 
     my @parts = split /:/, $side, -1;
     return
-        if grep { $_ eq '' } @parts;     # empty chunks only valid via ::
+        if grep { $_ eq '' } @parts;        # empty chunks only valid via ::
 
     my @out;
     for ( my $i = 0; $i < @parts; $i++ )
     {
         my $p = $parts[ $i ];
 
-        # IPv4 tail inside IPv6 (must be last in side)
+        # #
+        #   The ip6 addr could end with an ip4 addr. If so, ip4 addr
+        #   must be the final part:
+        #       ::ffff:192.168.1.1
+        # #
+
         if ( $p =~ /^\d+\.\d+\.\d+\.\d+$/ )
         {
             return
                 if $i != $#parts;
 
             my @o = split /\./, $p;
-
             return
                 if grep { $_ !~ /^\d+$/ || $_ > 255 } @o;
 
@@ -99,40 +121,59 @@ sub _ipv6_side
     return \@out;
 }
 
+# #
+#   IPv6 › Expand Address
+#   
+#   Convert ip6 addr into its 8 numeric sections.
+#   
+#   If ip6 addr has "::", add the missing zero sections:
+#       2001:db8::1
+#       2001:db8:0:0:0:0:0:1
+#   
+#   Reject addrs that have more than one "::", too many sections,
+#   or an incorrect number of sections.
+#   
+#   @usage      my @sections = _ipv6_hextets( '2001:db8::1' );
+#   @params     ip              str             Ip6 addr to process
+#   @return     sections        array           Eight num ip6 sections
+#                                               Empty if addr invalid
+# #
+
 sub _ipv6_hextets
 {
     my ( $ip ) = @_;
+
     return
         if $ip =~ /::.*::/; # only one :: allowed
 
-    my $has_double          = ( $ip =~ /::/ ) ? 1 : 0;
-    my ( $left, $right )    = split /::/, $ip, 2;
+    my $has_doublecolon     = ( $ip =~ /::/ ) ? 1 : 0;
+    my ( $sec_l, $sec_r )   = split /::/, $ip, 2;
 
-    my $_lf = _ipv6_side( $left );
+    my $_lf = _ipv6_side( $sec_l );
     return
         if !defined( $_lf );
 
-    my $_rt = defined( $right ) ? _ipv6_side( $right ) : [];
+    my $_rt = defined( $sec_r ) ? _ipv6_side( $sec_r ) : [];
     return
         if !defined( $_rt );
 
-    my @all;
-    if ( $has_double )
+    my @sec_all;
+    if ( $has_doublecolon )
     {
-        my $missing = 8 - ( @$_lf + @$_rt );
+        my $sec_missing = 8 - ( @$_lf + @$_rt );
         return
-            if $missing < 1;
+            if $sec_missing < 1;
 
-        @all = ( @$_lf, (0) x $missing, @$_rt );
+        @sec_all = ( @$_lf, (0) x $sec_missing, @$_rt );
     }
     else
     {
-        @all = @$_lf;
+        @sec_all = @$_lf;
         return
-            if @all != 8;
+            if @sec_all != 8;
     }
 
-    return @all;
+    return @sec_all;
 }
 
 # #
@@ -141,7 +182,7 @@ sub _ipv6_hextets
 #   Resolve hostname into all IP addrs (IPv4/IPv6).
 #   
 #   Tries external 'host' command first (with timeout); if unavailable,
-#   fallback to Perl DNS lookup and return list of IPs found.
+#   fallback to Perl DNS lookup, return list of IPs found.
 #   
 #	@note       csf 15.10; sub re-named from 'getips' to 'resolve'.
 #   
@@ -162,19 +203,20 @@ sub resolve
         my $cmdpid;
         eval
         {
-            local $SIG{__DIE__}     = undef;
-            local $SIG{'ALRM'}      = sub { die };
+            local $SIG{__DIE__} = undef;
+            local $SIG{'ALRM'}  = sub { die };
 
             alarm( 10 );
 
             my ( $childin, $childout );
-            $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, $config{HOST}, "-W","5", $hostname );
-            close $childin;
-            my @results = <$childout>;
-            waitpid ( $cmdpid, 0 );
-            chomp @results;
+            $cmdpid = IPC::Open3::open3( $childin, $childout, $childout, $config{HOST}, "-W", "5", $hostname );
 
-            foreach my $line ( @results )
+            close $childin;
+            my @res = <$childout>;
+            waitpid ( $cmdpid, 0 );
+            chomp @res;
+
+            foreach my $line ( @res )
             {
                 if ( $line =~ /($ipv4reg|$ipv6reg)/ )
                 {
@@ -194,9 +236,30 @@ sub resolve
     }
     else
     {
+        # #
+        #   @note       Perl v5.14, core perl includes the funcs we
+        #               need in from Socket6:
+        #                   getnameinfo(), getaddrinfo() 
+        #               
+        #               Could drop the use of Socket6, but it would
+        #               restrict machines to only using Perl 5.14 or
+        #               newer.
+        #   
+        #               Test to see if Socket6 has the consts:
+        #                   NI_NUMERICSERV, NI_NUMERICSERV
+        #   
+        #               perl -e "require Socket6; print qq{NI_NUMERICHOST=}, Socket6::NI_NUMERICHOST(), qq{\nNI_NUMERICSERV=}, Socket6::NI_NUMERICSERV(), qq{\n};"
+        # #
+
         local $SIG{__DIE__} = undef;
-        eval ( 'use Socket6;' );
-        if ( $@ )
+
+        my $s6_loaded = eval
+        {
+            require Socket6;
+            1;
+        };
+
+        if ( !$s6_loaded )
         {
             my @iplist;
             my ( undef, undef, undef, undef, @addrs ) = CORE::gethostbyname( $hostname );
@@ -208,17 +271,19 @@ sub resolve
         }
         else
         {
-            eval ('
-                use Socket6;
-                my @res = getaddrinfo($hostname, undef, AF_UNSPEC, SOCK_STREAM);
-                while(scalar(@res)>=5){
+            eval
+            {
+                my @res = Socket6::getaddrinfo( $hostname, undef, Socket::AF_UNSPEC( ), Socket::SOCK_STREAM( ) );
+                while ( scalar( @res ) >= 5 )
+                {
                     my $saddr;
-                    (undef, undef, undef, $saddr, undef, @res) = @res;
-                    my ($host, undef) = getnameinfo($saddr,NI_NUMERICHOST | NI_NUMERICSERV);
-                    push @ips,$host;
+                    ( undef, undef, undef, $saddr, undef, @res ) = @res;
 
+                    my ( $host, undef ) = Socket6::getnameinfo( $saddr, Socket6::NI_NUMERICHOST( ) | Socket6::NI_NUMERICSERV( ) );
+
+                    push @ips, $host;
                 }
-            ');
+            };
         }
     }
 
@@ -228,10 +293,10 @@ sub resolve
 # #
 #   GetIPs.pm › Hexadecimal to IP
 #   
-#   Convert hexadecimal IP address into a plaintext ip4 or ip6 addr.
+#   Convert hexadecimal IP addr into plaintext ip4 or ip6 addr.
 #   Used for csf connection and process tracking.
 #   
-#   Examples (little endian hex input):
+#   Ex (little endian hex input):
 #       0100007F                => 127.0.0.1
 #       0101A8C0                => 192.168.1.1
 #	
@@ -248,7 +313,7 @@ sub resolve
 sub hex2ip
 {
     my $bin     = pack "C*" => map hex, $_[0] =~ /../g;     # (C*) unsigned char (octet) / https://perldoc.perl.org/functions/pack
-    my @l       = unpack "L*", $bin;                        # (L*) unsigned long value. using native byte order.
+    my @l       = unpack "L*", $bin;                        # (L*) unsigned long val; using native byte order
 
     if ( @l == 4 )
     {
@@ -265,26 +330,26 @@ sub hex2ip
 #   
 #   Convert plaintext ip addr into hexadecimal.
 #   
-#   IPv6 note:              If "::" is NOT used, addr must be full length
-#                           (exactly 8 hextets).
+#   IP6 note:   If '::' is NOT used, addr must be full
+#               length (exactly 8 hextets).
 #   
-#                           Example: "2001:db8:0:1" (invalid):
-#                           (only 4 hextets), ip2hex() returns undef.
+#               Ex: "2001:db8:0:1" (invalid):
+#               (only 4 hextets), ip2hex() returns undef.
 #   
-#                           Use either compressed form with "::"
-#                               (e.g. "2001:db8::1")
-#                           or full form with 8 hextets
-#                               (e.g. "2001:db8:0:0:0:0:0:1").
+#               Use either compressed form with "::":
+#                   eg: '2001:db8::1'
+#               or full form with 8 hextets:
+#                   eg: '2001:db8:0:0:0:0:0:1'
 #   
-#   @eg (native-endian output):
+#   @eg (native endian output):
 #       127.0.0.1               => 0100007F
 #       192.168.1.1             => 0101A8C0
 #       2001:db8:0:0:0:0:0:1    => B80D0120000000000000000001000000
 #       ::1                     => 00000000000000000000000001000000
 #   
-#   Returns:
-#       8 hex characters        => IPv4 addr
-#       32 hex characters       => IPv6 addr
+#   @return:
+#       8 hex chars             => ip4 addr
+#       32 hex chars            => ip6 addr
 #       undef                   => invalid or empty input
 #   
 #   @usage      logfile( "IP2Hex: 127.0.0.1 " . ConfigServer::GetIPs::ip2hex( '127.0.0.1' ) );
@@ -295,6 +360,7 @@ sub hex2ip
 sub ip2hex
 {
     my ( $ip ) = @_;
+
     return
         if !defined( $ip ) || $ip eq '';
 
@@ -322,7 +388,7 @@ sub ip2hex
     my $hex = '';
     for ( my $i = 0; $i < 8; $i += 2 )
     {
-        my $v = ( $h[$i] << 16 ) | $h[$i+1];
+        my $v = ( $h[ $i ] << 16 ) | $h[ $i+1 ];
         $hex .= unpack( "H*", pack( "L", $v ) );
     }
 

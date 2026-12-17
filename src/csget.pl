@@ -35,7 +35,8 @@
 #   Requires:
 #       DEBIAN/UBUNTU               sudo apt update
 #                                   sudo apt install libdevel-trace-perl
-#       REDHAT                      sudo yum makecache
+#       REDHAT                      sudo dnf install -y perl-App-cpanminus
+#                                   sudo cpanm Devel::Trace
 #                                   sudo dnf install perl-Devel-Trace
 #   
 #   By default, script sleeps for X seconds in fork/daemon mode:

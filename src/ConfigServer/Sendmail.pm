@@ -24,47 +24,68 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
-# start main
+
+# #
+#   Declare › Package
+# #
+
 package ConfigServer::Sendmail;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use lib '/usr/local/csf/lib';
-use Carp;
-use POSIX qw(strftime);
-use Fcntl qw(:DEFAULT :flock);
-use ConfigServer::Config;
-use ConfigServer::CheckIP qw(checkip);
-use ConfigServer::Logger qw(logfile);
+use Carp ( );
+use POSIX ( );
+use Fcntl ( );
+use ConfigServer::Config ( );
+use ConfigServer::Logger ( );
 
-use Exporter qw(import);
-our $VERSION     = 1.02;
-our @ISA         = qw(Exporter);
-our @EXPORT_OK   = qw();
+# #
+#   Declare › Version
+# #
 
-my $config = ConfigServer::Config->loadconfig();
-my %config = $config->config();
-my $tz = strftime("%z", localtime);
+our $VERSION 	= "16.02";
+
+# #
+#   Declare › Config
+# #
+
+my $config      = ConfigServer::Config->loadconfig( );
+my %config      = $config->config( );
+
+# #
+#   Declare › Generic
+# #
+
+my $tz          = POSIX::strftime( "%z", localtime );
 my $hostname;
-if (-e "/proc/sys/kernel/hostname") {
+
+if (-e "/proc/sys/kernel/hostname")
+{
     open (my $IN, "<", "/proc/sys/kernel/hostname");
-    flock ($IN, LOCK_SH);
+    flock ( $IN, Fcntl::LOCK_SH( ) );
     $hostname = <$IN>;
     chomp $hostname;
     close ($IN);
-} else {
+}
+else
+{
     $hostname = "unknown";
 }
 
-if ($config{LF_ALERT_SMTP}) {
+if ($config{LF_ALERT_SMTP})
+{
     require Net::SMTP;
     import Net::SMTP;
 }
 
-# end main
-###############################################################################
-# start sendmail
-sub relay {
+sub relay
+{
     my ($to, $from, @message) = @_;
     my $time = localtime(time);
     if ($to eq "") {$to = $config{LF_ALERT_TO}} else {$config{LF_ALERT_TO} = $to}
@@ -108,8 +129,11 @@ sub relay {
     if ($config{LF_ALERT_SMTP}) {
         if ($from !~ /\@/) {$from .= '@'.$hostname}
         if ($to !~ /\@/) {$to .= '@'.$hostname}
-        my $smtp = Net::SMTP->new($config{LF_ALERT_SMTP}, Timeout => 10) or carp("Unable to send SMTP alert via [$config{LF_ALERT_SMTP}]: $!");
-        if (defined $smtp) {
+        my $smtp = Net::SMTP->new($config{LF_ALERT_SMTP}, Timeout => 10)
+            or Carp::carp("Unable to send SMTP alert via [$config{LF_ALERT_SMTP}]: $!");
+    
+        if (defined $smtp)
+        {
             $smtp->mail($from);
             $smtp->to($to);
             $smtp->data();
@@ -117,10 +141,14 @@ sub relay {
             $smtp->dataend();
             $smtp->quit();
         }
-    } else {
+    }
+    else
+    {
         local $SIG{CHLD} = 'DEFAULT';
         my $error = 0;
-        open (my $MAIL, "|-", "$config{SENDMAIL} -f $from -t") or carp("Unable to send SENDMAIL alert via [$config{SENDMAIL}]: $!");
+        open (my $MAIL, "|-", "$config{SENDMAIL} -f $from -t")
+            or Carp::carp("Unable to send SENDMAIL alert via [$config{SENDMAIL}]: $!");
+
         print $MAIL $data;
         close ($MAIL) or $error = 1;
 
@@ -131,17 +159,16 @@ sub relay {
 
         if ( $error )
         {
-            logfile( "DEBUG:1", "error", "[Sendmail] Failed to send message via sendmail binary: $?" );
-            logfile( "DEBUG:2", "error", "[Sendmail] Failed message: [$data]" );
+            ConfigServer::Logger::logfile( "DEBUG:1", "error", "[Sendmail] Failed to send message via sendmail binary: $?" );
+            ConfigServer::Logger::logfile( "DEBUG:2", "error", "[Sendmail] Failed message: [$data]" );
         }
     }
 
     return;
 }
-# end sendmail
-###############################################################################
-# start wraptext
-sub wraptext {
+
+sub wraptext
+{
     my $text = shift;
     my $column = shift;
     my $original = $text;
@@ -189,7 +216,5 @@ sub wraptext {
     if (length($return) < length($original)) {$return = $original}
     return $return;
 }
-# end wraptext
-###############################################################################
 
 1;

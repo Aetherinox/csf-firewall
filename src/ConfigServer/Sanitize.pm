@@ -88,7 +88,6 @@ package ConfigServer::Sanitize;
 
 use strict;
 use lib '/usr/local/csf/lib';
-use Carp;
 
 # #
 #	Declare › Export

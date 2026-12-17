@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.24.2026
+#   @updated            12.17.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -25,11 +25,12 @@
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
 
+## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
+
 # #
 #   Declare › Package
 # #
 
-## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
 package ConfigServer::Messenger;
 
 # #
@@ -69,17 +70,17 @@ our @EXPORT_OK   = qw( );
 #	Declare › Version
 # #
 
-our $VERSION    = 15.11;
+our $VERSION    = '16.02';
 
 # #
-#   Declare › Variables › Global
+#   Declare › Global
 # #
 
 my $slurpreg 	= ConfigServer::Slurp->slurpreg;
 my $cleanreg 	= ConfigServer::Slurp->cleanreg;
 
 # #
-#   Declare › Variables › Config
+#   Declare › Config
 # #
 
 my $config      = ConfigServer::Config->loadconfig();
@@ -217,27 +218,27 @@ sub init
 
 # #
 #   Messenger › Throw › Error
-#	
-#	Log Messenger failuresl return failure status and reason.
-#	
+#   
+#   Log Messenger failuresl return failure status and reason.
+#   
 #	If only a reason is provided:
 #       $version    all
 #       $target     normal
-#	
-#	@usage		_throw_err( "Failure reason" );             # Messenger     ALL (all)
-#				_throw_err( 2, "Failure reason" );          # MessengerV2   V2  (all)
-#				_throw_err( 1, "Failure reason", "root" );  # MessengerV1   V1  (root)
-#				_messenger_fail( 2, "Failure reason" );             # MessengerV2 failure
-#				_messenger_fail( 1, "Failure reason", "root" );     # MessengerV1 failure
-#	
-#	@param      version     num|str     Messenger version (1, 2, 3, or All)
+#   
+#   @usage      _throw_err( "Failure reason" );                     # Messenger     ALL (all)
+#               _throw_err( 2, "Failure reason" );                  # MessengerV2   V2  (all)
+#               _throw_err( 1, "Failure reason", "root" );          # MessengerV1   V1  (root)
+#               _messenger_fail( 2, "Failure reason" );             # MessengerV2 failure
+#               _messenger_fail( 1, "Failure reason", "root" );     # MessengerV1 failure
+#   
+#   @param      version     num|str     Messenger version (1, 2, 3, or All)
 #	@param      ver             str|num     Messenger version (1, 2, 3, or All)
-#	            reason		    str         failure reason
-#               target		    str         log target:
+#	            reason          str         failure reason
+#               target          str         log target:
 #                                               normal, root, or all
-#	@return					    num         failure status
+#	@return                     num         failure status
 #                                               1           failure logged
-#							    str         failure reason
+#                               str         failure reason
 # #
 
 sub _throw_err
@@ -246,8 +247,8 @@ sub _throw_err
 
     if ( @_ == 1 )
     {
-        $reason = $ver;
-        $ver    = "all";
+        $reason     = $ver;
+        $ver        = "all";
     }
 
     $ver = "all"
@@ -255,7 +256,8 @@ sub _throw_err
 
     $ver = lc( $ver );
 
-    $reason //= "Unknown Messenger failure";
+    $reason = "Unknown Messenger failure"
+        if !defined( $reason );
 
     my $_target     = defined( $target ) && !ref( $target ) ? lc( $target ) : "";
     $target         = $_target =~ /\A(?:normal|root|all)\z/ ? $_target : "normal";
@@ -283,12 +285,12 @@ sub _throw_err
 #               type            str             MessengerV1:    message type (HTTPS HTML TEXT)
 #
 #   @return     status          int|undef       Messenger startup status
-#                                                   0       startup succeeded
-#                                                   1       startup failed
-#                                                   undef   no status returned
+#                                                   0           startup succeeded
+#                                                   1           startup failed
+#                                                   undef       no status returned
 #               reason          str|undef       startup result reason
-#                                                   "none"  no supported ver selected
-#                                                   undef   no reason returned
+#                                                   "none"      no supported ver selected
+#                                                   undef       no reason returned
 # #
 
 sub start
@@ -336,22 +338,22 @@ sub messenger
 
     ConfigServer::Logger::logfile( "debug:1", "info", "[" . MESSENGER_V1_SOURCE . "] Initializing subroutine" );
 
-    my $port 		= shift;
-    my $user 		= shift;
-    my $type 		= shift;
-    my $oldtype 	= $type;
+    my $port        = shift;
+    my $user        = shift;
+    my $type        = shift;
+    my $oldtype     = $type;
     my $server;
     my %sslcerts;
     my %sslkeys;
 
-    $SIG{CHLD} 		= 'IGNORE';
-    $SIG{INT} 		= \&childcleanup;
-    $SIG{TERM} 		= \&childcleanup;
-    $SIG{HUP} 		= \&childcleanup;
-    $SIG{__DIE__} 	= sub { &childcleanup( @_ ); };
+    $SIG{CHLD}      = 'IGNORE';
+    $SIG{INT}       = \&childcleanup;
+    $SIG{TERM}      = \&childcleanup;
+    $SIG{HUP}       = \&childcleanup;
+    $SIG{__DIE__}   = sub { &childcleanup( @_ ); };
 
-    $0 				= "lfd $type messenger";
-    $childproc 		= "Messenger ($type)";
+    $0              = "lfd $type messenger";
+    $childproc      = "Messenger ($type)";
 
     if ( $type eq "HTTPS" )
     {
@@ -400,9 +402,9 @@ sub messenger
                         $start = 0;
                         if ( $sslhost ne "" and !ConfigServer::CheckIP::checkip( $sslhost ) and $sslcert ne "" )
                         {
-                            $sslcerts{$sslhost} 	= $sslcert;
-                            if ( $sslkey eq "" ) 	{ $sslkey = $sslcert }
-                            $sslkeys{$sslhost} 		= $sslkey;
+                            $sslcerts{$sslhost}     = $sslcert;
+                            if ( $sslkey eq "" )    { $sslkey = $sslcert }
+                            $sslkeys{$sslhost}      = $sslkey;
 
                             foreach my $alias ( split( /\s+/, $sslaliases ) )
                             {
@@ -412,15 +414,15 @@ sub messenger
                                 {
                                     if ( $config{MESSENGER_HTTPS_SKIPMAIL} and $alias =~ /^mail\./ ) { next }
 
-                                    $sslcerts{$alias} 	= $sslcert;
-                                    $sslkeys{$alias} 	= $sslkey;
+                                    $sslcerts{$alias}   = $sslcert;
+                                    $sslkeys{$alias}    = $sslkey;
                                 }
                             }
                         }
 
-                        $sslhost 	= "";
-                        $sslcert 	= "";
-                        $sslkey 	= "";
+                        $sslhost    = "";
+                        $sslcert    = "";
+                        $sslkey     = "";
                         $sslaliases = "";
                     }
                 }
@@ -436,19 +438,22 @@ sub messenger
             return _throw_err( 1, "No SSL certs found in MESSENGER_HTTPS_CONF = \"$config{MESSENGER_HTTPS_CONF}\" (defined in /etc/csf/csf.conf)" );
         }
 
-        # # 
-        #	Load custom SSL key & cert
-        #	
-        #   The following options can be specified to provide a default fallback
-        #   certificate to be used if either SNI is not supported or a hosted domain does
-        #   not have an SSL certificate. If a fallback is not provided, one of the certs
-        #   obtained from MESSENGER_HTTPS_CONF will be used
+        # #
+        #   Set default SSL cert and private key used when client
+        #   doesn't send an SNI hostname, or when hostname does not
+        #   match a cert from MESSENGER_HTTPS_CONF.
         #   
-        #   This is used by MESSENGERV1 and MESSENGERV2 only
-        # 
-        #	MESSENGER_HTTPS_KEY = "/etc/pki/tls/private/localhost.key"
-        #	MESSENGER_HTTPS_CRT = "/etc/pki/tls/certs/localhost.crt"
-        # # 
+        #   Cert and key should have matching pair of files. 
+        #   
+        #   Connections without default pair, or do not match cert
+        #   will fail.
+        #   
+        #   Used by     MESSENGERV1
+        #               MESSENGERV2
+        #   
+        #   eg:         MESSENGER_HTTPS_KEY = "/etc/pki/tls/private/localhost.key"
+        #               MESSENGER_HTTPS_CRT = "/etc/pki/tls/certs/localhost.crt"
+        # #
 
         if ( -e $config{MESSENGER_HTTPS_KEY} )
         {
@@ -461,10 +466,10 @@ sub messenger
         }
 
         # #
-        #	Debug Only - log SSL keys
-        #	
-        #	@example		SSL: [certificate name/index] [certificate file] [private key file]
-        #					SSL: [localhost] [/etc/pki/tls/certs/localhost.crt] [/etc/pki/tls/private/localhost.key]
+        #   (Debug Only) log SSL cert and key paths
+        #   
+        #   @eg         SSL: [cert_name/index]  [cert_file]                         [priv_key_file]
+        #               SSL: [localhost]        [/etc/pki/tls/certs/localhost.crt]  [/etc/pki/tls/private/localhost.key]
         # #
 
         if ( $config{DEBUG} >= 1 )
@@ -481,29 +486,29 @@ sub messenger
             if ( $config{MESSENGER6} )
             {
                 $server = IO::Socket::SSL->new(
-                    Domain 			=> Socket::AF_INET6,
-                    LocalPort 		=> $port,
-                    Type 			=> Socket::SOCK_STREAM,
-                    ReuseAddr 		=> 1,
-                    Listen 			=> $config{MESSENGER_CHILDREN},
-                    SSL_server 		=> 1,
-                    SSL_use_cert 	=> 1,
-                    SSL_cert_file 	=> \%sslcerts,
-                    SSL_key_file 	=> \%sslkeys,
+                    Domain          => Socket::AF_INET6,
+                    LocalPort       => $port,
+                    Type            => Socket::SOCK_STREAM,
+                    ReuseAddr       => 1,
+                    Listen          => $config{MESSENGER_CHILDREN},
+                    SSL_server      => 1,
+                    SSL_use_cert    => 1,
+                    SSL_cert_file   => \%sslcerts,
+                    SSL_key_file    => \%sslkeys,
                 ) or &error( "MESSENGER: *Error* cannot open server on port $port: " . IO::Socket::SSL->errstr );
             }
             else
             {
                 $server = IO::Socket::SSL->new(
-                    Domain 			=> Socket::AF_INET,
-                    LocalPort 		=> $port,
-                    Type 			=> Socket::SOCK_STREAM,
-                    ReuseAddr 		=> 1,
-                    Listen 			=> $config{MESSENGER_CHILDREN},
-                    SSL_server 		=> 1,
-                    SSL_use_cert 	=> 1,
-                    SSL_cert_file 	=> \%sslcerts,
-                    SSL_key_file 	=> \%sslkeys,
+                    Domain          => Socket::AF_INET,
+                    LocalPort       => $port,
+                    Type            => Socket::SOCK_STREAM,
+                    ReuseAddr       => 1,
+                    Listen          => $config{MESSENGER_CHILDREN},
+                    SSL_server      => 1,
+                    SSL_use_cert    => 1,
+                    SSL_cert_file   => \%sslcerts,
+                    SSL_key_file    => \%sslkeys,
                 ) or &error( "MESSENGER: *Error* cannot open server on port $port: " . IO::Socket::SSL->errstr );
             }
 
@@ -519,18 +524,18 @@ sub messenger
     elsif ( $config{MESSENGER6} )
     {
         $server = IO::Socket::INET6->new(
-            LocalPort 	=> $port, 
-            Type 		=> Socket::SOCK_STREAM, 
-            ReuseAddr 	=> 1, 
-            Listen 		=> $config{MESSENGER_CHILDREN}) or &childcleanup(__LINE__,"*Error* cannot open server on port $port: $!");
+            LocalPort   => $port, 
+            Type        => Socket::SOCK_STREAM, 
+            ReuseAddr   => 1, 
+            Listen      => $config{MESSENGER_CHILDREN}) or &childcleanup(__LINE__,"*Error* cannot open server on port $port: $!");
     }
     else
     {
         $server = IO::Socket::INET->new(
-            LocalPort 	=> $port, 
-            Type 		=> Socket::SOCK_STREAM, 
-            ReuseAddr 	=> 1, 
-            Listen 		=> $config{MESSENGER_CHILDREN}) or &childcleanup(__LINE__,"*Error* cannot open server on port $port: $!");
+            LocalPort   => $port, 
+            Type        => Socket::SOCK_STREAM, 
+            ReuseAddr   => 1, 
+            Listen      => $config{MESSENGER_CHILDREN}) or &childcleanup(__LINE__,"*Error* cannot open server on port $port: $!");
     }
 
     my $index;
@@ -647,14 +652,6 @@ sub messenger
         #   
         #   Parent process keeps running; waits for the next client incoming
         #   connection.
-        #   
-        #   @test       Note:           Port 8887
-        #               Command:        perl -MIO::Socket::SSL -e '$| = 1; my ( $host, $port, $children ) = @ARGV; my @clients; for my $i ( 1 .. ( $children + 1 ) ) { my $client = IO::Socket::SSL->new( PeerHost => $host, PeerPort => $port, SSL_verify_mode => 0, Timeout => 5 ) or die "Connection $i failed: " . IO::Socket::SSL::errstr() . "\n"; push @clients, $client; print "Connection $i opened\n"; select( undef, undef, undef, 0.2 ); } sleep 15;' 127.0.0.1 8887 20
-        #                               sudo ss -ltnp | grep -E ':(8887|8888|8889)\b'
-        #   
-        #               Note:           Port 8889
-        #               Command:        perl -MIO::Socket::INET -e '$| = 1; my ( $host, $port, $count ) = @ARGV; for my $i ( 1 .. $count ) { my $client = IO::Socket::INET->new( PeerHost => $host, PeerPort => $port, Proto => "tcp", Timeout => 5 ) or die "Connection $i failed: $!\n"; print "Connection $i opened\n"; close( $client ) or die "Connection $i close failed: $!\n"; }' 127.0.0.1 8889 21
-        #                               sudo ss -ltnp | grep -E ':(8887|8888|8889)\b'
         # #
 
         my %children;
@@ -723,7 +720,7 @@ sub messenger
                         #   Close the child process's inherited copy of the
                         #   server listener.
                         #   
-                        #   Could fail if the socket / file descriptor is invalid,
+                        #   Could fail if the socket / fd is invalid,
                         #   already closed, or the server reports an error.
                         #   
                         #   @ref        https://perldoc.perl.org/POSIX#_exit
@@ -765,6 +762,7 @@ sub messenger
                         }
 
                         ConfigServer::Logger::logfile( "normal", "ok", "[" . MESSENGER_V1_SOURCE . "] Client - Descriptors isolated successfully" );
+
                         $0 = "lfd $oldtype messenger client";
 
                         # #
@@ -775,7 +773,7 @@ sub messenger
                         # #
 
                         binmode $client;
-                        $| = 1;             # flush; dont buffer
+                        $| = 1;
 
                         my $firstline       = $type eq "TEXT" ? "TEXT mode (not required)" : "";
                         my $hostaddress     = $client->sockhost( );
@@ -802,18 +800,18 @@ sub messenger
                                 }
 
                                 # #
-                                #	RFC 7230, Sec 3.1.1: recommends supporting at least 8000 octets.
-                                #		Prefix: 	GET /unblk?g-recaptcha-response=	= 32 bytes
-                                #		Suffix:  	HTTP/1.1\r\n						= 11 bytes			(\r\n = 2 bytes) (carriage return (0x0D)/line feed (0x0A))
-                                #		 												32 + 11 = 43 bytes
+                                #   RFC 7230, Sec 3.1.1: recommends supporting at least 8000 octets.
+                                #       Prefix:     GET /unblk?g-recaptcha-response=    = 32 bytes
+                                #       Suffix:     HTTP/1.1\r\n                        = 11 bytes          (\r\n = 2 bytes) (carriage return (0x0D)/line feed (0x0A))
+                                #                                                       32 + 11 = 43 bytes
                                 #	
-                                #		Remaining for Recaptcha token					4053 bytes  (4096-43)
-                                #		Acceptable Limit								4096 bytes
+                                #		Remaining for Recaptcha token                   4053 bytes  (4096-43)
+                                #		Acceptable Limit                                4096 bytes
                                 #	
                                 #   @docs               Keep here until I migrate to https://docs.configserver.dev
-                                #	@since				v15.10
-                                #	@reference			https://datatracker.ietf.org/doc/html/rfc7230#autoid-17
-                                #						https://mothereff.in/byte-counter
+                                #	@since              v15.10
+                                #	@reference          https://datatracker.ietf.org/doc/html/rfc7230#autoid-17
+                                #                       https://mothereff.in/byte-counter
                                 # #
 
                                 if ( length $firstline > 4096 )
@@ -850,15 +848,19 @@ sub messenger
                             if ($status)
                             {
                                 ConfigServer::Logger::logfile( "debug:1", "error", "*Error*, ReCaptcha ($peeraddress): $text" );
-                                if ($config{DEBUG} >= 1) {
+                                if ( $config{DEBUG} >= 1 )
+                                {
                                     if ($@) {$error .= "Error:".$@}
                                     if ($!) {$error .= "Error:".$!}
                                     $error .= " Error Status: $status";
                                 }
                                 $error .= "Unable to verify with Google reCAPTCHA";
-                            } else {
+                            }
+                            else
+                            {
                                 my $resp  = JSON::Tiny::decode_json($text);
-                                if ($resp->{success}) {
+                                if ( $resp->{success} )
+                                {
                                     my $ip = $resp->{hostname};
                                     unless ($ip =~ /^($ipv4reg|$ipv6reg)$/) {$ip = (ConfigServer::GetIPs::resolve($ip))[0]}
                                     if ($ips{$ip} or $ip eq $hostaddress or $ipscidr6->find($ip)) {
@@ -892,19 +894,29 @@ sub messenger
                                 }
                             }
                         }
-                        if (($type eq "HTML") and ($firstline =~ /^GET\s+(\S*\/)?(\S*\.(gif|png|jpg))\s+/i)) {
+
+                        if ( ( $type eq "HTML" ) and ( $firstline =~ /^GET\s+(\S*\/)?(\S*\.(gif|png|jpg))\s+/i ) )
+                        {
                             my $type = $3;
-                            if ( $type eq "jpg" ) { $type = "jpeg" }
+                            if ( $type eq "jpg" )
+                            {
+                                $type = "jpeg"
+                            }
+
                             print $client "HTTP/1.1 200 OK\r\n";
                             print $client "Content-type: image/$type\r\n";
                             print $client "\r\n";
                             print $client $images{$2};
-                        } else {
-                            if ($type eq "HTML") {
+                        }
+                        else
+                        {
+                            if ( $type eq "HTML" )
+                            {
                                 print $client "HTTP/1.1 403 OK\r\n";
                                 print $client "Content-type: text/html\r\n";
                                 print $client "\r\n";
-                                foreach my $line (@message) {
+                                foreach my $line ( @message )
+                                {
                                     if ($line =~ /\[IPADDRESS\]/) {$line =~ s/\[IPADDRESS\]/$peeraddress/}
                                     if ($line =~ /\[HOSTNAME\]/) {$line =~ s/\[HOSTNAME\]/$hostname/}
                                     if ($line =~ /\[RECAPTCHA_SITEKEY\]/) {$line =~ s/\[RECAPTCHA_SITEKEY\]/$config{RECAPTCHA_SITEKEY}/}
@@ -923,29 +935,46 @@ sub messenger
                                     print $client "$line\r\n";
                                 }
                                 print $client "\r\n";
-                            } else {
-                                foreach my $line (@message) {
-                                    if ($line =~ /\[IPADDRESS\]/) {$line =~ s/\[IPADDRESS\]/$peeraddress/}
-                                    if ($line =~ /\[HOSTNAME\]/) {$line =~ s/\[HOSTNAME\]/$hostname/}
+                            }
+                            else
+                            {
+                                foreach my $line ( @message )
+                                {
+                                    if ( $line =~ /\[IPADDRESS\]/ )
+                                    {
+                                        $line =~ s/\[IPADDRESS\]/$peeraddress/
+                                    }
+
+                                    if ( $line =~ /\[HOSTNAME\]/ )
+                                    {
+                                        $line =~ s/\[HOSTNAME\]/$hostname/
+                                    }
+
                                     print $client "$line ";
                                 }
+
                                 print $client "\n";
                             }
                         }
 
                         ConfigServer::Logger::logfile( "debug:1", "ok", "[" . MESSENGER_V1_SOURCE . "] Client - $oldtype response completed [Client: $peeraddress]" );
 
-                        alarm(0);
+                        alarm( 0 );
                     };
-                    shutdown ($client,2);
-                    $client->close();
-                    alarm(0);
+
+                    shutdown ( $client, 2 );
+                    $client->close( );
+
+                    alarm( 0 );
                     exit;
                 }
+
                 if ( $oldtype eq "HTTPS" )
                 {
                     $client->close( SSL_no_shutdown => 1 );
-                } else {
+                }
+                else
+                {
                     $client->close( );
                 }
             }
@@ -1010,17 +1039,17 @@ sub messengerv2
 
     if ( !-e $public_html . "/.htaccess" )
     {
-        open    (my $HTACCESS, ">", $public_html."/.htaccess");
-        flock ($HTACCESS, Fcntl::LOCK_EX);
-        print $HTACCESS "Require all granted\n";
-        print $HTACCESS "DirectoryIndex index.php index.cgi index.html index.htm\n";
-        print $HTACCESS "Options +FollowSymLinks +ExecCGI\n";
-        print $HTACCESS "RewriteEngine On\n";
-        print $HTACCESS "RewriteCond \%{REQUEST_FILENAME} !-f\n";
-        print $HTACCESS "RewriteCond \%{REQUEST_FILENAME} !-d\n";
-        print $HTACCESS "RewriteRule ^ /index.php [L,QSA]\n";
-        system  ("chown","$config{MESSENGER_USER}:$config{MESSENGER_USER}",$public_html."/.htaccess");
-        system  ("chmod","644",$public_html."/.htaccess");
+        open    ( my $HTACCESS, ">", $public_html . "/.htaccess" );
+        flock   ( $HTACCESS, Fcntl::LOCK_EX( ) );
+        print   $HTACCESS "Require all granted\n";
+        print   $HTACCESS "DirectoryIndex index.php index.cgi index.html index.htm\n";
+        print   $HTACCESS "Options +FollowSymLinks +ExecCGI\n";
+        print   $HTACCESS "RewriteEngine On\n";
+        print   $HTACCESS "RewriteCond \%{REQUEST_FILENAME} !-f\n";
+        print   $HTACCESS "RewriteCond \%{REQUEST_FILENAME} !-d\n";
+        print   $HTACCESS "RewriteRule ^ /index.php [L,QSA]\n";
+        system  ( "chown", "$config{MESSENGER_USER}:$config{MESSENGER_USER}", $public_html . "/.htaccess" );
+        system  ( "chmod", "644", $public_html . "/.htaccess" );
     }
 
     # #

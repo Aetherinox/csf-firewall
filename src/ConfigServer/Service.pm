@@ -24,116 +24,148 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
-# start main
+
+# #
+#   Declare › Package
+# #
+
 package ConfigServer::Service;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use lib '/usr/local/csf/lib';
-use Carp;
-use IPC::Open3;
-use Fcntl qw(:DEFAULT :flock);
-use ConfigServer::Config;
+use IPC::Open3 ( );
+use Fcntl ( );
+use ConfigServer::Config ( );
 
-use Exporter qw(import);
-our $VERSION     = 1.01;
-our @ISA         = qw(Exporter);
-our @EXPORT_OK   = qw();
+# #
+#   Declare › Version
+# #
 
-my $config = ConfigServer::Config->loadconfig();
-my %config = $config->config();
+our $VERSION 	= "16.02";
 
-open (my $IN, "<", "/proc/1/comm");
-flock ($IN, LOCK_SH);
+# #
+#   Declare › Config
+# #
+
+my $config = ConfigServer::Config->loadconfig( );
+my %config = $config->config( );
+
+open ( my $IN, "<", "/proc/1/comm" );
+flock ( $IN, Fcntl::LOCK_SH( ) );
 my $sysinit = <$IN>;
-close ($IN);
+close ( $IN );
 chomp $sysinit;
-if ($sysinit ne "systemd") {$sysinit = "init"}
+if ( $sysinit ne "systemd" )
+{
+    $sysinit = "init"
+}
 
-# end main
-###############################################################################
-# start type
-sub type {
+sub type
+{
     return $sysinit;
 }
-# end type
-###############################################################################
-# start startlfd
-sub startlfd {
-    if ($sysinit eq "systemd") {
-        &printcmd($config{SYSTEMCTL},"start","lfd.service");
-        &printcmd($config{SYSTEMCTL},"status","lfd.service");
-    } else {
-        &printcmd("/etc/init.d/lfd","start");
+
+sub startlfd
+{
+    if ( $sysinit eq "systemd" )
+    {
+        &printcmd( $config{SYSTEMCTL}, "start", "lfd.service" );
+        &printcmd( $config{SYSTEMCTL}, "status", "lfd.service" );
+    }
+    else
+    {
+        &printcmd( "/etc/init.d/lfd","start" );
     }
 
     return;
 }
-# end startlfd
-###############################################################################
-# start stoplfd
-sub stoplfd {
-    if ($sysinit eq "systemd") {
-        &printcmd($config{SYSTEMCTL},"stop","lfd.service");
+
+sub stoplfd
+{
+    if ( $sysinit eq "systemd" )
+    {
+        &printcmd( $config{SYSTEMCTL}, "stop", "lfd.service" );
     }
-    else {
-        &printcmd("/etc/init.d/lfd","stop");
+    else
+    {
+        &printcmd( "/etc/init.d/lfd", "stop" );
     }
 
     return;
 }
-# end stoplfd
-###############################################################################
-# start restartlfd
-sub restartlfd {
-    if ($sysinit eq "systemd") {
-        &printcmd($config{SYSTEMCTL},"restart","lfd.service");
-        &printcmd($config{SYSTEMCTL},"status","lfd.service");
+
+sub restartlfd
+{
+    if ( $sysinit eq "systemd" )
+    {
+        &printcmd( $config{SYSTEMCTL}, "restart", "lfd.service" );
+        &printcmd( $config{SYSTEMCTL}, "status", "lfd.service" );
     }
-    else {
-        &printcmd("/etc/init.d/lfd","restart");
+    else
+    {
+        &printcmd( "/etc/init.d/lfd","restart" );
     }
 
     return;
 }
-# end restartlfd
-###############################################################################
-# start restartlfd
-sub statuslfd {
-    if ($sysinit eq "systemd") {
-        &printcmd($config{SYSTEMCTL},"status","lfd.service");
+
+sub statuslfd
+{
+    if ( $sysinit eq "systemd" )
+    {
+        &printcmd( $config{SYSTEMCTL},"status","lfd.service" );
     }
-    else {
-        &printcmd("/etc/init.d/lfd","status");
+    else
+    {
+        &printcmd( "/etc/init.d/lfd","status" );
     }
 
     return 0
 }
-# end restartlfd
-###############################################################################
-# start printcmd
-sub printcmd {
+
+sub printcmd
+{
     my @command = @_;
 
-    if ($config{DIRECTADMIN}) {
+    if ( $config{DIRECTADMIN} )
+    {
         my $doublepid = fork;
-        if ($doublepid == 0) {
-            my ($childin, $childout);
-            my $pid = open3($childin, $childout, $childout, @command);
-            while (<$childout>) {print $_}
-            waitpid ($pid, 0);
+        if ( $doublepid == 0 )
+        {
+            my ( $childin, $childout );
+            my $pid = IPC::Open3::open3( $childin, $childout, $childout, @command );
+
+            while (<$childout>)
+            {
+                print $_;
+            }
+
+            waitpid ( $pid, 0 );
             exit;
         }
-        waitpid ($doublepid, 0);
-    } else {
-        my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, @command);
-        while (<$childout>) {print $_}
-        waitpid ($pid, 0);
+
+        waitpid ( $doublepid, 0 );
+
     }
+    else
+    {
+        my ( $childin, $childout );
+        my $pid = IPC::Open3::open3( $childin, $childout, $childout, @command );
+        while ( <$childout> )
+        {
+            print $_;
+        }
+
+        waitpid ( $pid, 0 );
+    }
+
     return;
 }
-# end printcmd
-###############################################################################
 
 1;

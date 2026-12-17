@@ -24,98 +24,113 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
 # #
+
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
+
+# #
+#   Declare › Package
+# #
+
 package ConfigServer::Sanity;
+
+# #
+#   Declare › Use
+# #
 
 use strict;
 use lib '/usr/local/csf/lib';
-use Fcntl qw(:DEFAULT :flock);
-use Carp;
-use ConfigServer::Config;
+use Fcntl ( );
+use ConfigServer::Config ( );
 
 # #
-#	Sanity.pm › Declare › Version
+#   Declare › Version
 # #
 
-our $VERSION 	= 15.10;
+our $VERSION 	= "16.02";
 
 # #
-#	URLGet.pm › Declare › Config
+#   Declare › Config
 # #
 
-my $config_obj	= ConfigServer::Config->loadconfig();
-my %config 		= $config_obj->config();
+my $config  = ConfigServer::Config->loadconfig();
+my %config  = $config->config();
 
 # #
-#	Sanity.pm › Declare › Generic
+#   Declare › Generic
 # #
 
-my %sanity_current;
-my %sanity_default;
+my %sanity_cur;
+my %sanity_def;
 my $sanity_file = "/usr/local/csf/lib/sanity.txt";
 
 # #
-#	Sanity.pm › Open /etc/csf/sanity.txt
+#   Open /etc/csf/sanity.txt
 # #
 
 {
     open my $IN, '<', $sanity_file or croak "Cannot open $sanity_file: $!";
-    flock $IN, LOCK_SH;
+    flock( $IN, Fcntl::LOCK_SH( ) );
     chomp( my @data = <$IN> );
     close $IN;
 
     for my $line ( @data )
     {
-        my ( $name, $value, $def ) 	= split /=/, $line, 3;
-        $sanity_current{$name}	= $value;
-        $sanity_default{$name}	= $def;
+        my ( $name, $value, $def )  = split /=/, $line, 3;
+        $sanity_cur{$name}      = $value;
+        $sanity_def{$name}      = $def;
     }
 }
 
 # #
-#	Sanity.pm › Remove DENY_IP_LIMIT if IPSET enabled
+#   Remove DENY_IP_LIMIT if IPSET enabled
 # #
 
 if ( $config{IPSET} )
 {
-    delete $sanity_current{"DENY_IP_LIMIT"};
-    delete $sanity_default{"DENY_IP_LIMIT"};
+    delete $sanity_cur{"DENY_IP_LIMIT"};
+    delete $sanity_def{"DENY_IP_LIMIT"};
 }
 
 # #
-#	Sanity.pm › Sanity
+#   Sanity
 # #
 
 sub sanity
 {
-    my $ident		= shift;
-    my $value 		= shift;
-    my $insane		= 0;
+    my ( $ident, $value ) = @_;
 
-    $ident 			=~ s/\s//g;
-    $value 			= '' unless defined $value;
-    $value 			=~ s/\s//g;
+    my $insane  = 0;
+    $ident      =~ s/\s//g;
+    $value      = ''
+        if !defined $value;
+    $value      =~ s/\s//g;
 
-    if ( defined $sanity_current{$ident} )
+    if ( defined $sanity_cur{$ident} )
     {
         $insane = 1;
-        foreach my $check ( split(/\|/, $sanity_current{$ident} ) )
+        foreach my $check ( split( /\|/, $sanity_cur{$ident} ) )
         {
             if ($check =~ /-/)
             {
-                my ( $from,$to) = split( /\-/, $check );
-                if ( ( $value >= $from ) and ( $value <= $to ) ) { $insane = 0 }
+                my ( $from, $to ) = split( /\-/, $check );
+                if ( ( $value >= $from ) and ( $value <= $to ) )
+                {
+                    $insane = 0
+                }
             }
             else
             {
-                if ( $value eq $check) { $insane = 0 }
+                if ( $value eq $check )
+                {
+                    $insane = 0
+                }
             }
         }
     
-        $sanity_current{$ident} =~ s/\|/ or /g;
+        $sanity_cur{$ident} =~ s/\|/ or /g;
     }
 
-    return ( $insane, $sanity_current{$ident}, $sanity_default{$ident} );
+    return ( $insane, $sanity_cur{$ident}, $sanity_def{$ident} );
 }
 
 1;

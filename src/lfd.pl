@@ -4663,7 +4663,7 @@ sub block {
 				my $abusemsg = "";
 
 				if ($abuseip) {
-					($abuseto, $abusemsg) = abuseip($ip);
+					($abuseto, $abusemsg) = ConfigServer::AbuseIP::abuseip($ip);
 					if ($abuseto eq "") {
 						$abusemsg = "";
 					}
@@ -5220,7 +5220,7 @@ sub portscans
 					my $abuseto = "";
 					my $abusemsg = "";
 					if ($iptype eq "ipv4" and $abuseip) {
-						($abuseto, $abusemsg) = abuseip($ip);
+						($abuseto, $abusemsg) = ConfigServer::AbuseIP::abuseip( $ip );
 						if ($abuseto eq "") {
 							$abusemsg = "";
 						}
@@ -6027,7 +6027,7 @@ sub connectiontracking
 							my $abuseto = "";
 							my $abusemsg = "";
 							if ($iptype eq "ipv4" and $abuseip) {
-								($abuseto, $abusemsg) = abuseip($ip);
+								($abuseto, $abusemsg) = ConfigServer::AbuseIP::abuseip( $ip );
 								if ($abuseto eq "") {
 									$abusemsg = "";
 								}
