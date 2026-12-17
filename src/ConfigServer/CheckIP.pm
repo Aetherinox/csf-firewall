@@ -35,48 +35,6 @@
 #                       sudo perl -I. -MConfigServer::CheckIP -e 'print qq{CheckIP: $INC{"ConfigServer/CheckIP.pm"}\nConfig:  $INC{"ConfigServer/Config.pm"}\nNet::IP: $INC{"Net/IP.pm"}\n};'
 # #
 
-# #
-#   CheckIP › Subroutine Notes
-#   
-#   checkip()               Accept any ip4/ip6 addr (except loopback).
-#                               @route:     checkip() => _checkip_validate()
-#   cccheckip()             Accept any ip4/ip6 addr (except loopback), but ip4 MUST be public.
-#                               @route:     cccheckip() => _checkip_validate()
-#   _checkip_validate()     Shared between checkip() and cccheckip()
-#                           Attempts _checkip_fast_parse() and then addr_parse()
-#                               @route:     _checkip_validate() => _checkip_fast_parse()
-#                                           _checkip_validate() => _checkip_rejected()
-#                                           _checkip_validate() => addr_parse()
-#   _checkip_fast_parse()   Quick check for plain IPs. Returns IP if valid, undef if not.
-#                               @route:     _checkip_fast_parse() => _checkip_rejected()
-#   _checkip_rejected()     Reject rules for checkip() and cccheckip()
-#                               @eg:        Loopback, not PUBLIC ipv4, etc
-#   
-#   addr_parse()            Validate IP, return all details (range, netmask, type)
-#                               @route:     addr_parse() => addr_bin_to_ip()
-#                                           addr_parse() => addr_hex_to_ip()
-#                                           addr_parse() => addr_int_to_ip()
-#                                           addr_parse() => addr_cidr_valid()
-#                                           addr_parse() => addr_iptype()
-#                                           addr_parse() => addr_get_embedded_v4()
-#   addr_iptype()           Return IP type from binary form
-#                               @eg:        PUBLIC, PRIVATE, LOOPBACK, etc [...]
-#   addr_get_embedded_v4()  Return ip4 addr inside ip4 mapped ip6 addr
-#                               @eg:        ::ffff:8.8.8.8 => 8.8.8.8
-#   addr_bin_to_ip()        Binary IP => normal string
-#   addr_hex_to_ip()        Hex IP => normal string
-#   addr_int_to_ip()        Decimal IP => normal string.
-#   addr_cidr_valid()       Checks if a CIDR prefix is in range
-#                               @eg:        /1-32   ip4
-#                                           /1-128  ip6
-#                                           /0      only if allowed by $opts->{allow_prefix_zero}
-#   addr_is_loopback()      Return 1 if IP is loopback, otherwise, 0
-#                               @route:     addr_is_loopback() => addr_parse()
-#   addr_normalize()        Convert IP to standard format for comparing
-#                               @route      addr_normalize() => addr_parse()
-#                                           addr_normalize() => addr_get_embedded_v4
-# #
-
 ## no critic (RequireUseWarnings, ProhibitExplicitReturnUndef, ProhibitMixedBooleanOperators, RequireBriefOpen)
 
 # #
@@ -199,6 +157,14 @@ use constant IPV4_BITS          => 32;
 use constant IPV6_BITS          => 128;
 use constant IPV4_FAMILY        => 4;
 use constant IPV6_FAMILY        => 6;
+
+# #
+#   Declare › IP Regex
+# #
+
+my $ipv4address_only    = qr/\A($ipv4address)\z/;
+my $ipv6address_only    = qr/\A($ipv6address)\z/;
+my $ipchars_only        = qr/\A(@{[ IP_ADDRESS_CHARS ]})\z/;
 
 # #
 #   CheckIP › Types › Ranges
@@ -418,9 +384,9 @@ sub _checkip_fast_parse
                         ? Net::IP::ip_compress_v4_prefix( $addr_full, IPV4_BITS )
                         : Net::IP::ip_compress_address( $addr_full, $family );
 
-    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
+    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address_only : $ipchars_only;
     return
-        if !defined( $addr_only ) or $addr_only !~ /\A$addr_regex\z/ or $addr_full !~ /\A$addr_regex\z/;
+        if !defined( $addr_only ) or $addr_only !~ $addr_regex or $addr_full !~ $addr_regex;
 
     $addr_only = lc( $addr_only )
         if $family == IPV6_FAMILY;
@@ -719,8 +685,6 @@ sub cccheckip
 #   family is manually supplied.
 #   
 #   @usage      my $ip          = ConfigServer::CheckIP::addr_bin_to_ip( "00001000000010000000100000001000" );
-#   
-#   
 #   @params     binip           str|undef       Binary v4 or v6 addr
 #               family          int|undef       (Optional) IP family: 4 or 6
 #   @return     address         str|undef       Converted IP addr
@@ -760,32 +724,104 @@ sub addr_bin_to_ip
 
     my $addr;
 
+    if ( $family == IPV4_FAMILY )
     {
+        $addr = join( ".", unpack( "C4", pack( "B32", $binip ) ) );
+    }
+    else
+    {
+        my $addr_full = join( ":", unpack( "(A4)8", unpack( "H32", pack( "B128", $binip ) ) ) );
+
         local $SIG{__DIE__};
         local $@;
 
-        $addr = eval
-        {
-            my $converted   = Net::IP::ip_bintoip( $binip, $family );
-            my $netip       = defined( $converted )
-                                ? Net::IP->new( $converted, $family )
-                                : undef;
-
-            defined( $netip ) and $netip->version( ) == $family
-                ? $netip->short( )
-                : undef;
-        };
+        $addr = eval { Net::IP::ip_compress_address( $addr_full, IPV6_FAMILY ) };
     }
 
     return
         if !defined( $addr ) or ref( $addr ) or $addr eq "";
 
-    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address : $ipv6address;
+    my $addr_regex = $family == IPV4_FAMILY ? $ipv4address_only : $ipv6address_only;
     return
-        if $addr !~ /\A(?:$addr_regex)\z/;
+        if $addr !~ $addr_regex;
 
     return $family == IPV6_FAMILY ? lc( $addr ) : $addr;
 }
+
+# #
+#   CheckIP › Addr › Binary to Decimal
+#   
+#   Convert 32 or 128 bit binary addr to decimal str.
+#   
+#   @since      CSF v16.02 => 16.03
+#               Replace Net::IP->intip() in addr_parse(). Net::IP
+#               is significantly slower.
+#   
+#   @usage      my $int = ConfigServer::CheckIP::addr_bin_to_int( "11000000000000000000001000000001" );
+#   @params     binip           str|undef       Binary v4 (32) or v6 (128) addr
+#   @return     intip           str|undef       Decimal str
+#                                                   str             Decimal addr
+#                                                   undef           Invalid binary
+# #
+
+sub addr_bin_to_int
+{
+    my ( $binip ) = @_;
+
+    return
+        if !defined( $binip ) or ref( $binip ) or $binip !~ /\A[01]+\z/;
+
+    return
+        if length( $binip ) != IPV4_BITS and length( $binip ) != IPV6_BITS;
+
+    return _bin_to_dec( $binip );
+}
+
+# #
+#   CheckIP › Addr › Binary to Decimal
+#   
+#   Convert binary str of any len to exact decimal str.
+#   
+#   @params     bin             str         Binary digits (validated by caller)
+#   @return     dec             str         Decimal str without leading zeros
+# #
+
+sub _bin_to_dec
+{
+    my ( $bin ) = @_;
+
+    $bin = ( "0" x ( ( 16 - length( $bin ) % 16 ) % 16 ) ) . $bin;
+
+    my @parts = ( 0 );                              # base 10^7; lowest part first
+    for my $chunk ( unpack( "(A16)*", $bin ) )
+    {
+        my $carry = oct( "0b$chunk" );
+        for my $part ( @parts )
+        {
+            my $value   = $part * 65536 + $carry;
+            $carry      = int( $value / 10_000_000 );
+            $part       = $value - $carry * 10_000_000;
+        }
+
+        while ( $carry )
+        {
+            my $next    = int( $carry / 10_000_000 );
+            push( @parts, $carry - $next * 10_000_000 );
+            $carry      = $next;
+        }
+    }
+
+    my $dec = join( "", reverse( map { sprintf( "%07d", $_ ) } @parts ) );
+    $dec    =~ s/\A0+(?=[0-9])//;
+
+    return $dec;
+}
+
+# #
+#   CheckIP › Addr › Powers of Two
+# #
+
+my @pwr2_dec = map { _bin_to_dec( "1" . ( "0" x $_ ) ) } 0 .. IPV6_BITS;
 
 # #
 #   CheckIP › Addr › Hexadecimal to IP
@@ -919,6 +955,27 @@ sub addr_int_to_ip
     $binip = ( "0" x ( $bits - length( $binip ) ) ) . $binip;
 
     return addr_bin_to_ip( $binip, $family );
+}
+
+# #
+#   CheckIP › Addr › Short Form (Internal)
+#   
+#   Return short form of full addr (similar to Net::IP->short( ))
+#       ipv4    192.0.2.1
+#       ipv6    2001:db8::1     (Net::IP::ip_compress_address)
+#   
+#   @params     addr_full       str         Full addr from ip_expand_address( )
+#               family          int         4 or 6
+#   @return     addr_short      str|undef   Short addr
+# #
+
+sub _addr_short
+{
+    my ( $addr_full, $family ) = @_;
+
+    return $family == IPV4_FAMILY
+        ? Net::IP::ip_compress_v4_prefix( $addr_full, IPV4_BITS )
+        : Net::IP::ip_compress_address( $addr_full, $family );
 }
 
 # #
@@ -1104,13 +1161,19 @@ sub addr_parse
 
         $parsed = eval
         {
-            my $netip           = Net::IP->new( $addr, $family );
-            my $is_parsed       = defined( $netip ) ? 1 : 0;
-            my $addr_full       = $is_parsed ? $netip->ip( ) : undef;
-            my $binip           = $is_parsed ? $netip->binip( ) : undef;
+            my $bits_addr       = $family == IPV4_FAMILY ? IPV4_BITS : IPV6_BITS;
+            my $version         = Net::IP::ip_get_version( $addr );
+            my $addr_full       = ( $version and $version == $family )
+                                    ? Net::IP::ip_expand_address( $addr, $family )
+                                    : undef;
+            my $binip           = defined( $addr_full )
+                                    ? Net::IP::ip_iptobin( $addr_full, $family )
+                                    : undef;
+            my $is_parsed       = ( defined( $binip ) and length( $binip ) == $bits_addr ) ? 1 : 0;
+            my $addr_short      = $is_parsed ? _addr_short( $addr_full, $family ) : undef;
             my $iptype          = $is_parsed ? addr_iptype( $binip ) : undef;
-            my $reverse_ip      = $is_parsed ? $netip->reverse_ip( ) : undef;
-            my $intip           = $is_parsed ? $netip->intip( ) : undef;
+            my $reverse_ip      = $is_parsed ? Net::IP::ip_reverse( $addr_full, $bits_addr, $family ) : undef;
+            my $intip           = $is_parsed ? addr_bin_to_int( $binip ) : undef;
 
             # #
             #   @bug        Net::IP 1.26 can return undef from intip()
@@ -1146,27 +1209,27 @@ sub addr_parse
                     my $network_raw     = Net::IP::ip_bintoip( $network_binary, $family );
                     my $last_raw        = Net::IP::ip_bintoip( $last_binary, $family );
                     my $netmask_raw     = Net::IP::ip_bintoip( $netmask_binary, $family );
-                    my $network_ip      = defined( $network_raw )
-                                            ? Net::IP->new( $network_raw, $family )
+                    my $network_full    = defined( $network_raw )
+                                            ? Net::IP::ip_expand_address( $network_raw, $family )
                                             : undef;
 
-                    my $last_ip         = defined( $last_raw )
-                                            ? Net::IP->new( $last_raw, $family )
+                    my $last_full       = defined( $last_raw )
+                                            ? Net::IP::ip_expand_address( $last_raw, $family )
                                             : undef;
 
                     $is_parsed = (
-                        defined( $network_ip ) and
-                        defined( $last_ip ) and
+                        defined( $network_full ) and
+                        defined( $last_full ) and
                         defined( $netmask_raw )
                     ) ? 1 : 0;
 
                     if ( $is_parsed )
                     {
-                        $addr_first             = $network_ip->short( );
-                        $addr_first_full        = $network_ip->ip( );
+                        $addr_first             = _addr_short( $network_full, $family );
+                        $addr_first_full        = $network_full;
                         $addr_netmask           = $netmask_raw;
-                        $addr_last              = $last_ip->short( );
-                        $addr_last_full         = $last_ip->ip( );
+                        $addr_last              = _addr_short( $last_full, $family );
+                        $addr_last_full         = $last_full;
                         $is_first_address       = $addr_binary eq $network_binary ? 1 : 0;
                     }
                 }
@@ -1174,8 +1237,8 @@ sub addr_parse
 
             $is_parsed
                 ? {
-                    family              => $netip->version( ),
-                    address             => $netip->short( ),
+                    family              => $family,
+                    address             => $addr_short,
                     addr_full           => $addr_full,
                     iptype              => $iptype,
                     binip               => $binip,
@@ -1205,9 +1268,9 @@ sub addr_parse
            !defined( $parsed->{reverse_ip} ) or
            !defined( $parsed->{intip} );
 
-    my $addr_regex      = $family == IPV4_FAMILY ? $ipv4address : IP_ADDRESS_CHARS;
-    my ( $addr_only )   = $parsed->{address} =~ /\A($addr_regex)\z/;
-    my ( $addr_full )   = $parsed->{addr_full} =~ /\A($addr_regex)\z/;
+    my $addr_regex      = $family == IPV4_FAMILY ? $ipv4address_only : $ipchars_only;
+    my ( $addr_only )   = $parsed->{address} =~ $addr_regex;
+    my ( $addr_full )   = $parsed->{addr_full} =~ $addr_regex;
     my ( $iptype )      = $parsed->{iptype} =~ /\A(@{[ IPTYPE_CHARS ]})\z/;
     my ( $binip )       = $parsed->{binip} =~ /\A([01]+)\z/;
     my ( $reverse_ip )  = $parsed->{reverse_ip} =~ /\A([A-Za-z0-9.-]+)\z/;
@@ -1283,7 +1346,7 @@ sub addr_parse
             return
                 if !defined( $parsed->{$field} );
 
-            my ( $field_valid ) = $parsed->{$field} =~ /\A($addr_regex)\z/;
+            my ( $field_valid ) = $parsed->{$field} =~ $addr_regex;
             return
                 if !defined( $field_valid );
 
@@ -1305,9 +1368,9 @@ sub addr_parse
         my $network_binary      = substr( $binip, 0, $cidr ) . ( "0" x $bits_host );
         my $last_binary         = substr( $binip, 0, $cidr ) . ( "1" x $bits_host );
 
-        $addr_first_int         = Math::BigInt->from_bin( "0b$network_binary" )->bstr( );
-        $addr_last_int          = Math::BigInt->from_bin( "0b$last_binary" )->bstr( );
-        $addr_range_count       = Math::BigInt->new( 2 )->bpow( $bits_host )->bstr( );
+        $addr_first_int         = _bin_to_dec( $network_binary );
+        $addr_last_int          = _bin_to_dec( $last_binary );
+        $addr_range_count       = $pwr2_dec[ $bits_host ];
         $is_first_address       = $parsed->{is_first_address};
         $is_last_address        = $binip eq $last_binary ? 1 : 0;
 

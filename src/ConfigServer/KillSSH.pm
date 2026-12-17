@@ -32,62 +32,110 @@ use lib '/usr/local/csf/lib';
 use Fcntl qw(:DEFAULT :flock);
 use ConfigServer::Logger;
 use ConfigServer::CheckIP ();
+use ConfigServer::GetIPs ();
 
 use Exporter qw(import);
 our $VERSION     = 1.00;
 our @ISA         = qw(Exporter);
 our @EXPORT_OK   = qw();
 
+# #
+#   KillSSH › Find Inodes
+#   
+#   Return socket inodes of connections from $ip to one of the
+#   local $ports, read from /proc/net/tcp and /proc/net/tcp6.
+#   
+#   This sub is just the original sub { find } split.
+#   
+#   @params     ip              str             IP addr to find
+#               ports           str             Comma separated local ports
+#               files           list            (Optional) Files to read;
+#                                                   default /proc/net/tcp, tcp6
+#   @return     inodes          hashref         { inode => 1 }
+# #
+
+sub find_inodes
+{
+    my ( $ip, $ports, @files ) = @_;
+
+    my %inodes;
+
+    return \%inodes
+        if !defined( $ip ) or $ip eq "" or !defined( $ports ) or $ports eq "";
+
+    my $norm = ConfigServer::CheckIP::addr_normalize( $ip );    # turn ::ffff:192.0.2.1 => 192.0.2.1
+    my $hex  = ConfigServer::GetIPs::ip2hex( $norm );
+
+    return \%inodes
+        if !defined( $hex );
+
+    my %want = ( uc( $hex ) => 1 );
+    if ( length( $hex ) == 8 )
+    {
+        my $mapped = ConfigServer::GetIPs::ip2hex( "::ffff:$norm" );
+        $want{ uc( $mapped ) } = 1
+            if defined( $mapped );
+    }
+
+    my %want_port;
+    foreach my $port ( split( /\,/, $ports ) )
+    {
+        $want_port{ $1 + 0 } = 1
+            if $port =~ /^\s*(\d+)\s*$/;
+    }
+
+    return \%inodes
+        if !%want_port;
+
+    my $skip_sip = uc( ConfigServer::GetIPs::ip2hex( '0.0.0.1' ) );
+
+    @files = ( "/proc/net/tcp", "/proc/net/tcp6" )
+        if !@files;
+
+    foreach my $file ( @files )
+    {
+        open ( my $IN, "<", $file ) or next;
+        flock ( $IN, LOCK_SH );
+        while ( <$IN> )
+        {
+            my @rec = split( );
+            next
+                if $rec[ 9 ] =~ /uid/;
+
+            my ( $sip, $sport ) = split( /:/, $rec[ 1 ] );
+            next
+                if !defined( $sport ) or !$want_port{ hex( $sport ) };
+
+            my ( $dip ) = split( /:/, $rec[ 2 ] );
+            next
+                if !defined( $dip ) or !$want{ uc( $dip ) };
+
+            next
+                if !defined( $sip ) or uc( $sip ) eq $skip_sip;
+
+            $inodes{ $rec[ 9 ] } = 1;
+        }
+        close ( $IN );
+    }
+
+    return \%inodes;
+}
+
 sub find
 {
 	my $ip = shift;
 	my $ports = shift;
 
-	my %inodes;
-
 	if ($ports eq "" or $ip eq "") {return}
-    $ip = ConfigServer::CheckIP::addr_normalize( $ip );
 
-	foreach my $proto ("tcp","tcp6") {
-		open (my $IN, "<", "/proc/net/$proto") or next;
-		flock ($IN, LOCK_SH);
-		while (<$IN>) {
-			my @rec = split();
-			if ($rec[9] =~ /uid/) {next}
+	my %inodes = %{ find_inodes( $ip, $ports ) };
 
-			my ($dip,$dport) = split(/:/,$rec[2]);
-			$dport = hex($dport);
+    # #
+    #   Nothing to kill; skip the walk over every fd of every process.
+    # #
 
-			my ($sip,$sport) = split(/:/,$rec[1]);
-			$sport = hex($sport);
-
-            my $port_match = 0;
-            foreach my $port( split( /\,/, $ports ) )
-            {
-                if ( $port =~ /^\s*(\d+)\s*$/ and $1 == $sport )
-                {
-                    $port_match = 1;
-                    last;
-                }
-            }
-
-            next
-                if !$port_match;
-
-            $sip = ConfigServer::CheckIP::addr_hex_to_ip( $sip, undef, { host_order => 1 } );
-
-            next
-                if !defined( $sip ) or $sip eq '0.0.0.1';
-
-            $dip = ConfigServer::CheckIP::addr_normalize( ConfigServer::CheckIP::addr_hex_to_ip( $dip, undef, { host_order => 1 } ) );
-            if ( $dip eq $ip )
-            {
-                $inodes{$rec[ 9 ]} = 1;
-            }
-		}
-		close ($IN);
-	}
-
+    return
+        if !%inodes;
 	opendir (my $PROCDIR, "/proc");
 	while (my $pid = readdir($PROCDIR)) {
 		if ($pid !~ /^\d+$/) {next}

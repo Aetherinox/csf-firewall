@@ -6289,30 +6289,40 @@ sub processtracking
                 $sport                  = defined( $sport ) ? hex( $sport ) : 0;
 
                 # #
-                #   /proc/net/tcp* hex is in cpu byte order; swap using host_order.
-                #   Convert ip4 mapped ip6 => ip4
+                #   /proc/net/tcp* hex is in cpu byte order; hex2ip() unpacks it in
+                #   native order. Convert ip4 mapped ip6 => ip4.
                 # #
 
-                my $dip = ConfigServer::CheckIP::addr_hex_to_ip( $dip_hex, undef, { host_order => 1 } );
-                my $sip = ConfigServer::CheckIP::addr_hex_to_ip( $sip_hex, undef, { host_order => 1 } );
+                if ( !defined( $dip_hex ) or !defined( $sip_hex )
+                    or $dip_hex !~ /\A(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{32})\z/
+                    or $sip_hex !~ /\A(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{32})\z/ )
+                {
+                    next
+                }
 
-				if ( !defined( $dip ) or !defined( $sip ) )
-				{
-					next
-				}
+                if ( $dip_hex =~ /\A0+\z/ or $sip_hex =~ /\A0+\z/ )
+                {
+                    next
+                }
 
-                $dip = ConfigServer::CheckIP::addr_normalize( $dip );
-                $sip = ConfigServer::CheckIP::addr_normalize( $sip );
-                # #
-                #   @since      CSF 16.02
-                #               Old compare on raw hex dropped addr starting with
-                #               letter.
-                # #
+                my $dip = ConfigServer::GetIPs::hex2ip( $dip_hex );
+                if ( $dip =~ /^0:0:0:0:0:ffff:/ )
+                {
+                    my $embed = ConfigServer::GetIPs::ipv4in6( $dip );
+                    $dip = $embed if $embed =~ /^$ipv4reg$/;
+                }
 
-				if ( $dip eq '0.0.0.0' or $dip eq '::' or $sip eq '0.0.0.0' or $sip eq '::' )
-				{
-					next
-				}
+                my $sip = ConfigServer::GetIPs::hex2ip( $sip_hex );
+                if ( $sip =~ /^0:0:0:0:0:ffff:/ )
+                {
+                    my $embed = ConfigServer::GetIPs::ipv4in6( $sip );
+                    $sip = $embed if $embed =~ /^$ipv4reg$/;
+                }
+
+                if ( $dip eq '0.0.0.0' or $sip eq '0.0.0.0' )
+                {
+                    next
+                }
 
 				if ( $sip eq '0.0.0.1' ) { next }
 
