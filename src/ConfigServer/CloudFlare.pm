@@ -134,18 +134,24 @@ sub action {
             if ($action eq "deny") {
                 my ($id,$status) = &block($ip);
                 logfile($status." ($user)");
-                sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", O_WRONLY | O_APPEND | O_CREAT);
-                flock($TEMP, LOCK_EX);
-                print $TEMP "$ip|$mode|$user|$account|$authlist{$account}{apikey}|$id|".time."\n";
-                close ($TEMP);
+                if ( $id ne "" )
+                {
+                    sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) );
+                    flock( $TEMP, Fcntl::LOCK_EX( ) );
+                    print $TEMP "$ip|$mode|$user|$account|$authlist{$account}{apikey}|$id|" . time . "\n";
+                    close ( $TEMP );
+                }
             }
             elsif ($action eq "allow") {
                 my ($id,$status) = &whitelist($ip);
                 logfile($status." ($user)");
-                sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", O_WRONLY | O_APPEND | O_CREAT);
-                flock($TEMP, LOCK_EX);
-                print $TEMP "$ip|$mode|$user|$account|$authlist{$account}{apikey}|$id|".time."\n";
-                close ($TEMP);
+                if ( $id ne "" )
+                {
+                    sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | O_CREAT( ) );
+                    flock( $TEMP, Fcntl::LOCK_EX( ) );
+                    print $TEMP "$ip|$mode|$user|$account|$authlist{$account}{apikey}|$id|" . time . "\n";
+                    close ( $TEMP );
+                }
             }
             elsif ($action eq "del") {
                 my $status = &remove($ip,$mode);
@@ -314,7 +320,7 @@ sub block
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] $config{CF_BLOCK} failed: ".$res->status_line;
+        return "", "CloudFlare: [$ip] $config{CF_BLOCK} failed: " . $res->status_line;
     }
 }
 # end block
@@ -349,7 +355,7 @@ sub whitelist {
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] whitelist failed: ".$res->status_line;
+        return "", "CloudFlare: [$ip] whitelist failed: " . $res->status_line;
     }
 }
 # end whitelist
@@ -384,7 +390,7 @@ sub challenge {
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] challenge failed: ".$res->status_line;
+        return "", "CloudFlare: [$ip] challenge failed: " . $res->status_line;
     }
 }
 # end challenge
@@ -419,7 +425,7 @@ sub add {
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] $mode failed: ".$res->status_line;
+        return "", "CloudFlare: [$ip] $mode failed: " . $res->status_line;
     }
 }
 # end whitelist
@@ -450,7 +456,7 @@ sub remove {
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] [$id] remove failed: ".$res->status_line;
+        return "CloudFlare: [$ip] [$id] remove failed: " . $res->status_line;
     }
 }
 # end remove
@@ -476,7 +482,7 @@ sub getid {
                 print Dumper(JSON::Tiny::decode_json($res->content));
             };
         }
-        return "CloudFlare: [$ip] id [$mode] failed: ".$res->status_line;
+        return "CloudFlare: [$ip] id [$mode] failed: " . $res->status_line;
     }
 }
 # end getid
@@ -522,7 +528,7 @@ sub getlist {
                 };
             }
             $ips{$domain}{success} = 0;
-            $ips{$domain}{domain} = "CloudFlare: list failed for ($domain): ".$res->status_line;
+            $ips{$domain}{domain} = "CloudFlare: list failed for ($domain): " . $res->status_line;
             return \%ips;
         }
         $page++;
