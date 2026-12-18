@@ -89,12 +89,12 @@
 #                   eg: "CloudFlare: block ip 1.2.3.4 (myname)".
 #   
 #               Does not have to be a Linux account.
-#
+#   
 #               Use the same name on every line for the same Cloudflare
 #               account. Use a different name for each different account.
 #               Reusing one name for two different Cloudflare accounts
 #               can send bans to the wrong Cloudflare account.
-#
+#   
 #               It can also be used in place of a domain in CSF commands:
 #                   eg:     csf --cloudflare list all myname
 #   
@@ -111,7 +111,7 @@
 #               otherwise reads from their cPanel Cloudflare plugin.
 #               To disable an entire rule / line, add '#' in front of it.
 #                   eg:     DISABLE:bob
-#
+#   
 #   ANY:        (cPanel only; needs CF_CPANEL = "1")
 #               Use a cPanel user's Cloudflare account for every domain on
 #               this server. Same as DOMAIN:any, but the email and key come

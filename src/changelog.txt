@@ -14,6 +14,48 @@
 
 ChangeLog:
 
+16.03 - feat(cloudflare): Add CF 'Global API Token' validation before
+        rules for csf.cloudflare are processed
+
+        refactor(cloudflare): Revise "csf.cloudflare" header with
+        better instructions
+
+        refactor(modules): Call imported subs by fully qualified name
+
+        fix(cloudflare): Failed requests logged an empty message
+        (ref #154)
+
+        fix(cloudflare): CLI joined domain args with no separator
+        (ref #154)
+
+        fix(cloudflare): Automatic blocks never sent to CF
+        (ref #154)
+
+        fix(security): Requests to external URLs now enforce "HTTPS"
+        with cert verification; plain HTTP is no longer allowed.
+
+        fix(install): Ensure folders get proper permissions (700)
+
+        fix(cpanel): Remove deprecated icon.gif; error "No such file
+        or directory"
+
+        refactor(install): Control panel scripts now use shared global
+        library
+
+        fix(lfd): Process tracking checks raw socket hex instead of
+        calling addr_parse for every socket (ref #153)
+
+        fix(killssh): Match blocked IP on raw /proc hex (ref #153)
+
+        perf(checkip): addr_parse no longer uses "Net::IP" or
+        "Math::BigInt"; massive performance increase (ref #153)
+
+        fix(getethdev): Passing binary without exec bit to getethdev
+        can cause lfd to crash
+
+        fix(blocklists): Update url for ciarmy.com => cinsscore.com in
+        csf.blocklist
+
 16.02 - feat(ui): Redesign "ServerCheck" security checks and reporting
 
         feat(ui): Add "ServerCheck" shutdown confirmation
