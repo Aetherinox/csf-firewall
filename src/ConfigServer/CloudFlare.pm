@@ -536,109 +536,226 @@ sub getlist {
     }
     return \%ips;
 }
-# end getlist
-###############################################################################
-# start getscope
-sub getscope {
+
+sub getscope
+{
     my %scope;
     my %disabled;
     my %any;
-    my @entries = slurp("/etc/csf/csf.cloudflare");
-    foreach my $line (@entries) {
-        if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
-            push @entries,@incfile;
+
+    my $file_csf_cf     = "csf.cloudflare";
+    my @entries         = ConfigServer::Slurp::slurp( "/etc/csf/$file_csf_cf" );
+
+    ConfigServer::Logger::logfile( "normal", "info",
+        "CloudFlare: Reading config FILE:[ $file_csf_cf ]"
+    );
+
+    foreach my $line ( @entries )
+    {
+        if ( $line =~ /^Include\s*(.*)$/ )
+        {
+            my $file_incl = $1;
+
+            if ( -f $file_incl )
+            {
+                ConfigServer::Logger::logfile( "normal", "info",
+                    "CloudFlare: Loading config FILE:[ $file_csf_cf ] Include( \"$file_incl\" )"
+                );
+
+                my @file_incl = ConfigServer::Slurp::slurp( $file_incl );
+                push @entries, @file_incl;
+            }
         }
     }
-    foreach my $line (@entries) {
+
+    foreach my $line ( @entries )
+    {
         $line =~ s/$cleanreg//g;
-        if ($line eq "") {next}
-        if ($line =~ /^\s*\#|Include/) {next}
+    
+        if ( $line eq "" )                  { next }
+        if ( $line =~ /^\s*\#|Include/ )    { next }
 
-        my @setting = split(/\:/,$line);
+        my @setting = split( /\:/, $line );
 
-        if ($setting[0] eq "DOMAIN") {
-            my $domain = $setting[1];
-            my $user = $setting[3];
-            my $account = $setting[5];
-            my $apikey = $setting[7];
+        if ( $setting[ 0 ] eq "DOMAIN" )
+        {
+            my $domain      = $setting[ 1 ];
+            my $user        = $setting[ 3 ];
+            my $account     = $setting[ 5 ];
+            my $apikey      = $setting[ 7 ];
 
-            $scope{domain}{$domain}{account} = $account;
-            $scope{domain}{$domain}{apikey} = $apikey;
-            $scope{domain}{$domain}{user} = $user;
-            $scope{user}{$user}{account} = $account;
-            $scope{user}{$user}{apikey} = $apikey;
-            $scope{user}{$user}{domain}{$domain} = $domain;
-            if ($domain eq "any") {$scope{user}{$user}{any} = 1}
+            # #
+            #   Every CF DOMAIN entry needs all 4 values, in this order:
+            #       DOMAIN:domain:USER:user:CFACCOUNT:email:CFAPIKEY:key:
+            #   
+            #   Skip entry if any are missing.
+            # #
+
+            my @missing;
+            push @missing, "domain"     if ( $domain eq "" );
+            push @missing, "USER"       if ( $setting[ 2 ] ne "USER"        or $user eq "" );
+            push @missing, "CFACCOUNT"  if ( $setting[ 4 ] ne "CFACCOUNT"   or $account eq "" );
+            push @missing, "CFAPIKEY"   if ( $setting[ 6 ] ne "CFAPIKEY"    or $apikey eq "" );
+
+            if ( @missing )
+            {
+                ConfigServer::Logger::logfile( "normal", "error", "CloudFlare: Skipping invalid DOMAIN:[ $domain ] in FILE:[ $file_csf_cf ]; missing or misplaced: " . join( ", ", @missing ) . ". Format: DOMAIN:domain:USER:user:CFACCOUNT:email:CFAPIKEY:key:" );
+                next;
+            }
+
+            # #
+            #   Validate CF tokens
+            # #
+
+            my $keytype = &cfkeytype( $apikey );
+            if ( $keytype =~ /^token/ )
+            {
+                ConfigServer::Logger::logfile( "normal", "error", "CloudFlare: Skipping DOMAIN:[ $domain ]; CFAPIKEY looks like an API token, but CSF requires the Global API Key (My Profile > API Tokens > API Keys > Global API Key)" );
+                next;
+            }
+            elsif ( $keytype eq "unknown" )
+            {
+                ConfigServer::Logger::logfile( "normal", "warn", "CloudFlare: DOMAIN:[ $domain ]; CFAPIKEY does not look like a Cloudflare Global API Key, trying it anyway" );
+            }
+
+            ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: CF token valid, reading config FILE:[ $file_csf_cf ] DOMAIN:[ $domain ] KEYTYPE:[ $keytype ]" );
+            
+            $scope{domain}{$domain}{account}        = $account;
+            $scope{domain}{$domain}{apikey}         = $apikey;
+            $scope{domain}{$domain}{user}           = $user;
+            $scope{user}{$user}{account}            = $account;
+            $scope{user}{$user}{apikey}             = $apikey;
+            $scope{user}{$user}{domain}{$domain}    = $domain;
+    
+            if ( $domain eq "any" )
+            {
+                $scope{user}{$user}{any} = 1
+            }
         }
-        if ($setting[0] eq "DISABLE") {
-            $disabled{$setting[1]} = 1;
+
+        if ( $setting[ 0 ] eq "DISABLE" )
+        {
+            $disabled{$setting[ 1 ]} = 1;
         }
-        if ($setting[0] eq "ANY") {
-            $any{$setting[1]} = 1;
+
+        if ( $setting[ 0 ] eq "ANY" )
+        {
+            $any{$setting[ 1 ]} = 1;
         }
     }
-    if ($config{CF_CPANEL}) {
+
+    if ( $config{CF_CPANEL} )
+    {
+        ConfigServer::Logger::logfile( "debug:1", "info", "CloudFlare: cPanel enabled " );
+        
         my %userdomains;
         my %accounts;
         my %creds;
 
-        open (my $IN, "<","/etc/userdomains");
-        flock ($IN, LOCK_SH);
+        open ( my $IN, "<", "/etc/userdomains" );
+        flock ( $IN, Fcntl::LOCK_SH( ) );
         my @localusers = <$IN>;
-        close ($IN);
+        close ( $IN );
         chomp @localusers;
-        foreach my $line (@localusers) {
-            my ($domain,$user) = split(/\:\s*/,$line,2);
-            $userdomains{$domain} = $user;
-            $accounts{$user} = 1;
+
+        foreach my $line ( @localusers )
+        {
+            my ( $domain, $user )   = split( /\:\s*/, $line, 2 );
+            $userdomains{$domain}   = $user;
+            $accounts{$user}        = 1;
         }
 
-        foreach my $user (keys %accounts) {
-            if ($disabled{$user}) {next}
-            my $userhome = (getpwnam($user))[7];
+        foreach my $user ( keys %accounts )
+        {
+            if ( $disabled{$user} ) { next }
 
-            if (-e "$userhome/.cpanel/datastore/cloudflare_data.yaml") {
-                my $yaml = YAML::Tiny->read("$userhome/.cpanel/datastore/cloudflare_data.yaml");
-                if ($yaml->[0]->{client_api_key} ne "") {
-                    $creds{$user}{account} = $yaml->[0]->{cloudflare_email};
-                    $creds{$user}{apikey} = $yaml->[0]->{client_api_key};
+            my $userhome = ( getpwnam( $user ) )[ 7 ];
+            my $file_csf_cf_cpanel = "$userhome/.cpanel/datastore/cloudflare_data.yaml";
+            if ( -e "$file_csf_cf_cpanel" )
+            {
+                ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: Reading cPanel Cloudflare config FILE:[ $file_csf_cf_cpanel ]" );
+        
+                my $yaml = YAML::Tiny->read( "$file_csf_cf_cpanel" );
+                if ( $yaml->[ 0 ]->{client_api_key} ne "" )
+                {
+                    $creds{$user}{account}  = $yaml->[ 0 ]->{cloudflare_email};
+                    $creds{$user}{apikey}   = $yaml->[ 0 ]->{client_api_key};
                 }
             }
         }
 
-        foreach my $domain (keys %userdomains) {
+        ConfigServer::Logger::logfile( "debug:1", "info", "CloudFlare: cPanel enabled " );
+        foreach my $domain ( keys %userdomains )
+        {
             my $user = $userdomains{$domain};
-            if ($disabled{$user}) {next}
-            if ($creds{$user}{apikey} ne "") {
-                $scope{domain}{$domain}{account} = $creds{$user}{account};
-                $scope{domain}{$domain}{apikey} = $creds{$user}{apikey};
-                $scope{domain}{$domain}{user} = $user;
-                $scope{user}{$user}{account} = $creds{$user}{account};
-                $scope{user}{$user}{apikey} = $creds{$user}{apikey};
-                $scope{user}{$user}{domain}{$domain} = $domain;
-                if ($any{$user}) {
-                    $scope{domain}{any}{account} = $creds{$user}{account};
-                    $scope{domain}{any}{apikey} = $creds{$user}{apikey};
-                    $scope{domain}{any}{user} = $user;
-                    $scope{user}{$user}{domain}{any} = "any";
-                    $scope{user}{$user}{any} = 1;
+            if ( $disabled{$user} ) { next }
+            if ( $creds{$user}{apikey} ne "" )
+            {
+                $scope{domain}{$domain}{account}        = $creds{$user}{account};
+                $scope{domain}{$domain}{apikey}         = $creds{$user}{apikey};
+                $scope{domain}{$domain}{user}           = $user;
+                $scope{user}{$user}{account}            = $creds{$user}{account};
+                $scope{user}{$user}{apikey}             = $creds{$user}{apikey};
+                $scope{user}{$user}{domain}{$domain}    = $domain;
+
+                if ( $any{$user} )
+                {
+                    $scope{domain}{any}{account}        = $creds{$user}{account};
+                    $scope{domain}{any}{apikey}         = $creds{$user}{apikey};
+                    $scope{domain}{any}{user}           = $user;
+                    $scope{user}{$user}{domain}{any}    = "any";
+                    $scope{user}{$user}{any}            = 1;
                 }
+
+                ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: cPanel CF token valid, reading config DOMAIN:[ $domain ] USER:[ $user ]" );
             }
         }
     }
+
     return \%scope;
 }
-# end getscope
-###############################################################################
-# start checktarget
-sub checktarget {
+
+sub checktarget
+{
     my $arg = shift;
     if ($arg =~ /^\w\w$/) {return "country"}
     elsif ($arg =~ /\/16$/) {return "ip_range"}
     elsif ($arg =~ /\/24$/) {return "ip_range"}
     else {return "ip"}
 }
-# end checktarget
-###############################################################################
+
+# #
+#   Cloudflare › Validate Tokens
+#   
+#   Identify / validate Cloudflare credentials by format.
+#   
+#   Cloudflare supports three different types of tokens, as per docs:
+#       https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/
+#   
+#   New (scannable) format:             prefix + 40 chars + checksum
+#       cfk_    Global API Key
+#       cfut_   User API Token
+#       cfat_   Account API Token
+#   
+#   Old format (still valid):
+#       Global API Key                      37-45 char lowercase hex
+#       User / Account Token                    40 char alphanumeric
+#   
+#   @ref        https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/
+#   @returns    key | token_user | token_account | token | unknown
+# #
+
+sub cfkeytype
+{
+    my ( $key ) = @_;
+
+    return "unknown"        if ( !defined $key or $key eq "" );
+    return "key"            if ( $key =~ /^cfk_[A-Za-z0-9]{40}\S+$/ );
+    return "token_user"     if ( $key =~ /^cfut_[A-Za-z0-9]{40}\S+$/ );
+    return "token_account"  if ( $key =~ /^cfat_[A-Za-z0-9]{40}\S+$/ );
+    return "key"            if ( $key =~ /^[a-f0-9]{37,45}$/ );
+    return "token"          if ( $key =~ /^[A-Za-z0-9_-]{40}$/ );
+    return "unknown";
+}
+
 1;
