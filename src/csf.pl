@@ -6911,20 +6911,41 @@ sub domessengerv2
     print "\n...Done.\n";
     return;
 }
-# end domessengerv2
-###############################################################################
-# start docloudflare
-sub docloudflare {
-    my $cmd = $ARGV[1];
-    my $setting = $ARGV[2];
-    my $value = $ARGV[3];
-    my $valuemore = $ARGV[4];
+
+sub docloudflare
+{
+    my $cmd         = $ARGV[ 1 ];
+    my $setting     = $ARGV[ 2 ];
+    my $value       = $ARGV[ 3 ];
+    my $valuemore   = $ARGV[ 4 ];
+
     my $valuelist;
     my $valuemorelist;
-    foreach my $i (3..$#ARGV) {$valuelist .= $ARGV[$i]}
-    foreach my $i (4..$#ARGV) {$valuemorelist .= $ARGV[$i]}
 
-    unless ($config{CF_ENABLE}) {
+    # #
+    #   Join domain args with commas. Shell splits on spaces.
+    #   List without a separator:   "a.dev b.dev"
+    #       Becomes:                "a.devb.dev"
+    #   
+    #   @accepts    a.dev b.dev  |  a.dev, b.dev  |  a.dev,b.dev
+    #   @ref        https://github.com/Aetherinox/csf-firewall/issues/154
+    #   @test       Note:       Test tempadd deny
+    #               Commands:   csf --cloudflare tempadd deny 192.0.2.124 configserver.dev test.configserver.dev        # add
+    #                           csf -tr 192.0.2.124                                                                     # remove again
+    # #
+
+    foreach my $i ( 3..$#ARGV )
+    {
+        $valuelist .= $ARGV[ $i ] . ","
+    }
+    
+    foreach my $i ( 4..$#ARGV )
+    {
+        $valuemorelist .= $ARGV[ $i ] . ","
+    }
+
+    if ( !$config{CF_ENABLE} )
+    {
         print "csf - CF_ENABLE must be enabled and CloudFlare access details configured to use these commands\n";
         exit 1;
     }
