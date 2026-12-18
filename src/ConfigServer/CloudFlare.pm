@@ -110,36 +110,19 @@ sub action {
             }
         }
         close ($TEMP);
-    } else {
-        my %authlist;
-        my %domains;
-        foreach my $domain (split(/\,/,$domainlist)) {
-            $domain =~ s/\s//g;
-            if ($domain eq "") {next}
-            $domain =~ s/^www\.//;
-            $domains{$domain} = 1;
-        }
+    }
+    else
+    {
 
-        my $scope = &getscope();
+        # #
+        #   @since      (csf 16.03) Matching moved to getauth();
+        #               previously failed silently
+        # #
 
-        foreach my $user (keys %{$scope->{user}}) {
-            if ($allowany and ($scope->{user}{$user}{domain} eq "any" or $scope->{user}{$user}{any})) {
-                $authlist{$scope->{user}{$user}{account}}{apikey} = $scope->{user}{$user}{apikey};
-                $authlist{$scope->{user}{$user}{account}}{user} = $user;
-            }
-
-            foreach my $domain (keys %domains) {
-                if ($scope->{domain}{$domain}{user} eq $user) {
-                    $authlist{$scope->{domain}{$domain}{account}}{apikey} = $scope->{domain}{$domain}{apikey};
-                    $authlist{$scope->{domain}{$domain}{account}}{user} = $scope->{domain}{$domain}{user};
-                }
-                foreach my $userdomain (keys %{$scope->{user}{$user}{domain}}) {
-                    if ($user eq $domain and $scope->{user}{$user}{domain}{$userdomain} ne "") {
-                        $authlist{$scope->{user}{$user}{account}}{apikey} = $scope->{user}{$user}{apikey};
-                        $authlist{$scope->{user}{$user}{account}}{user} = $user;
-                    }
-                }
-            }
+        my %authlist = %{ &getauth( $domainlist, $allowany ) };
+        if ( !%authlist and $action ne "getlist" )
+        {
+            logfile("CloudFlare: [$ip] $action skipped, no csf.cloudflare entry matched domain list [$domainlist]");
         }
 
         my @list;
@@ -185,10 +168,124 @@ sub action {
 
     return;
 }
-# end action
-###############################################################################
-# start block
-sub block {
+
+# #
+#   Figure out which CF accounts apply to a list of domains.
+#   Does not write to file.
+#   
+#   $domainlist could be separated by commas (csf cli) or by 
+#   whitespace (lfd; appends one hostname per trigger hit).
+#       eg:     "help.configserver.dev,csf.dev"                     (cli)
+#               "www.configserver.dev www.configserver.dev "        (lfd)
+#   
+#   Each hostnameis matched against csf.cloudflare / cPanel domains;
+#   if there is no exact entry, closest configured parent domain is
+#   used. This means that the folllowing both match:
+#       RULE:   "DOMAIN:configserver.dev"
+#   
+#       MATCH:  help.configserver.dev
+#               www.configserver.dev
+# #
+
+sub getauth
+{
+    my ( $domainlist, $allowany ) = @_;
+
+    my %authlist;
+    my %domains;
+
+    foreach my $domain ( split( /[\s,]+/, $domainlist ) )
+    {
+        if ( $domain eq "" )
+        {
+            next;
+        }
+        $domains{$domain} = 1;
+    }
+
+    my $scope = &getscope( );
+    my %idx;
+    foreach my $key ( keys %{$scope->{domain}} )
+    {
+        if ( $key eq "any" )
+        {
+            next;
+        }
+        $idx{lc $key} = $key;
+    }
+
+    my %matched;
+    foreach my $domain ( keys %domains )
+    {
+        my $match = &matchdomain( \%idx, $domain );
+        if ( $match ne "" )
+        {
+            $matched{$match} = 1;
+        }
+    }
+
+    foreach my $user ( keys %{$scope->{user}} )
+    {
+        if ( $allowany and ( $scope->{user}{$user}{domain} eq "any" or $scope->{user}{$user}{any} ) )
+        {
+            $authlist{$scope->{user}{$user}{account}}{apikey}           = $scope->{user}{$user}{apikey};
+            $authlist{$scope->{user}{$user}{account}}{user}             = $user;
+        }
+
+        foreach my $domain ( keys %matched )
+        {
+            if ( $scope->{domain}{$domain}{user} eq $user )
+            {
+                $authlist{$scope->{domain}{$domain}{account}}{apikey}   = $scope->{domain}{$domain}{apikey};
+                $authlist{$scope->{domain}{$domain}{account}}{user}     = $scope->{domain}{$domain}{user};
+            }
+        }
+
+        # #
+        #   A local username can be given in place of a domain
+        # #
+
+        if ( $domains{$user} and grep { $_ ne "" } values %{$scope->{user}{$user}{domain}} )
+        {
+            $authlist{$scope->{user}{$user}{account}}{apikey}           = $scope->{user}{$user}{apikey};
+            $authlist{$scope->{user}{$user}{account}}{user}             = $user;
+        }
+    }
+
+    return \%authlist;
+}
+
+# #
+#   Return configured domain for a hostname. Walks one label at a time.
+#       a.b.configserver.dev    =>
+#       b.configserver.dev      =>
+#       configserver.dev        =>
+#       
+#   Never match bare tld. Return "" when nothing matches.
+# #
+
+sub matchdomain
+{
+    my ( $idx, $name ) = @_;
+
+    $name = lc( $name );
+    $name =~ s/\.$//;
+
+    while ( $name =~ /\./ )
+    {
+        if ( exists $idx->{$name} )
+        {
+            return $idx->{$name}
+        }
+
+        $name =~ s/^[^.]*\.//;
+    }
+
+    return "";
+}
+
+sub block
+{
     my $ip = shift;
     my $target = &checktarget($ip);
 
