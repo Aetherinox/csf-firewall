@@ -61,26 +61,28 @@ use IO::Handle;
 use IPC::Open3;
 use Net::CIDR::Lite;
 use Socket;
-use ConfigServer::Config;
-use ConfigServer::Slurp qw(slurp);
-use ConfigServer::CheckIP qw(checkip cccheckip);
-use ConfigServer::Ports;
-use ConfigServer::URLGet;
+use ConfigServer::Config ( );
+use ConfigServer::Slurp ( );
+use ConfigServer::CheckIP ( );
+use ConfigServer::Ports ( );
+use ConfigServer::URLGet ( );
 use ConfigServer::License ( );
-use ConfigServer::Sanity;
-use ConfigServer::ServerCheck;
-use ConfigServer::ServerStats;
-use ConfigServer::Service;
-use ConfigServer::Messenger;
-use ConfigServer::RBLCheck;
-use ConfigServer::GetEthDev;
-use ConfigServer::Packages;
-use ConfigServer::Sendmail;
-use ConfigServer::LookUpIP qw(iplookup);
-use ConfigServer::LineFilter;
+use ConfigServer::Sanity ( );
+use ConfigServer::ServerCheck ( );
+use ConfigServer::ServerStats ( );
+use ConfigServer::Service ( );
+use ConfigServer::Messenger ( );
+use ConfigServer::RBLCheck ( );
+use ConfigServer::GetEthDev ( );
+use ConfigServer::Packages ( );
+use ConfigServer::Sendmail ( );
+use ConfigServer::Logger ( );
+use ConfigServer::Secrets ( );
+use ConfigServer::LookUpIP ( );
+use ConfigServer::LineFilter ( );
 
 # #
-#   Script - Module Load
+#   Script › Module Load
 #   
 #   When another Perl file loads this script, compile its subroutines
 #   without running CSF startup or command processing.
@@ -122,157 +124,10 @@ our (
 );
 
 # #
-#   Colors
+#   Mapped Colors
 # #
 
-my $esc				= "\033";
-my $end				= "${esc}[0m";
-my $bgEnd			= "${esc}[49m";
-my $fgEnd			= "${esc}[39m";
-my $bold			= "${esc}[1m";
-my $dim				= "${esc}[2m";
-my $underline		= "${esc}[4m";
-my $blink			= "${esc}[5m";
-
-# Foreground colors
-my $white           = "${esc}[97m";
-my $black           = "${esc}[0;30m";
-my $redl            = "${esc}[1;91m";
-my $redd            = "${esc}[38;5;196;1m";
-my $magental        = "${esc}[38;5;198m";
-my $magentad        = "${esc}[38;5;161m";
-my $fuchsial        = "${esc}[38;5;206m";
-my $fuchsiad        = "${esc}[38;5;199m";
-my $bluel           = "${esc}[38;5;33m";
-my $blued           = "${esc}[38;5;27m";
-my $greenl          = "${esc}[38;5;47m";
-my $greend          = "${esc}[38;5;35m";
-my $orangel         = "${esc}[38;5;208m";
-my $oranged         = "${esc}[38;5;202m";
-my $yellowl         = "${esc}[38;5;226m";
-my $yellowd         = "${esc}[38;5;214m";
-my $greyl           = "${esc}[38;5;250m";
-my $greym           = "${esc}[38;5;244m";
-my $greyd           = "${esc}[38;5;240m";
-my $navy            = "${esc}[38;5;62m";
-my $olive           = "${esc}[38;5;144m";
-my $peach           = "${esc}[38;5;204m";
-my $cyan            = "${esc}[38;5;6m";
-
-# Background / combined colors
-my $bgVerbose       = "${esc}[1;38;5;15;48;5;125m";     # white on purple
-my $bgDebug         = "${esc}[1;38;5;15;48;5;237m";     # white on dark grey
-my $bgInfo          = "${esc}[1;38;5;15;48;5;27m";      # white on blue
-my $bgOk            = "${esc}[1;38;5;15;48;5;64m";      # white on green
-my $bgWarn          = "${esc}[1;38;5;16;48;5;214m";     # black on orange/yellow
-my $bgDanger        = "${esc}[1;38;5;15;48;5;202m";     # white on orange-red
-my $bgError         = "${esc}[1;38;5;15;48;5;160m";     # white on red
-my $bgBlueDark 		= "${esc}[1;38;5;15;48;5;25m";   	# white on dark blue
-my $bgYellowDark 	= "${esc}[1;38;5;15;48;5;172m";		# white on dark yellow/orange
-
-# #
-#   Logs › Prepare
-#   
-#   Called by:
-#       log_*
-# #
-
-sub log_prepare
-{
-    my ( %opts )		= @_;
-    my $level           = $opts{level}		|| 'INFO';      #  INFO, WARN, FAIL, PASS, DBUG
-    my $msg             = $opts{msg}		|| '';
-    my $color_prefix    = $opts{color}		|| '';
-    my $label      		= $opts{label}		|| 0;
-
-    $msg =~ s/\n+$//;
-
-    my $tag 			= sprintf( "   %s %-5s%s", $color_prefix, $level, $end );
-    my $txt 			= sprintf( "%s  %s%s", $greym, $msg, $end );
-
-    # #
-    #	label (no tag)
-    # #
-
-    if ( $label )
-    {
-        printf "%-20s %-65s\n", "", $txt;
-        return;
-    }
-
-    # #
-    #	Normal Message
-    # #
-
-    printf "%-44s %-65s\n", $tag, $txt;
-}
-
-# #
-#   Log › Types 
-#   
-#   @usage                  log_warn( "This is a warning" );
-#							log_warn( "CSF has thrown a ${yellowl}warning${greym}" );
-#   @returns                null
-# #
-
-sub log_label
-{
-    my ( $msg ) 	= @_;
-    log_prepare(
-        msg			=> $msg,
-        label  		=> 1
-    );
-}
-
-sub log_info
-{
-    my ( $msg ) 	= @_;
-    log_prepare(
-        msg			=> $msg,
-        level       => 'INFO',
-        color       => $bgInfo,
-    );
-}
-
-sub log_warn
-{
-    my ( $msg ) 	= @_;
-    log_prepare(
-        msg     	=> " $msg",
-        level   	=> 'WARN',
-        color   	=> $bgWarn
-    );
-}
-
-sub log_fail
-{
-    my ( $msg )		= @_;
-    log_prepare(
-        msg     	=> " $msg",
-        level   	=> 'FAIL',
-        color   	=> $bgError
-    );
-}
-
-sub log_pass
-{
-    my ( $msg )		= @_;
-    log_prepare(
-        msg     	=> "$msg",
-        level   	=> 'PASS',
-        color   	=> $bgOk
-    );
-}
-
-sub log_debug
-{
-    my ( $msg )		= @_;
-    log_prepare(
-        msg     	=> " $msg",
-        level   	=> 'DBUG',
-        color   	=> $bgDebug
-    );
-}
+my %C = %{ ConfigServer::Logger::colors( ) };
 
 
 $version 	= &version;
@@ -300,13 +155,13 @@ unless ( defined $urlget )
     {
         $config{URLGET} = 3;
         $urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-        $warning 		.= "${yellowl}URLGET${greym} set to use ${yellowl}LWP${greym} but perl module is not installed, fallback to using ${yellowl}CURL/WGET${end}\n";
+        $warning 		.= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, fallback to using $C{yellowl}CURL/WGET$C{end}\n";
     }
     else
     {
         $config{URLGET} = 1;
         $urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-        $warning 		.= "${yellowl}URLGET${greym} set to use ${yellowl}LWP${greym} but perl module is not installed, reverting to ${yellowl}HTTP::Tiny${end}\n";
+        $warning 		.= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, reverting to $C{yellowl}HTTP::Tiny$C{end}\n";
     }
 }
 
@@ -317,7 +172,7 @@ unless ( defined $urlget )
 if ( ( -e "/etc/csf/csf.disable" ) and ( $input{command} ne "--enable" ) and ( $input{command} ne "-e" ) )
 {
 
-    log_warn( "CSF and LFD have been ${redl}disabled${greym}! Use ${yellowl}'csf -e'${greym} to re-enable${end}" );
+    ConfigServer::Logger::logwarn( "CSF and LFD have been $C{redl}disabled$C{greym}! Use $C{yellowl}'csf -e'$C{greym} to re-enable$C{end}" );
 
     # #
     #   Allow certain commands if CSF disabled; bypass warning
@@ -527,7 +382,7 @@ or ( $input{command} eq "-ra" ) )
             next
                 if $warning_line eq "";
 
-            log_warn( "${yellowl}$warning_line${end}" );
+            ConfigServer::Logger::logwarn( "$C{yellowl}$warning_line$C{end}" );
         }
     }
 
@@ -541,20 +396,21 @@ or ( $input{command} eq "-ra" ) )
         my ( $insane,$range,$default ) = ConfigServer::Sanity::sanity( $key, $config{$key} );
         if ( $insane )
         {
-            log_warn( "${yellowl}$key${greym} sanity check. ${yellowl}$key = $config{$key}${end}" );
-            log_label( "Recommended range: $range (Default: $default)${end}" )
+            ConfigServer::Logger::logwarn( "$C{yellowl}$key$C{greym} sanity check. $C{yellowl}$key = $config{$key}$C{end}" );
+            ConfigServer::Logger::loglabel( "Recommended range: $range (Default: $default)$C{end}" )
         }
     }
 
     if ( ! $config{RESTRICT_SYSLOG} )
     {
-        log_warn( "${yellowl}RESTRICT_SYSLOG${greym} is disabled. See SECURITY WARNING in ${yellowl}/etc/csf/csf.conf${end}" );
+        ConfigServer::Logger::logwarn( "$C{yellowl}RESTRICT_SYSLOG$C{greym} is disabled. See SECURITY WARNING in $C{yellowl}/etc/csf/csf.conf$C{end}" );
     }
 
     # #
     #	Warning › LF_MODSEC_PERM (Recommended)
     #	
-    #	Ensure the end-user understands the reprocussions of setting LF_MODSEC_PERM too low.
+    #	Ensure the end-user understands the reprocussions of setting
+    #   LF_MODSEC_PERM too low.
     #	Send a warning if setting is below recommended.
     # #
 
@@ -600,21 +456,21 @@ sub csflock
 }
 
 # #
-#   Loads and initializes all CSF config values, imports optional modules,
-#   prepares blocklists, sets logging/accept modes, and verifies required
-#   system binaries before firewall rules are built.
-#	
+#   Load and init all csf config values. Imports optional mods.
+#   Prapare blocklists, set logging, verify required sys bins before
+#   firewall rules are built.
+#   
 #   @return     void
 # #
 
 sub load_config
 {
-    my $config 			= ConfigServer::Config->loadconfig();
-    %config 			= $config->config;
-    my %configsetting 	= $config->configsetting;
-    $ipv4reg 			= $config->ipv4reg;
-    $ipv6reg 			= $config->ipv6reg;
-    $warning 			.= $config->{warning};
+    my $config          = ConfigServer::Config->loadconfig();
+    %config             = $config->config;
+    my %configsetting   = $config->configsetting;
+    $ipv4reg            = $config->ipv4reg;
+    $ipv6reg            = $config->ipv6reg;
+    $warning            .= $config->{warning};
 
     if ( $config{CLUSTER_SENDTO} or $config{CLUSTER_RECVFROM} )
     {
@@ -659,14 +515,14 @@ sub load_config
     $accept = "ACCEPT";
     if ( $config{WATCH_MODE} )
     {
-        $accept 					= "LOGACCEPT";
-        $config{DROP_NOLOG} 		= "";
-        $config{DROP_LOGGING} 		= "1";
-        $config{DROP_IP_LOGGING} 	= "1";
-        $config{DROP_OUT_LOGGING} 	= "1";
-        $config{DROP_PF_LOGGING} 	= "1";
-        $config{PS_INTERVAL} 		= "0";
-        $config{DROP_ONLYRES} 		= "0";
+        $accept                     = "LOGACCEPT";
+        $config{DROP_NOLOG}         = "";
+        $config{DROP_LOGGING}       = "1";
+        $config{DROP_IP_LOGGING}    = "1";
+        $config{DROP_OUT_LOGGING}   = "1";
+        $config{DROP_PF_LOGGING}    = "1";
+        $config{PS_INTERVAL}        = "0";
+        $config{DROP_ONLYRES}       = "0";
     }
 
     if ( $config{MESSENGER} )
@@ -700,12 +556,12 @@ sub load_config
         $statemodule6new = "";
     }
 
-    my @entries = slurp( "/etc/csf/csf.blocklists" );
+    my @entries = ConfigServer::Slurp::slurp( "/etc/csf/csf.blocklists" );
     foreach my $line ( @entries )
     {
         if ( $line =~ /^Include\s*(.*)$/ )
         {
-            my @incfile = slurp( $1 );
+            my @incfile = ConfigServer::Slurp::slurp( $1 );
             push @entries, @incfile;
         }
     }
@@ -745,7 +601,7 @@ sub load_config
         if ( -e "/etc/cxs/cxs.blocklists" )
         {
             my $all 	= 0;
-            my @lines 	= slurp( "/etc/cxs/cxs.blocklists" );
+            my @lines 	= ConfigServer::Slurp::slurp( "/etc/cxs/cxs.blocklists" );
     
             if ( grep { $_ =~ /^CXS_ALL/ } @lines ) { $all = 1 }
     
@@ -845,7 +701,7 @@ sub load_config
 
             push @warnings, sub
             {
-                log_warn( "Binary location for ${yellowl}[ $bin ] [ $config{$bin} ]${greym} in ${yellowl}/etc/csf/csf.conf${greym} is either incorrect, is not installed or is not executable\n" )
+                ConfigServer::Logger::logwarn( "Binary location for $C{yellowl}\[ $bin \] \[ $config{$bin} \]$C{greym} in $C{yellowl}/etc/csf/csf.conf$C{greym} is either incorrect, is not installed or is not executable\n" )
             };
 
             if ( defined $binaries{$bin}{pkg} )
@@ -854,7 +710,7 @@ sub load_config
                 my $cmd = ConfigServer::Packages::getcommand( all => $pkg );
                 if ( $cmd ne "Unknown" )
                 {
-                    push @warnings, sub { log_warn( "         Install using: $cmd\n" ) };
+                    push @warnings, sub { ConfigServer::Logger::logwarn( "         Install using: $cmd\n" ) };
                 }
             }
 
@@ -868,14 +724,14 @@ sub load_config
     {
         push @bin_missing, "IP/IFCONFIG";
 
-        $warning .= "${greym}Binary location for either [IP] [$config{IP}] or [IFCONFIG] [$config{IFCONFIG}] in /etc/csf/csf.conf must be set correctly, installed and executable.${end}\n";
+        $warning .= "$C{greym}Binary location for either [IP] [$config{IP}] or [IFCONFIG] [$config{IFCONFIG}] in /etc/csf/csf.conf must be set correctly, installed and executable.$C{end}\n";
         $hit = 1;
     }
 
     if ( $hit )
     {
         my $bin_missing = join( ", ", @bin_missing );
-        $warning .= "${greym}Detected missing or incorrect location for one or more binaries. This will break CSF and LFD functionality [ ${yellowl}$bin_missing${greym} ].${end}\n";
+        $warning .= "$C{greym}Detected missing or incorrect location for one or more binaries. This will break CSF and LFD functionality [ $C{yellowl}$bin_missing$C{greym} ].$C{end}\n";
     }
 
     return;
@@ -990,11 +846,11 @@ sub doversion
         insiders    =>  $config{SPONSOR_RELEASE_INSIDERS},
     );
 
-    my $license_status 			= $license_data->{valid} ? "${greenl}Valid${end}" : "${yellowl}None${end}";
+    my $license_status 			= $license_data->{valid} ? "$C{greenl}Valid$C{end}" : "$C{yellowl}None$C{end}";
     my $release_chan_single     = $license_data->{insiders} ? "Insiders Channel" : "Stable Channel";
     my $release_chan            = $license_data->{insiders}
-                                    ? "${greyd}Stable Channel${greyd} | ${fuchsial}${release_chan_single}${end}"
-                                    : "${fuchsial}${release_chan_single}${greyd} | ${greyd}Insiders Channel${end}";
+                                    ? "$C{greyd}Stable Channel$C{greyd} | $C{fuchsial}${release_chan_single}$C{end}"
+                                    : "$C{fuchsial}${release_chan_single}$C{greyd} | $C{greyd}Insiders Channel$C{end}";
 
     # #
     #	Output
@@ -1017,12 +873,12 @@ sub doversion
         return;
     }
 
-    log_label	( "" );
-    log_info	( "${yellowd}ConfigServer Security & Firewall" );
-    log_label	( "${greenl}v${version}${bluel} (${control_pnl}) ${end}" );
-    log_label	( "${greyd}License: ${license_status}" );
-    log_label	( "${release_chan}" );
-    log_label	( "" );
+    ConfigServer::Logger::loglabel	( "" );
+    ConfigServer::Logger::loginfo	( "$C{yellowd}ConfigServer Security & Firewall" );
+    ConfigServer::Logger::loglabel	( "$C{greenl}v${version}$C{bluel} (${control_pnl}) $C{end}" );
+    ConfigServer::Logger::loglabel	( "$C{greyd}License: ${license_status}" );
+    ConfigServer::Logger::loglabel	( "${release_chan}" );
+    ConfigServer::Logger::loglabel	( "" );
 
     return;
 }
@@ -1041,8 +897,8 @@ sub dolfd
     elsif 	( $lfd eq "status" )	{ ConfigServer::Service::statuslfd( ) }
     else
     {
-        log_info( "Invalid flag; lfd service includes the following flags" );
-        log_label( "${fuchsial}csf ${bluel}--lfd ${greyd}[ ${yellowl}stop${greyd} | ${yellowl}start${greyd} | ${yellowl}restart${greyd} | ${yellowl}status${greyd} ]" )
+        ConfigServer::Logger::loginfo( "Invalid flag; lfd service includes the following flags" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--lfd $C{greyd}\[ $C{yellowl}stop$C{greyd} | $C{yellowl}start$C{greyd} | $C{yellowl}restart$C{greyd} | $C{yellowl}status$C{greyd} \]" );
     }
 
     return;
@@ -1206,7 +1062,7 @@ sub doclusterdeny
 {
     my ( $ip, $comment ) = split( /\s/,$input{argument}, 2 );
 
-    if ( !checkip( \$ip ) )
+    if ( !ConfigServer::CheckIP::checkip( \$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1234,7 +1090,7 @@ sub doclustertempdeny
         else 						{ $timeout = $secs }
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -1263,11 +1119,11 @@ sub doclustertempdeny
     $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
     $comment 		=~ s/^\s*|\s*$//g;
 
-    if ( $comment eq "" ) 						{ $comment = "Manually added: " . iplookup( $ip ) }
+    if ( $comment eq "" ) 						{ $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
     if ( !length $timeout || $timeout < 2 ) 	{ $timeout = 3600 }
     if ( $ports eq "" ) 						{ $ports = "*" }
 
-    if ( !checkip( \$ip ) )
+    if ( !ConfigServer::CheckIP::checkip( \$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1282,7 +1138,7 @@ sub doclusterrm
 {
     my ( $ip, $comment ) = split( /\s/,$input{argument}, 2 );
 
-    if ( !checkip( \$ip ) )
+    if ( !ConfigServer::CheckIP::checkip( \$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1296,7 +1152,7 @@ sub doclusterarm
 {
     my ( $ip, $comment ) = split( /\s/,$input{argument}, 2 );
 
-    if ( !checkip(\$ip ) )
+    if ( !ConfigServer::CheckIP::checkip(\$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1310,7 +1166,7 @@ sub doclusterallow
 {
     my ($ip,$comment) = split (/\s/,$input{argument},2);
 
-    if ( !checkip(\$ip ) )
+    if ( !ConfigServer::CheckIP::checkip(\$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1338,7 +1194,7 @@ sub doclustertempallow
         else 						{ $timeout = $secs }
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -1367,11 +1223,11 @@ sub doclustertempallow
     $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
     $comment 		=~ s/^\s*|\s*$//g;
 
-    if ( $comment eq "" ) 						{ $comment = "Manually added: " . iplookup( $ip ) }
+    if ( $comment eq "" ) 						{ $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
     if ( !length $timeout || $timeout < 2 ) 	{ $timeout = 3600 }
     if ( $ports eq "" ) 						{ $ports = "*" }
 
-    if ( !checkip( \$ip ) )
+    if ( !ConfigServer::CheckIP::checkip( \$ip ) )
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -1386,7 +1242,7 @@ sub doclusterignore
 {
     my ($ip,$comment) = split (/\s/,$input{argument},2);
 
-    if (!checkip(\$ip)) {
+    if (!ConfigServer::CheckIP::checkip(\$ip)) {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
     }
@@ -1400,7 +1256,7 @@ sub doclusterignore
 sub doclusterirm {
     my ($ip,$comment) = split (/\s/,$input{argument},2);
 
-    if (!checkip(\$ip)) {
+    if (!ConfigServer::CheckIP::checkip(\$ip)) {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
     }
@@ -1424,7 +1280,7 @@ sub docconfig {
 # start doclustergrep
 sub doclustergrep {
     my $ip = $input{argument};
-    if (!checkip(\$ip)) {
+    if (!ConfigServer::CheckIP::checkip(\$ip)) {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
     }
@@ -1446,7 +1302,7 @@ sub docfile {
         my @data = <$FH>;
         close @data;
 
-        my ($file, $filedir) = fileparse($name);
+        my ($file, $filedir) = File::Basename::fileparse($name);
         my $send = "FILE $file\n";
         foreach my $line (@data) {$send .= $line}
 
@@ -1526,7 +1382,7 @@ sub lfdstart
 # start dostop
 sub dostop
 {
-    log_info( "Flushing firewall rules${end}" );
+    ConfigServer::Logger::loginfo( "Flushing firewall rules$C{end}" );
 
     my $restart = shift;
 
@@ -1679,7 +1535,7 @@ sub dostart {
     {
         chmod( 0700, $pre );
 
-        my @conf = slurp( $pre );
+        my @conf = ConfigServer::Slurp::slurp( $pre );
         if ( $conf[0] !~ /^\#\!/ )
         {
             open( my $CONF, ">", $pre );
@@ -1694,7 +1550,7 @@ sub dostart {
             close( $CONF );
         }
 
-        log_info( "Initializing ${bluel}csfpre${greym} script ${bluel}${pre}${end}" );
+        ConfigServer::Logger::loginfo( "Initializing $C{bluel}csfpre$C{greym} script $C{bluel}${pre}$C{end}" );
         &syscommand( __LINE__, "$path ; $pre" );
     }
 
@@ -1990,7 +1846,7 @@ sub dostart {
 
     unless ($config{DNS_STRICT_NS})
     {
-        foreach my $line (slurp("/etc/resolv.conf"))
+        foreach my $line (ConfigServer::Slurp::slurp("/etc/resolv.conf"))
         {
             $line =~ s/$cleanreg//g;
             if ($line =~ /^(\s|\#|$)/) {next}
@@ -2067,7 +1923,7 @@ sub dostart {
 
     if ( $config{DOCKER} )
     {
-        log_info( "Docker integration enabled${end}" );
+        ConfigServer::Logger::loginfo( "Docker integration enabled$C{end}" );
 
         &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -N DOCKER");
         if ($config{NAT})
@@ -2089,7 +1945,7 @@ sub dostart {
     }
     else
     {
-        log_info( "Docker integration disabled; skipping.${end}" );
+        ConfigServer::Logger::loginfo( "Docker integration disabled; skipping.$C{end}" );
     }
 
     &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -I OUTPUT $skipout $ethdevout -j LOCALOUTPUT");
@@ -2159,7 +2015,7 @@ sub dostart {
     {
         chmod( 0700, $post );
 
-        my @conf = slurp( $post );
+        my @conf = ConfigServer::Slurp::slurp( $post );
         if ($conf[0] !~ /^\#\!/)
         {
             open( my $CONF, ">", $post );
@@ -2174,7 +2030,7 @@ sub dostart {
             close( $CONF );
         }
 
-        log_info( "Initializing ${bluel}csfpost${greym} script ${bluel}${post}${end}" );
+        ConfigServer::Logger::loginfo( "Initializing $C{bluel}csfpost$C{greym} script $C{bluel}${post}$C{end}" );
         &syscommand( __LINE__, "$path ; $post" );
     }
 
@@ -2184,28 +2040,28 @@ sub dostart {
 
     if ( $config{UI} )
     {
-        log_info( "Checking config file for valid username and password${end}" );
+        ConfigServer::Logger::loginfo( "Checking config file for valid username and password$C{end}" );
         
         if ( $config{UI_USER} eq "" or $config{UI_USER} eq "username" )
         {
-            log_fail( "Cannot enable CSF web interface. Setting ${redl}UI_USER${greym} has default value ${redl}'username'${end}" );
-            log_label( "You MUST change the default value." );
+            ConfigServer::Logger::logfail( "Cannot enable CSF web interface. Setting $C{redl}UI_USER$C{greym} has default value $C{redl}'username'$C{end}" );
+            ConfigServer::Logger::loglabel( "You MUST change the default value." );
             $config{UI} = 0;
         }
         elsif ( $config{UI_PASS} eq "" or $config{UI_PASS} eq "password" )
         {
-            log_fail( "Cannot enable CSF web interface. Setting ${redl}UI_PASS${greym} has default value ${redl}'password'${end}" );
-            log_label( "You MUST change the default value." );
+            ConfigServer::Logger::logfail( "Cannot enable CSF web interface. Setting $C{redl}UI_PASS$C{greym} has default value $C{redl}'password'$C{end}" );
+            ConfigServer::Logger::loglabel( "You MUST change the default value." );
             $config{UI} = 0;
         }
         else
         {
-            log_pass( "${greend}CSF web interface running on port${greym} ${greenl}$config{UI_PORT}${end}" );
+            ConfigServer::Logger::logpass( "$C{greend}CSF web interface running on port$C{greym} $C{greenl}$config{UI_PORT}$C{end}" );
         }
     }
     else
     {
-        log_info( "CSF web interface disabled; skipping.${end}" );
+        ConfigServer::Logger::loginfo( "CSF web interface disabled; skipping.$C{end}" );
     }
 
     if ( $config{VPS} )
@@ -2229,7 +2085,7 @@ sub dostart {
             {
                 my $status = 0;
                 if (-e "/etc/pure-ftpd.conf") {
-                    my @conf = slurp("/etc/pure-ftpd.conf");
+                    my @conf = ConfigServer::Slurp::slurp("/etc/pure-ftpd.conf");
                     if (my @ls = grep {$_ =~ /^PassivePortRange\s+(\d+)\s+(\d+)/} @conf) {
                         if ($ls[0] =~ /^PassivePortRange\s+(\d+)\s+(\d+)/) {
                             if ($config{TCP_IN} !~ /\b$1:$2\b/) {$status = 1}
@@ -2239,7 +2095,7 @@ sub dostart {
                 }
                 elsif (-e "/etc/proftpd.conf")
                 {
-                    my @conf = slurp("/etc/proftpd.conf");
+                    my @conf = ConfigServer::Slurp::slurp("/etc/proftpd.conf");
                     if (my @ls = grep {$_ =~ /^PassivePorts\s+(\d+)\s+(\d+)/} @conf)
                     {
                         if ($ls[0] =~ /^PassivePorts\s+(\d+)\s+(\d+)/)
@@ -2268,7 +2124,7 @@ sub dostart {
 sub doadd
 {
     my ($ip,$comment) = split (/\s/,$input{argument},2);
-    my $checkip = checkip(\$ip);
+    my $checkip = ConfigServer::CheckIP::checkip(\$ip);
 
     &getethdev;
 
@@ -2288,13 +2144,13 @@ sub doadd
     }
 
     my $hit;
-    my @deny = slurp("/etc/csf/csf.deny");
+    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
     foreach my $line (@deny) {
         $line =~ s/$cleanreg//g;
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ip) {
             $hit = 1;
             last;
@@ -2307,10 +2163,10 @@ sub doadd
     }
 
     my $allowmatches;
-    my @allow = slurp("/etc/csf/csf.allow");
+    my @allow = ConfigServer::Slurp::slurp("/etc/csf/csf.allow");
     foreach my $line (@allow) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @allow,@incfile;
         }
     }
@@ -2319,7 +2175,7 @@ sub doadd
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ip) {
             $allowmatches = 1;
             last;
@@ -2333,7 +2189,7 @@ sub doadd
     @allow = split(/$slurpreg/,$text);
     chomp @allow;
     unless ($allowmatches) {
-        if ( $comment eq "" ) {$comment = "Manually allowed: ".iplookup($ip)}
+        if ( $comment eq "" ) {$comment = "Manually allowed: " . ConfigServer::LookUpIP::iplookup($ip)}
         print $ALLOW "$ip \# $comment - ".localtime(time)."\n";
         if ($config{TESTING}) {
             print "Adding $ip to csf.allow only while in TESTING mode (not iptables ACCEPT)\n";
@@ -2352,7 +2208,7 @@ sub doadd
 sub dodeny
 {
     my ($ip,$comment) 	= split (/\s/,$input{argument},2);
-    my $checkip 		= checkip(\$ip);
+    my $checkip 		= ConfigServer::CheckIP::checkip(\$ip);
 
     &getethdev;
 
@@ -2372,12 +2228,12 @@ sub dodeny
         return;
     }
 
-    my @allow = slurp("/etc/csf/csf.allow");
+    my @allow = ConfigServer::Slurp::slurp("/etc/csf/csf.allow");
     foreach my $line ( @allow )
     {
         if ( $line =~ /^Include\s*(.*)$/ )
         {
-            my @incfile = slurp( $1 );
+            my @incfile = ConfigServer::Slurp::slurp( $1 );
             push @allow,@incfile;
         }
     }
@@ -2387,14 +2243,14 @@ sub dodeny
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ip) {
             print "deny failed: $ip is in the allow file /etc/csf/csf.allow\n";
             return;
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ip)) {
@@ -2405,10 +2261,10 @@ sub dodeny
         }
     }
 
-    my @ignore = slurp("/etc/csf/csf.ignore");
+    my @ignore = ConfigServer::Slurp::slurp("/etc/csf/csf.ignore");
     foreach my $line (@ignore) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @ignore,@incfile;
         }
     }
@@ -2418,14 +2274,14 @@ sub dodeny
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ip) {
             print "deny failed: $ip is in the ignore file /etc/csf/csf.ignore\n";
             return;
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ip)) {
@@ -2437,12 +2293,12 @@ sub dodeny
     }
 
     my $denymatches;
-    my @deny = slurp("/etc/csf/csf.deny");
+    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
     foreach my $line (@deny)
     {
         if ($line =~ /^Include\s*(.*)$/)
         {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @deny,@incfile;
         }
     }
@@ -2453,7 +2309,7 @@ sub dodeny
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ip)
         {
             $denymatches = 1;
@@ -2504,7 +2360,7 @@ sub dodeny
 #				truncate ($TEMPIP, 0);
 #				foreach my $line (@data) {
 #					my ($oip,undef,undef,undef) = split(/\|/,$line,4);
-#					checkip(\$oip);
+#					ConfigServer::CheckIP::checkip(\$oip);
 #					if ($oip eq $kip) {next}
 #					print $TEMPIP "$line\n";
 #				}
@@ -2513,7 +2369,7 @@ sub dodeny
 
         }
 
-        if ( $comment eq "" ) {$comment = "Manually denied: ".iplookup($ip)}
+        if ( $comment eq "" ) {$comment = "Manually denied: " . ConfigServer::LookUpIP::iplookup($ip)}
         print $DENY "$ip \# $comment - ".localtime(time)."\n";
 
         if ($config{TESTING}) {
@@ -2534,7 +2390,7 @@ sub dodeny
 sub dokill {
     my $ip = $input{argument};
     my $is_ip = 0;
-    if (checkip(\$ip)) {$is_ip = 1}
+    if (ConfigServer::CheckIP::checkip(\$ip)) {$is_ip = 1}
 
     if (!$is_ip and !(($ip =~ /:|\|/) and ($ip =~ /=/))) {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
@@ -2559,7 +2415,7 @@ sub dokill {
             $ipmatch = $1;
             if ($ipd =~ /(\/\d+)$/) {$ipmatch .= $1}
         }
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if (uc $ip eq uc $ipmatch) {
             if ($commentd =~ /do not delete/i) {
                 print "csf: $ip set as \"do not delete\" - not removed\n";
@@ -2635,7 +2491,7 @@ sub doakill
 {
     my $ip = $input{argument};
 
-    if (!checkip(\$ip) and !(($ip =~ /:|\|/) and ($ip =~ /=/)))
+    if (!ConfigServer::CheckIP::checkip(\$ip) and !(($ip =~ /:|\|/) and ($ip =~ /=/)))
     {
         print "[$ip] is not a valid PUBLIC IP/CIDR\n";
         return;
@@ -2656,7 +2512,7 @@ sub doakill
     {
         $line =~ s/$cleanreg//g;
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if (uc $ipd eq uc $ip) {
             print "Removing rule...\n";
             &linefilter($ipd, "allow", "", 1);
@@ -2684,10 +2540,10 @@ sub dohelp
 {
     my $control_pnl = ConfigServer::Config->getCodename( );
 
-    log_label   ( "" );
-    log_info	( "${yellowd}ConfigServer Security & Firewall" );
-    log_label	( "${greenl}v${version}${bluel} (${control_pnl}) ${end}" );
-    log_label	( "" );
+    ConfigServer::Logger::loglabel   ( "" );
+    ConfigServer::Logger::loginfo	( "$C{yellowd}ConfigServer Security & Firewall" );
+    ConfigServer::Logger::loglabel	( "$C{greenl}v${version}$C{bluel} (${control_pnl}) $C{end}" );
+    ConfigServer::Logger::loglabel	( "" );
 
     open ( my $IN, "<", "/usr/local/csf/lib/csf.help" );
     flock ($IN, LOCK_SH);
@@ -2773,10 +2629,10 @@ sub doportfilters {
     if ($config{DROP_LOGGING}) {$dropin = "LOGDROPIN"}
     if ($config{DROP_LOGGING}) {$dropout = "LOGDROPOUT"}
 
-    my @entries = slurp("/etc/csf/csf.sips");
+    my @entries = ConfigServer::Slurp::slurp("/etc/csf/csf.sips");
     foreach my $line (@entries) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @entries,@incfile;
         }
     }
@@ -2785,7 +2641,7 @@ sub doportfilters {
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ip,$comment) = split (/\s/,$line,2);
-        my $iptype = checkip(\$ip);
+        my $iptype = ConfigServer::CheckIP::checkip(\$ip);
         if ($iptype == 4) {
             &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -A LOCALINPUT $ethdevin -d $ip -j $dropin");
             &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -A LOCALOUTPUT $ethdevout -s $ip -j $dropout");
@@ -2813,7 +2669,7 @@ sub doportfilters {
         }
         if (-e "/var/lib/csf/csf.gdeny") {
             if ($config{FASTSTART}) {$faststart = 1}
-            foreach my $line (slurp("/var/lib/csf/csf.gdeny")) {
+            foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.gdeny")) {
                 $line =~ s/$cleanreg//g;
                 if ($line =~ /^(\s|\#|$)/) {next}
                 my ($ip,$comment) = split (/\s/,$line,2);
@@ -2829,10 +2685,10 @@ sub doportfilters {
         }
     }
 
-    my @deny = slurp("/etc/csf/csf.deny");
+    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
     foreach my $line (@deny) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @deny,@incfile;
         }
     }
@@ -2874,7 +2730,7 @@ sub doportfilters {
         my @newdata;
         foreach my $line (@data) {
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            my $iptype = checkip(\$ip);
+            my $iptype = ConfigServer::CheckIP::checkip(\$ip);
             if ($iptype == 6 and !$config{IPV6}) {next}
             if ((((time - $time) < $timeout) and $iptype) or ($message =~ /\(CF:([^\)]+)\)/)) {
                 if ($inout =~ /in/) {
@@ -2939,7 +2795,7 @@ sub doportfilters {
         my @newdata;
         foreach my $line (@data) {
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            my $iptype = checkip(\$ip);
+            my $iptype = ConfigServer::CheckIP::checkip(\$ip);
             if ($iptype == 6 and !$config{IPV6}) {next}
             if ((((time - $time) < $timeout) and $iptype) or ($message =~ /\(CF:([^\)]+)\)/)) {
                 if ($inout =~ /in/) {
@@ -3004,7 +2860,7 @@ sub doportfilters {
         }
         if (-e "/var/lib/csf/csf.gallow") {
             if ($config{FASTSTART}) {$faststart = 1}
-            foreach my $line (slurp("/var/lib/csf/csf.gallow")) {
+            foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.gallow")) {
                 $line =~ s/$cleanreg//g;
                 if ($line =~ /^(\s|\#|$)/) {next}
                 my ($ip,$comment) = split (/\s/,$line,2);
@@ -3035,7 +2891,7 @@ sub doportfilters {
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3044,16 +2900,16 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
                     }
                     &ipsetrestore("cc_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             if ($config{CC_DROP_CIDR} > 0 and $config{CC_DROP_CIDR} < 33) {
                                 my ($drop_ip,$drop_cidr) = split(/\//,$ip);
                                 if ($drop_cidr eq "") {$drop_cidr = "32"}
@@ -3068,20 +2924,20 @@ sub doportfilters {
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
                     }
                     &ipsetrestore("cc_6_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} $verbose -A CC_ALLOW -s $ip -j $accept");
                         }
                     }
@@ -3107,7 +2963,7 @@ sub doportfilters {
             }
         }
         if (-e "/var/lib/csf/csf.tempdyn") {
-            foreach my $line (slurp("/var/lib/csf/csf.tempdyn")) {
+            foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.tempdyn")) {
                 $line =~ s/$cleanreg//g;
                 if ($line =~ /^(\s|\#|$)/) {next}
                 my ($ip,$comment) = split (/\s/,$line,2);
@@ -3134,7 +2990,7 @@ sub doportfilters {
         }
         if (-e "/var/lib/csf/csf.tempgdyn") {
             if ($config{FASTSTART}) {$faststart = 1}
-            foreach my $line (slurp("/var/lib/csf/csf.tempgdyn")) {
+            foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.tempgdyn")) {
                 $line =~ s/$cleanreg//g;
                 if ($line =~ /^(\s|\#|$)/) {next}
                 my ($ip,$comment) = split (/\s/,$line,2);
@@ -3150,10 +3006,10 @@ sub doportfilters {
         }
     }
 
-    my @allow = slurp("/etc/csf/csf.allow");
+    my @allow = ConfigServer::Slurp::slurp("/etc/csf/csf.allow");
     foreach my $line (@allow) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @allow,@incfile;
         }
     }
@@ -3202,12 +3058,12 @@ sub doportfilters {
             {
                 undef @ipset;
                 my @ipset6;
-                foreach my $line (slurp("/var/lib/csf/csf.block.$name"))
+                foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.block.$name"))
                 {
                     $line =~ s/$cleanreg//g;
                     if ($line =~ /^(\s|\#|$)/) {next}
                     my ($ip,$comment) = split (/\s/,$line,2);
-                    my $iptype = checkip(\$ip);
+                    my $iptype = ConfigServer::CheckIP::checkip(\$ip);
                     if ($iptype == 4)
                     {
                         push @ipset,"add -exist bl_$name $ip";
@@ -3226,11 +3082,11 @@ sub doportfilters {
             else
             {
                 if ($config{FASTSTART}) {$faststart = 1}
-                foreach my $line (slurp("/var/lib/csf/csf.block.$name")) {
+                foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/csf.block.$name")) {
                     $line =~ s/$cleanreg//g;
                     if ($line =~ /^(\s|\#|$)/) {next}
                     my ($ip,$comment) = split (/\s/,$line,2);
-                    my $iptype = checkip(\$ip);
+                    my $iptype = ConfigServer::CheckIP::checkip(\$ip);
                     if ($iptype == 4) {
                         &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -A $name -s $ip -j $drop");
                     }
@@ -3277,10 +3133,10 @@ sub doportfilters {
         print $SMTPAUTH "\"::1\"\n";
         print $SMTPAUTH "\"::1/128\"\n";
         if (-e "/etc/csf/csf.smtpauth") {
-            my @entries = slurp("/etc/csf/csf.smtpauth");
+            my @entries = ConfigServer::Slurp::slurp("/etc/csf/csf.smtpauth");
             foreach my $line (@entries) {
                 if ($line =~ /^Include\s*(.*)$/) {
-                    my @incfile = slurp($1);
+                    my @incfile = ConfigServer::Slurp::slurp($1);
                     push @entries,@incfile;
                 }
             }
@@ -3289,7 +3145,7 @@ sub doportfilters {
                 if ($line eq "") {next}
                 if ($line =~ /^\s*\#|Include/) {next}
                 my ($ip,undef) = split (/\s/,$line,2);
-                my $status = checkip(\$ip);
+                my $status = ConfigServer::CheckIP::checkip(\$ip);
                 if ($status == 4) {print $SMTPAUTH "$ip\n"}
                 elsif ($status == 6) {print $SMTPAUTH "\"$ip\"\n"}
             }
@@ -3298,7 +3154,7 @@ sub doportfilters {
             $cc = lc $cc;
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 print $SMTPAUTH "\n# IPv4 addresses for [".uc($cc)."]:\n";
-                foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                     $line =~ s/$cleanreg//g;
                     if ($line =~ /^(\s|\#|$)/) {next}
                     my ($ip,undef) = split (/\s/,$line,2);
@@ -3307,18 +3163,18 @@ sub doportfilters {
                         if ($drop_cidr eq "") {$drop_cidr = "32"}
                         if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                     }
-                    my $status = cccheckip(\$ip);
+                    my $status = ConfigServer::CheckIP::cccheckip(\$ip);
                     if ($status == 4) {print $SMTPAUTH "$ip\n"}
                     elsif ($status == 6) {print $SMTPAUTH "\"$ip\"\n"}
                 }
             }
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 print $SMTPAUTH "\n# IPv6 addresses for [".uc($cc)."]:\n";
-                foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                     $line =~ s/$cleanreg//g;
                     if ($line =~ /^(\s|\#|$)/) {next}
                     my ($ip,undef) = split (/\s/,$line,2);
-                    my $status = cccheckip(\$ip);
+                    my $status = ConfigServer::CheckIP::cccheckip(\$ip);
                     if ($status == 4) {print $SMTPAUTH "$ip\n"}
                     elsif ($status == 6) {print $SMTPAUTH "\"$ip\"\n"}
                 }
@@ -3345,7 +3201,7 @@ sub doportfilters {
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3354,12 +3210,12 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
                     }
                     &ipsetrestore("cc_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3368,7 +3224,7 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                                 &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -I CC_DENY -s $ip -j $drop");
                         }
                     }
@@ -3378,20 +3234,20 @@ sub doportfilters {
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
                     }
                     &ipsetrestore("cc_6_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                                 &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} $verbose -I CC_DENY -s $ip -j $drop");
                         }
                     }
@@ -3423,7 +3279,7 @@ sub doportfilters {
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3432,7 +3288,7 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             push @ipset,"add -exist cc_$cc $ip";
                             $cnt++;
                         }
@@ -3440,11 +3296,11 @@ sub doportfilters {
                     &ipsetrestore("cc_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             if ($config{CC_DROP_CIDR} > 0 and $config{CC_DROP_CIDR} < 33) {
                                 my ($drop_ip,$drop_cidr) = split(/\//,$ip);
                                 if ($drop_cidr eq "") {$drop_cidr = "32"}
@@ -3460,11 +3316,11 @@ sub doportfilters {
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             push @ipset,"add -exist cc_6_$cc $ip";
                             $cnt6++;
                         }
@@ -3472,11 +3328,11 @@ sub doportfilters {
                     &ipsetrestore("cc_6_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} $verbose -A CC_ALLOWF -s $ip -j RETURN");
                             $cnt6++;
                         }
@@ -3552,7 +3408,7 @@ sub doportfilters {
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3561,16 +3417,16 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
                     }
                     &ipsetrestore("cc_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             if ($config{CC_DROP_CIDR} > 0 and $config{CC_DROP_CIDR} < 33) {
                                 my ($drop_ip,$drop_cidr) = split(/\//,$ip);
                                 if ($drop_cidr eq "") {$drop_cidr = "32"}
@@ -3586,20 +3442,20 @@ sub doportfilters {
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
                     }
                     &ipsetrestore("cc_6_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} $verbose -A CC_ALLOWP -s $ip -j CC_ALLOWPORTS");
                             $cnt++;
                         }
@@ -3653,7 +3509,7 @@ sub doportfilters {
             if (-e "/var/lib/csf/zone/$cc.zone") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
@@ -3662,16 +3518,16 @@ sub doportfilters {
                             if ($drop_cidr eq "") {$drop_cidr = "32"}
                             if ($drop_cidr > $config{CC_DROP_CIDR}) {next}
                         }
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_$cc $ip"}
                     }
                     &ipsetrestore("cc_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             if ($config{CC_DROP_CIDR} > 0 and $config{CC_DROP_CIDR} < 33) {
                                 my ($drop_ip,$drop_cidr) = split(/\//,$ip);
                                 if ($drop_cidr eq "") {$drop_cidr = "32"}
@@ -3687,20 +3543,20 @@ sub doportfilters {
             if ($config{CC6_LOOKUPS} and -e "/var/lib/csf/zone/$cc.zone6") {
                 if ($config{LF_IPSET}) {
                     undef @ipset;
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {push @ipset,"add -exist cc_6_$cc $ip"}
                     }
                     &ipsetrestore("cc_6_$cc");
                 } else {
                     if ($config{FASTSTART}) {$faststart = 1}
-                    foreach my $line (slurp("/var/lib/csf/zone/$cc.zone6")) {
+                    foreach my $line (ConfigServer::Slurp::slurp("/var/lib/csf/zone/$cc.zone6")) {
                         $line =~ s/$cleanreg//g;
                         if ($line =~ /^(\s|\#|$)/) {next}
                         my ($ip,undef) = split (/\s/,$line,2);
-                        if (cccheckip(\$ip)) {
+                        if (ConfigServer::CheckIP::cccheckip(\$ip)) {
                             &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} $verbose -A CC_DENYP -s $ip -j CC_DENYPORTS");
                             $cnt++;
                         }
@@ -3743,11 +3599,11 @@ sub doportfilters {
     if ($config{PORTFLOOD}) {
         my $maxrecent = 20;
         if (-e "/sys/module/ipt_recent/parameters/ip_pkt_list_tot") {
-            my @new = slurp("/sys/module/ipt_recent/parameters/ip_pkt_list_tot");
+            my @new = ConfigServer::Slurp::slurp("/sys/module/ipt_recent/parameters/ip_pkt_list_tot");
             if ($new[0] > 1) {$maxrecent = $new[0]}
         }
         if (-e "/sys/module/xt_recent/parameters/ip_pkt_list_tot") {
-            my @new = slurp("/sys/module/xt_recent/parameters/ip_pkt_list_tot");
+            my @new = ConfigServer::Slurp::slurp("/sys/module/xt_recent/parameters/ip_pkt_list_tot");
             if ($new[0] > 1) {$maxrecent = $new[0]}
         }
         foreach my $portflood (split(/\,/,$config{PORTFLOOD})) {
@@ -4083,10 +3939,10 @@ sub doportfilters {
 
     if (-e "/etc/csf/csf.redirect") {
         my $dnat = 0;
-        my @entries = slurp("/etc/csf/csf.redirect");
+        my @entries = ConfigServer::Slurp::slurp("/etc/csf/csf.redirect");
         foreach my $line (@entries) {
             if ($line =~ /^Include\s*(.*)$/) {
-                my @incfile = slurp($1);
+                my @incfile = ConfigServer::Slurp::slurp($1);
                 push @entries,@incfile;
             }
         }
@@ -4097,9 +3953,9 @@ sub doportfilters {
             my ($redirect,$comment) = split (/\s/,$line,2);
             my ($ipx,$porta,$ipy,$portb,$proto) = split (/\|/,$redirect);
             unless ($proto eq "tcp" or $proto eq "udp") {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$proto]): [$line]")}
-            unless ($ipx eq "*" or checkip(\$ipx)) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$ipx]): [$line]")}
+            unless ($ipx eq "*" or ConfigServer::CheckIP::checkip(\$ipx)) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$ipx]): [$line]")}
             unless ($porta eq "*" or $porta > 0 or $porta < 65536) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$porta]): [$line]")}
-            unless ($ipy eq "*" or checkip(\$ipy)) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$ipy]): [$line]")}
+            unless ($ipy eq "*" or ConfigServer::CheckIP::checkip(\$ipy)) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$ipy]): [$line]")}
             unless ($portb eq "*" or $portb > 0 or $portb < 65536) {&error(__LINE__,"csf: Incorrect csf.redirect  setting ([$portb]): [$line]")}
             if ($ipy eq "*") {
                 if ($ipx eq "*") {&syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -t nat -A PREROUTING $ethdevin -p $proto --dport $porta -j REDIRECT --to-ports $portb")}
@@ -4171,7 +4027,7 @@ sub dodisable {
     ConfigServer::Service::stoplfd();
     &dostop(0);
 
-    log_pass( "CSF and LFD have been ${redl}disabled${greym}! Use ${greend}'csf -e'${greym} to re-enable${end}" );
+    ConfigServer::Logger::logpass( "CSF and LFD have been $C{redl}disabled$C{greym}! Use $C{greend}'csf -e'$C{greym} to re-enable$C{end}" );
 
     return;
 }
@@ -4182,7 +4038,7 @@ sub doenable
 {
     unless (-e "/etc/csf/csf.disable")
     {
-        log_fail( "CSF and LFD are not ${redl}disabled${greym}!${end}" );
+        ConfigServer::Logger::logfail( "CSF and LFD are not $C{redl}disabled$C{greym}!$C{end}" );
         exit 0;
     }
 
@@ -4223,7 +4079,7 @@ sub doenable
         close ($CONF) or &error(__LINE__,"Could not close /usr/local/directadmin/data/admin/services.status: $!");
     }
 
-    log_pass( "CSF and LFD have been ${greenl}enabled${greym}! Use ${greenl}'csf -x'${greym} to disable${end}" );
+    ConfigServer::Logger::logpass( "CSF and LFD have been $C{greenl}enabled$C{greym}! Use $C{greenl}'csf -x'$C{greym} to disable$C{end}" );
 
     return;
 }
@@ -4232,7 +4088,7 @@ sub doenable
 # start crontab
 sub crontab {
     my $act = shift;
-    my @crontab = slurp("/etc/crontab");
+    my @crontab = ConfigServer::Slurp::slurp("/etc/crontab");
     my $hit = 0;
     my @newcrontab;
     foreach my $line (@crontab) {
@@ -4432,7 +4288,7 @@ sub linefilter
     my $localout 	= "ALLOWOUT";
     my $inadd 		= "-I";
 
-    #log_warn( "linefilter: Started line [ $line ]" );
+    #ConfigServer::Logger::logwarn( "linefilter: Started line [ $line ]" );
 
     if ($ad eq "deny")
     {
@@ -4463,7 +4319,7 @@ sub linefilter
     if ($line =~ /^Include/) {return}
     if ($line eq "") {return}
 
-    my $checkip 	= checkip(\$line);
+    my $checkip 	= ConfigServer::CheckIP::checkip(\$line);
     my $iptables 	= $config{IPTABLES};
     my $ipv4 		= 1;
     my $ipv6 		= 0;
@@ -4655,15 +4511,17 @@ sub linefilter
     }
     return;
 }
-# end linefilter
-###############################################################################
-# start autoupdates
+
 sub autoupdates
 {
     my $hour 		= int (rand(24));
     my $minutes 	= int (rand(60));
 
-    unless (-d "/etc/cron.d") {mkdir "/etc/cron.d"}
+    unless (-d "/etc/cron.d")
+    {
+        mkdir "/etc/cron.d";
+        chmod( 0755, "/etc/cron.d" );
+    }
     open (my $OUT,">", "/etc/cron.d/csf_update") or &error(__LINE__,"Could not create /etc/cron.d/csf_update: $!");
     flock ($OUT, LOCK_EX) or &error(__LINE__,"Could not lock /etc/cron.d/csf_update: $!");
     print $OUT <<END;
@@ -4673,9 +4531,7 @@ END
     close ($OUT);
     return;
 }
-# end autoupdates
-###############################################################################
-# start doupdate
+
 
 # #
 #	License › Verify
@@ -4692,7 +4548,7 @@ sub license_verify_background
         config      =>  \%config,
     );
 
-    log_info( "Verifying sponsor license" )
+    ConfigServer::Logger::loginfo( "Verifying sponsor license" )
         if $started;
 
     return;
@@ -4733,7 +4589,7 @@ sub doupdate
         my ($status, $text) = $urlget->urlget($url);
         if ( $status )
         {
-            log_fail( "An error occurred performing the CSF update: ${redl}" . ConfigServer::Secrets::redact_obj_str( $text ) . "${greym}${end}" );
+            ConfigServer::Logger::logfail( "An error occurred performing the CSF update: $C{redl}" . ConfigServer::Secrets::redact_obj_str( $text ) . "$C{greym}$C{end}" );
             exit 1;
         }
 
@@ -4773,7 +4629,7 @@ sub doupdate
 
             unless ( $force )
             {
-                log_info( "Updating CSF from ${bluel}${version}${greym} to ${bluel}${actv}${end}" );
+                ConfigServer::Logger::loginfo( "Updating CSF from $C{bluel}${version}$C{greym} to $C{bluel}${actv}$C{end}" );
             }
 
             if ( -e "/usr/src/csf.tgz" )
@@ -4781,7 +4637,7 @@ sub doupdate
                 unlink( "/usr/src/csf.tgz" ) or die $!;
             }
 
-            log_info( "Preparing to get newest CSF package${end}" );
+            ConfigServer::Logger::loginfo( "Preparing to get newest CSF package$C{end}" );
 
             my $url = "https://$config{DOWNLOADSERVER}/csf.tgz";
             if ( $config{URLGET} == 1 )
@@ -4794,16 +4650,16 @@ sub doupdate
 
             if ( $insiders )
             {
-                log_info( "Using ${bluel}Insiders Channel${greym} to download update${end}" );
+                ConfigServer::Logger::loginfo( "Using $C{bluel}Insiders Channel$C{greym} to download update$C{end}" );
             }
             else
             {
-                log_info( "Using ${bluel}Stable Channel${greym} to download update${end}" );
+                ConfigServer::Logger::loginfo( "Using $C{bluel}Stable Channel$C{greym} to download update$C{end}" );
             }
 
             my $url_log = ConfigServer::License::url_redact( $url );
 
-            log_info( "Downloading CSF update from ${bluel}${url_log}${end}" );
+            ConfigServer::Logger::loginfo( "Downloading CSF update from $C{bluel}${url_log}$C{end}" );
 
             my ( $status, $text ) = $urlget->urlget( $url, "/usr/src/csf.tgz" );
 
@@ -4813,7 +4669,7 @@ sub doupdate
 
             if ( $status )
             {
-                log_fail( "Could not download the CSF update, nothing was changed: ${bluel}" . ConfigServer::Secrets::redact_obj_str( $text ) . "${end}" );
+                ConfigServer::Logger::logfail( "Could not download the CSF update, nothing was changed: $C{bluel}" . ConfigServer::Secrets::redact_obj_str( $text ) . "$C{end}" );
                 unlink( "/usr/src/csf.tgz" );
                 exit 1;
             }
@@ -4824,7 +4680,7 @@ sub doupdate
 
             if ( ! -s "/usr/src/csf.tgz" )
             {
-                log_fail( "The downloaded CSF update is missing or empty; nothing was changed.${end}" );
+                ConfigServer::Logger::logfail( "The downloaded CSF update is missing or empty; nothing was changed.$C{end}" );
                 unlink( "/usr/src/csf.tgz" );
                 exit 1;
             }
@@ -4835,7 +4691,7 @@ sub doupdate
 
             if ( system( "tar -tzf /usr/src/csf.tgz >/dev/null 2>&1" ) != 0 )
             {
-                log_fail( "The downloaded CSF update is not a valid .tgz archive; nothing was changed. ${end}" );
+                ConfigServer::Logger::logfail( "The downloaded CSF update is not a valid .tgz archive; nothing was changed. $C{end}" );
                 unlink( "/usr/src/csf.tgz" );
                 exit 1;
             }
@@ -4847,35 +4703,35 @@ sub doupdate
 
             if ( -s "/usr/src/csf.tgz" )
             {
-                log_info( "Unpacking new CSF package ${bluel}/usr/src/csf.tgz${end}" );
+                ConfigServer::Logger::loginfo( "Unpacking new CSF package $C{bluel}/usr/src/csf.tgz$C{end}" );
                 if ( system( "cd /usr/src && tar -xzf csf.tgz && cd csf && sh install.sh" ) != 0 )
                 {
-                    log_fail( "The CSF update could not be installed; services were not restarted${end}" );
+                    ConfigServer::Logger::logfail( "The CSF update could not be installed; services were not restarted$C{end}" );
                     exit 1;
                 }
 
-                log_info( "Performing housekeeping on temp files${end}" );
+                ConfigServer::Logger::loginfo( "Performing housekeeping on temp files$C{end}" );
                 system("rm -Rfv /usr/src/csf*");
 
-                log_info( "Please wait, restarting CSF and LFD services${end}" );
+                ConfigServer::Logger::loginfo( "Please wait, restarting CSF and LFD services$C{end}" );
                 system("/usr/sbin/csf -r");
                 ConfigServer::Service::restartlfd();
 
-                log_pass( "Update complete! View changelog at ${bluel}https://$config{DOWNLOADSERVER}/csf/changelog.txt${end}" );
+                ConfigServer::Logger::logpass( "Update complete! View changelog at $C{bluel}https://$config{DOWNLOADSERVER}/csf/changelog.txt$C{end}" );
             }
         }
         else
         {
             if (-t STDOUT)
             {
-                log_warn( "You are already running the latest CSF version: ${yellowl}${version}${end}" );
+                ConfigServer::Logger::logwarn( "You are already running the latest CSF version: $C{yellowl}${version}$C{end}" );
             } ##no critic
         }
     }
     else
     {
-        log_fail( "Unable to verify the latest version of CSF at this time.${end}" );
-        log_label( "Reach out to the development team if this error continues" );
+        ConfigServer::Logger::logfail( "Unable to verify the latest version of CSF at this time.$C{end}" );
+        ConfigServer::Logger::loglabel( "Reach out to the development team if this error continues" );
     }
 
     return;
@@ -4937,14 +4793,14 @@ sub docheck
 
         if ( $newer )
         {
-            log_info( "${bgYellowDark} A newer version of CSF is available! ${end}" );
-            log_label( "Current: ${bluel}v${version}" );
-            log_label( "Available: ${greenl}v${actv}" );
+            ConfigServer::Logger::loginfo( "$C{bgYellowDark} A newer version of CSF is available! $C{end}" );
+            ConfigServer::Logger::loglabel( "Current: $C{bluel}v${version}" );
+            ConfigServer::Logger::loglabel( "Available: $C{greenl}v${actv}" );
         }
         else
         {
-            log_pass( "${bgBlueDark} You are already running the latest version! ${end}" );
-            log_label( "Current: ${bluel}v${version}" );
+            ConfigServer::Logger::logpass( "$C{bgBlueDark} You are already running the latest version! $C{end}" );
+            ConfigServer::Logger::loglabel( "Current: $C{bluel}v${version}" );
         }
     }
     else
@@ -4958,8 +4814,8 @@ sub docheck
 ###############################################################################
 # start doiplookup
 sub doiplookup {
-    if (checkip(\$input{argument})) {
-        print iplookup($input{argument})."\n";
+    if (ConfigServer::CheckIP::checkip(\$input{argument})) {
+        print ConfigServer::LookUpIP::iplookup($input{argument})."\n";
     } else {
         print "lookup failed: [$input{argument}] is not a valid PUBLIC IP\n";
     }
@@ -4970,7 +4826,7 @@ sub doiplookup {
 # start dogrep
 sub dogrep {
     my $ipmatch = $input{argument};
-    checkip(\$ipmatch);
+    ConfigServer::CheckIP::checkip(\$ipmatch);
     my $ipstring = quotemeta($ipmatch);
     my $mhit = 0;
     my $head = 0;
@@ -5006,14 +4862,14 @@ $table, $chain, $rest
             $hit = 1;
         } else {
             if (($source =~ /\//) and ($source ne "0.0.0.0/0")) {
-                if (checkip(\$source)) {
+                if (ConfigServer::CheckIP::checkip(\$source)) {
                     my $cidr = Net::CIDR::Lite->new;
                     eval {local $SIG{__DIE__} = undef; $cidr->add($source)};
                     if ($cidr->find($ipmatch)) {$hit = 1}
                 }
             }
             if (!$hit and ($destination =~ /\//) and ($destination ne "0.0.0.0/0")) {
-                if (checkip(\$destination)) {
+                if (ConfigServer::CheckIP::checkip(\$destination)) {
                     my $cidr = Net::CIDR::Lite->new;
                     eval {local $SIG{__DIE__} = undef; $cidr->add($destination)};
                     if ($cidr->find($ipmatch)) {$hit = 1}
@@ -5032,7 +4888,7 @@ $table, $chain, $rest
         print "No matches found for $ipmatch in iptables\n";
     }
 
-    if ($config{LF_IPSET} and checkip(\$ipmatch)) {
+    if ($config{LF_IPSET} and ConfigServer::CheckIP::checkip(\$ipmatch)) {
         print "\n";
         my $mhit = 0;
         my $head = 0;
@@ -5153,14 +5009,14 @@ $table, $chain, $rest
                 $hit = 1;
             } else {
                 if (($source =~ /\//) and ($source ne "::/0")) {
-                    if (checkip(\$source)) {
+                    if (ConfigServer::CheckIP::checkip(\$source)) {
                         my $cidr = Net::CIDR::Lite->new;
                         eval {local $SIG{__DIE__} = undef; $cidr->add($source)};
                         if ($cidr->find($ipmatch)) {$hit = 1}
                     }
                 }
                 if (!$hit and ($destination =~ /\//) and ($destination ne "::/0")) {
-                    if (checkip(\$destination)) {
+                    if (ConfigServer::CheckIP::checkip(\$destination)) {
                         my $cidr = Net::CIDR::Lite->new;
                         eval {local $SIG{__DIE__} = undef; $cidr->add($destination)};
                         if ($cidr->find($ipmatch)) {$hit = 1}
@@ -5187,13 +5043,13 @@ $table, $chain, $rest
     chomp @tempallow;
     foreach my $line (@tempallow) {
         my ($time,$ipd,$port,$inout,$timeout,$message) = split(/\|/,$line);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ipmatch) {
             print "\nTemporary Allows: IP:$ipd Port:$port Dir:$inout TTL:$timeout ($message)\n";
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ipmatch)) {
@@ -5202,10 +5058,10 @@ $table, $chain, $rest
             }
         }
     }
-    my @allow = slurp("/etc/csf/csf.allow");
+    my @allow = ConfigServer::Slurp::slurp("/etc/csf/csf.allow");
     foreach my $line (@allow) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @allow,@incfile;
         }
     }
@@ -5214,13 +5070,13 @@ $table, $chain, $rest
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ipmatch) {
             print "\ncsf.allow: $line\n";
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ipmatch)) {
@@ -5236,13 +5092,13 @@ $table, $chain, $rest
     chomp @tempdeny;
     foreach my $line (@tempdeny) {
         my ($time,$ipd,$port,$inout,$timeout,$message) = split(/\|/,$line);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ipmatch) {
             print "\nTemporary Blocks: IP:$ipd Port:$port Dir:$inout TTL:$timeout ($message)\n";
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ipmatch)) {
@@ -5251,10 +5107,10 @@ $table, $chain, $rest
             }
         }
     }
-    my @deny = slurp("/etc/csf/csf.deny");
+    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
     foreach my $line (@deny) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @deny,@incfile;
         }
     }
@@ -5263,13 +5119,13 @@ $table, $chain, $rest
         if ($line eq "") {next}
         if ($line =~ /^\s*\#|Include/) {next}
         my ($ipd,$commentd) = split (/\s/,$line,2);
-        checkip(\$ipd);
+        ConfigServer::CheckIP::checkip(\$ipd);
         if ($ipd eq $ipmatch) {
             print "\ncsf.deny: $line\n";
         }
         elsif ($ipd =~ /(.*\/\d+)/) {
             my $cidrhit = $1;
-            if (checkip(\$cidrhit)) {
+            if (ConfigServer::CheckIP::checkip(\$cidrhit)) {
                 my $cidr = Net::CIDR::Lite->new;
                 eval {local $SIG{__DIE__} = undef; $cidr->add($cidrhit)};
                 if ($cidr->find($ipmatch)) {
@@ -5375,7 +5231,7 @@ sub dotempdeny
         else 						{ $timeout = $secs }
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -5408,12 +5264,12 @@ sub dotempdeny
     $comment =~ s/\-d\s*in//ig;
     $comment =~ s/\-p\s*[\w\,\*\;]+//ig;
     $comment =~ s/^\s*|\s*$//g;
-    if ( $comment eq "" ) {$comment = "Manually added: ".iplookup($ip)}
+    if ( $comment eq "" ) {$comment = "Manually added: " . ConfigServer::LookUpIP::iplookup($ip)}
 
-    my @deny = slurp("/etc/csf/csf.deny");
+    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
     foreach my $line (@deny) {
         if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @deny,@incfile;
         }
     }
@@ -5520,7 +5376,7 @@ sub dotempallow
         else 						{ $timeout = $secs }
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -5550,14 +5406,14 @@ sub dotempallow
     $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
     $comment 		=~ s/^\s*|\s*$//g;
     
-    if ( $comment eq "" ) { $comment = "Manually added: " . iplookup( $ip ) }
+    if ( $comment eq "" ) { $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
 
-    my @allow = slurp( "/etc/csf/csf.allow" );
+    my @allow = ConfigServer::Slurp::slurp( "/etc/csf/csf.allow" );
     foreach my $line (@allow)
     {
         if ($line =~ /^Include\s*(.*)$/)
         {
-            my @incfile = slurp($1);
+            my @incfile = ConfigServer::Slurp::slurp($1);
             push @allow,@incfile;
         }
     }
@@ -5651,7 +5507,7 @@ sub dotemprm
         return;
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -5824,7 +5680,7 @@ sub dotemprmd
         return;
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -5930,7 +5786,7 @@ sub dotemprma
         return;
     }
 
-    my $iptype = checkip( \$ip );
+    my $iptype = ConfigServer::CheckIP::checkip( \$ip );
     if ( !$iptype )
     {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
@@ -6029,7 +5885,7 @@ sub dotempf {
         foreach my $line (@data) {
             if ($line eq "") {next}
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            my $iptype = checkip(\$ip);
+            my $iptype = ConfigServer::CheckIP::checkip(\$ip);
             if ($iptype == 6 and !$config{IPV6}) {next}
             my $dropin = $config{DROP};
             my $dropout = $config{DROP_OUT};
@@ -6098,7 +5954,7 @@ sub dotempf {
         foreach my $line (@data) {
             if ($line eq "") {next}
             my ($time,$ip,$port,$inout,$timeout,$message) = split(/\|/,$line);
-            my $iptype = checkip(\$ip);
+            my $iptype = ConfigServer::CheckIP::checkip(\$ip);
             if ($iptype == 6 and !$config{IPV6}) {next}
             if ($inout =~ /in/) {
                 if ($port) {
@@ -6170,7 +6026,7 @@ sub dotrace {
         return;
     }
 
-    my $checkip = checkip(\$ip);
+    my $checkip = ConfigServer::CheckIP::checkip(\$ip);
     unless ($checkip) {
         print "csf: [$ip] is not a valid PUBLIC IP\n";
         return;
@@ -6219,10 +6075,10 @@ sub domessenger {
     my $delete = shift;
     my $ports = shift;
     if ($ports eq "") {$ports = "$config{MESSENGER_HTTPS_IN},$config{MESSENGER_HTML_IN},$config{MESSENGER_TEXT_IN}"}
-    my $iptype = checkip(\$ip);
+    my $iptype = ConfigServer::CheckIP::checkip(\$ip);
 
     if ($config{CC_MESSENGER_ALLOW} or $config{CC_MESSENGER_DENY}) {
-        my ($cc,$asn) = iplookup($ip,1);
+        my ($cc,$asn) = ConfigServer::LookUpIP::iplookup($ip,1);
         ($asn,undef) = split(/\s+/,$asn);
 
         if ($config{CC_MESSENGER_ALLOW}) {
@@ -6395,7 +6251,7 @@ sub doprofile {
         print "Configuration Profiles\n";
         print "======================\n";
         foreach my $profile (@profiles) {
-            my ($file, undef) = fileparse($profile);
+            my ($file, undef) = File::Basename::fileparse($profile);
             $file =~ s/\.conf$//;
             print "$file\n";
         }
@@ -6404,7 +6260,7 @@ sub doprofile {
         print "Configuration Backups\n";
         print "=====================\n";
         foreach my $backup (@backups) {
-            my ($file, undef) = fileparse($backup);
+            my ($file, undef) = File::Basename::fileparse($backup);
             my ($stamp,undef) = split(/_/,$file);
             print $file." (".localtime($stamp).")\n";
         }
@@ -6571,13 +6427,13 @@ sub portAdd
 
     unless ( $arg =~ /^(\w+)[:=](\d+)$/ )
     {
-        log_label( "" );
-        log_fail( "Invalid format provided. Command requires format ${yellowl}<protocol>:<port>${end}" );
-        log_info( "Usage: csf --addport <protocol>:<port>" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${navy}[ ${yellowl}TCP_IN ${navy}|${yellowl} TCP_OUT ${navy}|${yellowl} UDP_IN ${navy}|${yellowl} UDP_OUT${navy} ]${greym}:${greenl}PORT${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${yellowl}TCP_IN${greym}:${greenl}8080${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${yellowl}UDP_IN${greym}:${greenl}5353${end}" );
-        log_label( "" );
+        ConfigServer::Logger::loglabel( "" );
+        ConfigServer::Logger::logfail( "Invalid format provided. Command requires format $C{yellowl}<protocol>:<port>$C{end}" );
+        ConfigServer::Logger::loginfo( "Usage: csf --addport <protocol>:<port>" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{navy}\[ $C{yellowl}TCP_IN $C{navy}|$C{yellowl} TCP_OUT $C{navy}|$C{yellowl} UDP_IN $C{navy}|$C{yellowl} UDP_OUT$C{navy} \]$C{greym}:$C{greenl}PORT$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{yellowl}TCP_IN$C{greym}:$C{greenl}8080$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{yellowl}UDP_IN$C{greym}:$C{greenl}5353$C{end}" );
+        ConfigServer::Logger::loglabel( "" );
         
         return;
     }
@@ -6591,7 +6447,7 @@ sub portAdd
 
     open my $fh, '<', $conf_file or do
     {
-        log_error( "Cannot open ${redl}$conf_file${greym} - returned error: ${redl} $ ${greym}!${end}" );
+        ConfigServer::Logger::logfail( "Cannot open $C{redl}$conf_file$C{greym} - returned error: $C{redl}$!$C{greym}$C{end}" );
         return;
     };
     my @lines = <$fh>;
@@ -6613,15 +6469,15 @@ sub portAdd
                 $ports .= ",$port";
                 $line = "$protocol = \"$ports\"\n";
 
-                log_label( "" );
-                log_pass( "Successfully added port ${greenl}${protocol}:${port}${greym} in ${greenl}${conf_file}${end}" );
-                log_label( "" );
+                ConfigServer::Logger::loglabel( "" );
+                ConfigServer::Logger::logpass( "Successfully added port $C{greenl}${protocol}:${port}$C{greym} in $C{greenl}${conf_file}$C{end}" );
+                ConfigServer::Logger::loglabel( "" );
             }
             else
             {
-                log_label( "" );
-                log_warn( "Port ${yellowl}${protocol}:${port}${greym} already ${greenl}allowed${greym} in ${yellowl}${conf_file}${end}" );
-                log_label( "" );
+                ConfigServer::Logger::loglabel( "" );
+                ConfigServer::Logger::logwarn( "Port $C{yellowl}${protocol}:${port}$C{greym} already $C{greenl}allowed$C{greym} in $C{yellowl}${conf_file}$C{end}" );
+                ConfigServer::Logger::loglabel( "" );
             }
 
             $found = 1;
@@ -6639,15 +6495,15 @@ sub portAdd
 
     unless ( $found )
     {
-        log_label ( "" );
-        log_fail( "Protocol ${redl}${protocol}${greym} not found in ${redl}${conf_file}${end}" );
-        log_label( "       ${bluel}Options: ${yellowl}TCP_IN${navy},${yellowl} TCP_OUT${navy},${yellowl} UDP_IN${navy},${yellowl} UDP_OUT${end}" );
-        log_label ( "" );
-        log_info( "Usage: csf --addport <protocol>:<port>" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${navy}[ ${yellowl}TCP_IN ${navy}|${yellowl} TCP_OUT ${navy}|${yellowl} UDP_IN ${navy}|${yellowl} UDP_OUT${navy} ]${greym}:${greenl}PORT${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${yellowl}TCP_IN${greym}:${greenl}8080${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--addport ${yellowl}UDP_IN${greym}:${greenl}5353${end}" );
-        log_label ( "" );
+        ConfigServer::Logger::loglabel ( "" );
+        ConfigServer::Logger::logfail( "Protocol $C{redl}${protocol}$C{greym} not found in $C{redl}${conf_file}$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{bluel}Options: $C{yellowl}TCP_IN$C{navy},$C{yellowl} TCP_OUT$C{navy},$C{yellowl} UDP_IN$C{navy},$C{yellowl} UDP_OUT$C{end}" );
+        ConfigServer::Logger::loglabel ( "" );
+        ConfigServer::Logger::loginfo( "Usage: csf --addport <protocol>:<port>" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{navy}\[ $C{yellowl}TCP_IN $C{navy}|$C{yellowl} TCP_OUT $C{navy}|$C{yellowl} UDP_IN $C{navy}|$C{yellowl} UDP_OUT$C{navy} ]$C{greym}:$C{greenl}PORT$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{yellowl}TCP_IN$C{greym}:$C{greenl}8080$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--addport $C{yellowl}UDP_IN$C{greym}:$C{greenl}5353$C{end}" );
+        ConfigServer::Logger::loglabel ( "" );
 
         return;
     }
@@ -6688,13 +6544,13 @@ sub portRemove
 
     unless ( $arg =~ /^(\w+)[:=](\d+)$/ )
     {
-        log_label( "" );
-        log_fail( "Invalid format provided. Command requires format ${yellowl}<protocol>:<port>${end}" );
-        log_info( "Usage: csf --removeport <protocol>:<port>" );
-        log_label( "       ${fuchsial}csf ${bluel}--removeport ${navy}[ ${yellowl}TCP_IN ${navy}|${yellowl} TCP_OUT ${navy}|${yellowl} UDP_IN ${navy}|${yellowl} UDP_OUT${navy} ]${greym}:${greenl}PORT${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--removeport ${yellowl}TCP_IN${greym}:${greenl}8080${end}" );
-        log_label( "       ${fuchsial}csf ${bluel}--removeport ${yellowl}UDP_IN${greym}:${greenl}5353${end}" );
-        log_label( "" );
+        ConfigServer::Logger::loglabel( "" );
+        ConfigServer::Logger::logfail( "Invalid format provided. Command requires format $C{yellowl}<protocol>:<port>$C{end}" );
+        ConfigServer::Logger::loginfo( "Usage: csf --removeport <protocol>:<port>" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--removeport $C{navy}\[ $C{yellowl}TCP_IN $C{navy}|$C{yellowl} TCP_OUT $C{navy}|$C{yellowl} UDP_IN $C{navy}|$C{yellowl} UDP_OUT$C{navy} ]$C{greym}:$C{greenl}PORT$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--removeport $C{yellowl}TCP_IN$C{greym}:$C{greenl}8080$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{fuchsial}csf $C{bluel}--removeport $C{yellowl}UDP_IN$C{greym}:$C{greenl}5353$C{end}" );
+        ConfigServer::Logger::loglabel( "" );
 
         return;
     }
@@ -6708,7 +6564,7 @@ sub portRemove
 
     open my $fh, '<', $conf_file or do
     {
-        log_error( "Cannot open ${redl}$conf_file${greym} - returned error: ${redl}$ ${greym}!${end}" );
+        ConfigServer::Logger::logfail( "Cannot open $C{redl}$conf_file$C{greym} - returned error: $C{redl}$!$C{greym}$C{end}" );
         return;
     };
     my @lines = <$fh>;
@@ -6730,7 +6586,7 @@ sub portRemove
             # Check if port exists
             unless ( grep { $_ eq $port } @plist )
             {
-                log_warn( "Port ${yellowl}${protocol}:${port}${greym} is already ${redl}BLOCKED${greym} and not added in ${yellowl}${conf_file}${end}" );
+                ConfigServer::Logger::logwarn( "Port $C{yellowl}${protocol}:${port}$C{greym} is already $C{redl}BLOCKED$C{greym} and not added in $C{yellowl}${conf_file}$C{end}" );
                 last;
             }
 
@@ -6742,9 +6598,9 @@ sub portRemove
             $line 			= "$protocol = \"$new_ports\"\n";
             $found_port 	= 1;
 
-            log_label( "" );
-            log_pass( "Successfully removed port ${greenl}${protocol}:${port}${greym} from ${greenl}${conf_file}${end}" );
-            log_label( "" );
+            ConfigServer::Logger::loglabel( "" );
+            ConfigServer::Logger::logpass( "Successfully removed port $C{greenl}${protocol}:${port}$C{greym} from $C{greenl}${conf_file}$C{end}" );
+            ConfigServer::Logger::loglabel( "" );
 
             last;
         }
@@ -6760,10 +6616,10 @@ sub portRemove
 
     unless ( $found_protocol )
     {
-        log_label( "" );
-        log_fail( "Protocol ${redl}${protocol}${greym} not found in ${redl}${conf_file}${end}" );
-        log_label( "       ${bluel}Options: ${yellowl}TCP_IN${navy},${yellowl} TCP_OUT${navy},${yellowl} UDP_IN${navy},${yellowl} UDP_OUT${end}" );
-        log_label( "" );
+        ConfigServer::Logger::loglabel( "" );
+        ConfigServer::Logger::logfail( "Protocol $C{redl}${protocol}$C{greym} not found in $C{redl}${conf_file}$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{bluel}Options: $C{yellowl}TCP_IN$C{navy},$C{yellowl} TCP_OUT$C{navy},$C{yellowl} UDP_IN$C{navy},$C{yellowl} UDP_OUT$C{end}" );
+        ConfigServer::Logger::loglabel( "" );
 
         return;
     }
@@ -6796,16 +6652,16 @@ sub portsList
 
     open my $fh, '<', $conf_file or do
     {
-        log_error( "Cannot open ${redl}$conf_file${greym} - returned error: ${redl}$ ${greym}!${end}" );
+        ConfigServer::Logger::logfail( "Cannot open $C{redl}$conf_file$C{greym} - returned error: $C{redl}$!$C{greym}$C{end}" );
         return;
     };
     my @lines = <$fh>;
     close $fh;
 
-    log_label( "" );
-    log_info( "Configured CSF Ports:" );
-    log_label( "The following are a list of the whitelisted ports configured in your ${yellowd}${conf_file}${end}" );
-    log_label( "" );
+    ConfigServer::Logger::loglabel( "" );
+    ConfigServer::Logger::loginfo( "Configured CSF Ports:" );
+    ConfigServer::Logger::loglabel( "The following are a list of the whitelisted ports configured in your $C{yellowd}${conf_file}$C{end}" );
+    ConfigServer::Logger::loglabel( "" );
 
     # #
     #	Loop port protocols
@@ -6824,15 +6680,15 @@ sub portsList
             # Clean whitespace and display
             $ports =~ s/\s+//g;
 
-            log_label( "${bluel}$protocol${greym}: ${yellowl}$ports${end}" );
+            ConfigServer::Logger::loglabel( "$C{bluel}$protocol$C{greym}: $C{yellowl}$ports$C{end}" );
         }
         else
         {
-            log_label( "${bluel}$protocol${greym}: ${redl}Not found${end}" );
+            ConfigServer::Logger::loglabel( "$C{bluel}$protocol$C{greym}: $C{redl}Not found$C{end}" );
         }
     }
 
-    log_label( "" );
+    ConfigServer::Logger::loglabel( "" );
 }
 
 # end doprofile
@@ -6909,8 +6765,37 @@ sub domessengerv2
     print "csf - MESSENGERV2 /etc/apache2/conf.d/csf_messenger.conf regeneration:\n\n";
     ConfigServer::Messenger::messengerv2();
     print "\n...Done.\n";
+
     return;
 }
+
+# #
+#   Fetch errors from Cloudflare module, show to user.
+# #
+
+sub cloudflare_err
+{
+    my @errors = ConfigServer::CloudFlare::errors( );
+    foreach my $err ( @errors )
+    {
+        ConfigServer::Logger::logfail( "$C{redl}CloudFlare$C{white}: ${err}$C{end}" );
+    }
+
+    return scalar @errors;
+}
+
+# #
+#   @test       Note:       Run cloudflare cmd to trigger this sub
+#                           Add Temp Block      csf --cloudflare tempadd deny 192.0.2.124 configserver.dev test.configserver.dev
+#                           Rem Temp Block      csf -tr 192.0.2.124
+#   
+#               Note:       Test tempadd with https package
+#                           dnf install -y perl-LWP-Protocol-https
+#                           csf -ra
+#                           csf --cloudflare tempadd deny 192.0.2.126 configserver.dev
+#                           grep -i cloudflare /var/log/lfd.log | tail -2
+#                           csf -tr 192.0.2.126
+# #
 
 sub docloudflare
 {
@@ -6929,9 +6814,6 @@ sub docloudflare
     #   
     #   @accepts    a.dev b.dev  |  a.dev, b.dev  |  a.dev,b.dev
     #   @ref        https://github.com/Aetherinox/csf-firewall/issues/154
-    #   @test       Note:       Test tempadd deny
-    #               Commands:   csf --cloudflare tempadd deny 192.0.2.124 configserver.dev test.configserver.dev        # add
-    #                           csf -tr 192.0.2.124                                                                     # remove again
     # #
 
     foreach my $i ( 3..$#ARGV )
@@ -6944,18 +6826,30 @@ sub docloudflare
         $valuemorelist .= $ARGV[ $i ] . ","
     }
 
+    $valuelist      =~ s/,$// if defined $valuelist;
+    $valuemorelist  =~ s/,$// if defined $valuemorelist;
+
     if ( !$config{CF_ENABLE} )
     {
-        print "csf - CF_ENABLE must be enabled and CloudFlare access details configured to use these commands\n";
+        ConfigServer::Logger::logfail( "$C{redl}CloudFlare:$C{white} To use this feature, enable it by opening $C{yellowl}/etc/csf/csf.conf$C{white} and setting:$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{greenm}CF_ENABLE $C{bluel}=$C{yellowl} \"1\" $C{end}" );
+        ConfigServer::Logger::loglabel( "" );
+        ConfigServer::Logger::loglabel( "$C{greym}Then, open $C{yellowl}/etc/csf/csf.cloudflare$C{greym} and configure your Cloudflare account:$C{end}" );
+        ConfigServer::Logger::loglabel( "       $C{greenm}DOMAIN:domain.com:USER:myuser:CFACCOUNT:sales\@domain.com:CFAPIKEY:12345abcdef6789$C{end}" );
+        ConfigServer::Logger::loglabel( "" );
         exit 1;
     }
 
-    if ($cmd eq "list") {
+    if ( $cmd eq "list" )
+    {
         my %modes;
-        unless ($setting eq "all" or $setting eq "block" or $setting eq "challenge" or $setting eq "whitelist") {
-            print "Invalid list type, must be: [block], [challenge], [whitelist] or [all]\n";
+        unless ( $setting eq "all" or $setting eq "block" or $setting eq "challenge" or $setting eq "whitelist" )
+        {
+            ConfigServer::Logger::logfail( "$C{redm}CloudFlare:$C{white} Invalid list type.$C{end}" );
+            ConfigServer::Logger::loglabel( "Must be: $C{yellowl}block$C{greym}, $C{yellowl}challenge$C{greym}, $C{yellowl}whitelist$C{greym}, $C{yellowl}all$C{end}" );
             exit 1;
         }
+
         my ($ip,$domain, $mode,$date,$comment);
         format CLOUDFLARE =
 @<<<<<<<<<<<<<<< @<<<<<<<<<<<<<<<<<<< @<<<<<<<<< @<<<<<<<<<<<<<<<<<<<<<<<< @*
@@ -6965,58 +6859,109 @@ $ip,             $domain,             $mode,     $date,                    $comm
 
         print "Target           Local User           Mode       Date                      Notes\n";
         print "======           ==========           ====       ====                      =====\n";
-        my @domains = ConfigServer::CloudFlare::action("getlist","","","",$valuelist);
-        foreach my $domainkey (@domains) {
-            foreach my $key (sort {$domainkey->{$a}{created_on} <=> $domainkey->{$b}{created_on}} keys %{$domainkey}) {
-                if ($domainkey->{$key}{success}) {
-                    if ($setting eq "all" or $domainkey->{$key}{mode} eq $setting) {
-                        $ip = $key;
-                        $date = localtime($domainkey->{$key}{created_on});
-                        $comment = $domainkey->{$key}{notes};
-                        $domain = $domainkey->{$key}{domain};
-                        $mode = $domainkey->{$key}{mode};
+
+        my @domains = ConfigServer::CloudFlare::action( "getlist", "", "", "", $valuelist );
+        &cloudflare_err;
+
+        foreach my $domainkey ( @domains )
+        {
+            foreach my $key ( sort {$domainkey->{$a}{created_on} <=> $domainkey->{$b}{created_on}} keys %{$domainkey} )
+            {
+                if ( $domainkey->{$key}{success} )
+                {
+                    if ( $setting eq "all" or $domainkey->{$key}{mode} eq $setting )
+                    {
+                        $ip         = $key;
+                        $date       = localtime( $domainkey->{$key}{created_on} );
+                        $comment    = $domainkey->{$key}{notes};
+                        $domain     = $domainkey->{$key}{domain};
+                        $mode       = $domainkey->{$key}{mode};
+
                         write;
                     }
-                } else {
-                    print $domainkey->{$key}{domain}."\n";
+                }
+                else
+                {
+                    print $domainkey->{$key}{domain} . "\n";
                 }
             }
         }
     }
-    elsif ($cmd eq "add") {
+    elsif ( $cmd eq "add" )
+    {
         my $mode;
-        if ($setting eq "block") {$mode = "block"}
-        elsif ($setting eq "challenge") {$mode = "challenge"}
-        elsif ($setting eq "whitelist") {$mode = "whitelist"}
-        else {
-            print "Invalid add type, must be: [block], [challenge] or [whitelist]\n";
+        if ( $setting eq "block" )
+        {
+            $mode = "block"
+        }
+        elsif ( $setting eq "challenge" )
+        {
+            $mode = "challenge"
+        }
+        elsif ( $setting eq "whitelist" )
+        {
+            $mode = "whitelist"
+        }
+        else
+        {
+            ConfigServer::Logger::logfail( "$C{redm}CloudFlare:$C{white} Invalid $C{redm}${cmd}$C{white} type.$C{end}" );
+            ConfigServer::Logger::loglabel ( "Must be: $C{yellowl}block$C{greym}, $C{yellowl}challenge$C{greym}, $C{yellowl}whitelist$C{end}" );
             exit 1;
         }
-        my $status = ConfigServer::CloudFlare::action("add",$value,$mode,"",$valuemorelist);
+
+        my $status = ConfigServer::CloudFlare::action( "add", $value, $mode, "", $valuemorelist );
+        &cloudflare_err;
     }
-    elsif ($cmd eq "del") {
-        my $status = ConfigServer::CloudFlare::action("del",$setting,"whitelist","",$valuelist);
+    elsif ( $cmd eq "del" )
+    {
+        my $status = ConfigServer::CloudFlare::action( "del", $setting, "whitelist", "", $valuelist );
+        &cloudflare_err;
     }
-    elsif ($cmd eq "tempadd") {
+    elsif ( $cmd eq "tempadd" )
+    {
         my $mode;
-        if ($setting eq "deny") {$mode = "block"}
-        elsif ($setting eq "allow") {$mode = "whitelist"}
-        else {
-            print "Invalid tempadd type, must be: [deny], or [allow]\n";
+        if ( $setting eq "deny" )
+        {
+            $mode = "block"
+        }
+        elsif ( $setting eq "allow" )
+        {
+            $mode = "whitelist"
+        }
+        else
+        {
+            ConfigServer::Logger::logfail( "$C{redm}CloudFlare:$C{white} Invalid $C{redm}${cmd}$C{white} option.$C{end}" );
+            ConfigServer::Logger::loglabel( "Must be: $C{yellowl}allow$C{white}, $C{yellowl}deny$C{end}" );
             exit 1;
         }
+
         $input{argument} = "$value $config{CF_TEMP}";
-        if ($setting eq "deny") {
-            my $status = ConfigServer::CloudFlare::action("deny",$value,$mode,"",$valuemorelist,1);
-            &dotempdeny("cf");
+
+        if ( $setting eq "deny" )
+        {
+            my $status = ConfigServer::CloudFlare::action( "deny", $value, $mode, "", $valuemorelist, 1 );
+            if ( &cloudflare_err )
+            {
+                ConfigServer::Logger::logfail( "$C{redl}CloudFlare:$C{white} Deny failed; adding only local temp block via iptables$C{end}" );
+            }
+
+            &dotempdeny( "cf" );
         }
-        elsif ($setting eq "allow") {
-            my $status = ConfigServer::CloudFlare::action("allow",$value,$mode,"",$valuemorelist,1);
-            &dotempallow("cf");
+        elsif ( $setting eq "allow" )
+        {
+            my $status = ConfigServer::CloudFlare::action( "allow", $value, $mode, "", $valuemorelist, 1 );
+            if ( &cloudflare_err )
+            {
+                ConfigServer::Logger::logfail( "$C{redl}CloudFlare:$C{white} Allow failed; adding only local temp allow via iptables$C{end}" );
+            }
+
+            &dotempallow( "cf" );
         }
     }
-    else {
-        print "Invalid command, must be: [list], [remove], [add], or [tempadd]\n";
+    else
+    {
+        ConfigServer::Logger::logfail( "$C{redm}CloudFlare:$C{white} Invalid command$C{end}" );
+        ConfigServer::Logger::loglabel( "Must be: $C{yellowl}list$C{white}, $C{yellowl}remove$C{white}, $C{yellowl}add$C{white}, $C{yellowl}tempadd$C{end}" );
         exit 1;
     }
 
@@ -7266,7 +7211,7 @@ sub syscommand
             }
             else
             {
-                log_label($line);
+                ConfigServer::Logger::loglabel( $line );
             }
         }
 
@@ -7407,7 +7352,7 @@ sub faststart
     {
         if ( $verbose )
         {
-            log_info( "FASTSTART loading (IPv4) ${bluel}${text}${end}" );
+            ConfigServer::Logger::loginfo( "FASTSTART loading (IPv4) $C{bluel}${text}$C{end}" );
         }
 
         my $status;
@@ -7439,7 +7384,7 @@ sub faststart
     {
         if ($verbose)
         {
-            log_info( "FASTSTART loading (IPv4-NAT) ${bluel}${text}${end}" );
+            ConfigServer::Logger::loginfo( "FASTSTART loading (IPv4-NAT) $C{bluel}${text}$C{end}" );
         }
 
         my $status;
@@ -7471,7 +7416,7 @@ sub faststart
     {
         if ($verbose)
         {
-            log_info( "FASTSTART loading (IPv6) ${bluel}${text}${end}" );
+            ConfigServer::Logger::loginfo( "FASTSTART loading (IPv6) $C{bluel}${text}$C{end}" );
         }
     
         my $status;
@@ -7503,7 +7448,7 @@ sub faststart
     {
         if ($verbose)
         {
-            log_info( "FASTSTART loading (IPv6-NAT) ${bluel}${text}${end}" );
+            ConfigServer::Logger::loginfo( "FASTSTART loading (IPv6-NAT) $C{bluel}${text}$C{end}" );
         }
     
         my $status;
@@ -7535,7 +7480,7 @@ sub faststart
     {
         if ($verbose)
         {
-            log_info( "FASTSTART loading (IPSET) ${bluel}${text}${end}" );
+            ConfigServer::Logger::loginfo( "FASTSTART loading (IPSET) $C{bluel}${text}$C{end}" );
         }
     
         my ($childin, $childout);

@@ -985,6 +985,75 @@ my %STATUS_MAP =
 );
 
 # #
+#   Logger › Terminal Colors › Map
+#   
+#   List of colors
+# #
+
+my %C =
+(
+    end             => "\e[0m",
+    bold            => "\e[1m",
+    dim             => "\e[2m",
+    uline           => "\e[4m",
+    blink           => "\e[5m",
+    white           => "\e[38;5;255m",
+    greyl           => "\e[38;5;251m",
+    greym           => "\e[38;5;245m",
+    greyd           => "\e[38;5;242m",
+    redl            => "\e[38;5;210m",
+    redm            => "\e[38;5;203m",
+    redd            => "\e[38;5;196m",
+    purplel         => "\e[38;5;177m",
+    purplem         => "\e[38;5;201m",
+    purpled         => "\e[38;5;90m",
+    bluel           => "\e[38;5;39m",
+    bluem           => "\e[38;5;33m",
+    blued           => "\e[38;5;25m",
+    fuchsial        => "\e[38;5;211m",
+    fuchsiam        => "\e[38;5;205m",
+    fuchsiad        => "\e[38;5;197m",
+    orangel         => "\e[38;5;214m",
+    orangem         => "\e[38;5;208m",
+    oranged         => "\e[38;5;166m",
+    yellowl         => "\e[38;5;226m",
+    yellowm         => "\e[38;5;220m",
+    yellowd         => "\e[38;5;214m",
+    greenl          => "\e[38;5;47m",
+    greenm          => "\e[38;5;78m",
+    greend          => "\e[38;5;71m",
+    navy            => "\e[38;5;62m",
+    olive           => "\e[38;5;144m",
+    peach           => "\e[38;5;204m",
+    cyan            => "\e[38;5;6m",
+    bgEnd           => "\e[49m",
+    fgEnd           => "\e[39m",
+    bgVerbose       => "\e[1;38;5;15;48;5;125m",    # white on purple
+    bgDebug         => "\e[1;38;5;15;48;5;237m",    # white on dark grey
+    bgInfo          => "\e[1;38;5;15;48;5;27m",     # white on blue
+    bgOk            => "\e[1;38;5;15;48;5;64m",     # white on green
+    bgWarn          => "\e[1;38;5;16;48;5;214m",    # black on orange/yellow
+    bgDanger        => "\e[1;38;5;15;48;5;202m",    # white on orange-red
+    bgError         => "\e[1;38;5;15;48;5;160m",    # white on red
+    bgBlueDark      => "\e[1;38;5;15;48;5;25m",     # white on dark blue
+    bgYellowDark    => "\e[1;38;5;15;48;5;172m",    # white on dark yellow/orange
+);
+
+# #
+#   Logger › Terminal Colors › Get
+#   
+#   Return terminal color map used for output.
+#   
+#   @params     void
+#   @return     colors          hashref         terminal color esc seq
+# #
+
+sub colors
+{
+    return { %C };
+}
+
+# #
 #   Logger › Config › Load
 #   
 #   Load /etc/csf/csf.conf config file only when this module actually
@@ -1206,6 +1275,111 @@ sub _root_log_path
 sub _msngr_log_path
 {
     return LOGFILE_DIR . '/' . LOGFILE_MESSENGER;
+}
+
+
+# #
+#   Logs › Prepare
+#   
+#   Called by:
+#       log_*
+# #
+
+sub _log_prepare
+{
+    my ( %opts )		= @_;
+    my $level           = $opts{level}		|| 'INFO';      #  INFO, WARN, FAIL, PASS, DBUG
+    my $msg             = $opts{msg}		|| '';
+    my $color_prefix    = $opts{color}		|| '';
+    my $label      		= $opts{label}		|| 0;
+
+    $msg =~ s/\n+$//;
+
+    my $tag 			= sprintf( "   %s %-5s%s", $color_prefix, $level, $C{end} );
+    my $txt 			= sprintf( "%s  %s%s", $C{greym}, $msg, $C{end} );
+
+    # #
+    #	label (no tag)
+    # #
+
+    if ( $label )
+    {
+        printf "%-20s %-65s\n", "", $txt;
+        return;
+    }
+
+    # #
+    #	Normal Message
+    # #
+
+    printf "%-44s %-65s\n", $tag, $txt;
+}
+
+# #
+#   Log › Types 
+#   
+#   @usage                  logwarn( "This is a warning" );
+#                           logwarn( "CSF has thrown a $C{yellowl}warning$C{greym}" );
+#   @returns                null
+# #
+
+sub loglabel
+{
+    my ( $msg ) 	= @_;
+    _log_prepare(
+        msg			=> $msg,
+        label  		=> 1
+    );
+}
+
+sub loginfo
+{
+    my ( $msg ) 	= @_;
+    _log_prepare(
+        msg			=> $msg,
+        level       => 'INFO',
+        color       => $C{bgInfo},
+    );
+}
+
+sub logwarn
+{
+    my ( $msg ) 	= @_;
+    _log_prepare(
+        msg     	=> " $msg",
+        level   	=> 'WARN',
+        color   	=> $C{bgWarn}
+    );
+}
+
+sub logfail
+{
+    my ( $msg )		= @_;
+    _log_prepare(
+        msg     	=> " $msg",
+        level   	=> 'FAIL',
+        color   	=> $C{bgError}
+    );
+}
+
+sub logpass
+{
+    my ( $msg )		= @_;
+    _log_prepare(
+        msg     	=> "$msg",
+        level   	=> 'PASS',
+        color   	=> $C{bgOk}
+    );
+}
+
+sub logdebug
+{
+    my ( $msg )		= @_;
+    _log_prepare(
+        msg     	=> " $msg",
+        level   	=> 'DBUG',
+        color   	=> $C{bgDebug}
+    );
 }
 
 # #
