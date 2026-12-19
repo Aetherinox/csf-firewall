@@ -838,7 +838,7 @@ sub processline
     #   Exim SMTP AUTH
     # #
 
-    if (($config{LF_SMTPAUTH}) and ($globlogs{SMTPAUTH_LOG}{$lgfile}) and ($line =~ /^\S+\s+\S+\s+(\[\d+\] )?(\S+) authenticator failed for \S+ (\S+ )?\[(\S+)\](:\S*:?)?( I=\S+| \d+\:)? 535 Incorrect authentication data( \(set_id=(\S+)\))?/)) {
+    if (($config{LF_SMTPAUTH}) and ($globlogs{SMTPAUTH_LOG}{$lgfile}) and ($line =~ /^\S+\s+\S+\s+(\[\d+\] )?(\S+) authenticator failed for (?:H=)?(?:\S+ )?(\((?:(?! 535 Incorrect authentication data).)*?\) )?\[(\S+)\](:\S*:?)?( I=\S+| \d+\:)?(?: Ci=\S+)? 535 Incorrect authentication data( \(set_id=(\S+)\))?\s*$/)) {
         my $ip  = $4;
         my $acc = $8;
         $ip     =~ s/^::ffff://;
