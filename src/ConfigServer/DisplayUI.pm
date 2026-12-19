@@ -1371,7 +1371,7 @@ EOF
 
             if ( @{$services_stop} )
             {
-                print "<div class='bs-callout bs-callout-warning'>The following services will be <b>stopped</b> and <b>disabled</b>: <b>$services_stop_list</b><br><br>"
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #e4bd4b;background:rgba(228,189,75,0.15);'>The following services will be <b>stopped</b> and <b>disabled</b>: <b>$services_stop_list</b><br><br>"
                     . "<form action='$script' method='post' style='display:inline'>"
                     . "<input type='hidden' name='action' value='servercheck'>"
                     . "<input type='hidden' name='fix' value='services_disable'>"
@@ -1385,7 +1385,7 @@ EOF
             }
             else
             {
-                print "<div class='bs-callout bs-callout-info'>No services can be disabled automatically</div>\n";
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #3862b0;background:rgba(56,98,176,0.15);'>No services can be disabled automatically</div>\n";
             }
         }
 
@@ -1403,21 +1403,21 @@ EOF
 
             if ( @{$failed} )
             {
-                print "<div class='bs-callout bs-callout-warning'>Attempted to disable services. Disabled: <b>$services_list_disabled</b>. Failed: <b>$services_list_failed</b></div>\n";
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #e4bd4b;background:rgba(228,189,75,0.15);'>Attempted to disable services. Disabled: <b>$services_list_disabled</b>. Failed: <b>$services_list_failed</b></div>\n";
             }
             elsif ( @{$disabled} )
             {
-                print "<div class='bs-callout bs-callout-success text-center'>Disabled services: <b>$services_list_disabled</b></div>\n";
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #58a43c;background:rgba(88,164,60,0.15);'>Disabled services: <b>$services_list_disabled</b></div>\n";
             }
             else
             {
-                print "<div class='bs-callout bs-callout-info text-center'>No matching enabled services found to disable</div>\n";
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #3862b0;background:rgba(56,98,176,0.15);'>No matching enabled services found to disable</div>\n";
             }
 
             if ( ref( $manual ) eq 'ARRAY' and @{$manual} )
             {
                 my $manual_list = ConfigServer::Sanitize::html_escape( join( ", ", @{$manual} ) );
-                print "<div class='bs-callout bs-callout-info'>Not changed; these may be needed by your server, review them yourself: <b>$manual_list</b></div>\n";
+                print "<div style='padding:12px;margin:10px 0;border-left:4px solid #3862b0;background:rgba(56,98,176,0.15);'>Not changed; these may be needed by your server, review them yourself: <b>$manual_list</b></div>\n";
             }
         }
 

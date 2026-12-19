@@ -610,7 +610,7 @@ sub addline
 
     if ( $status or $unscored )
     {
-        $output     .= "<tr><td style='background-color: color-mix(in srgb, currentColor 3%, transparent);white-space: nowrap;min-width:18%;'>$check</td><td style='width:100%'>$comment</td></tr>\n\n";
+        $output     .= "<tr><td style='border:1px solid #ffffff14;background-color: color-mix(in srgb, currentColor 3%, transparent);white-space: nowrap;min-width:18%;'>$check</td><td style='border:1px solid #ffffff14;width:100%'>$comment</td></tr>\n\n";
         $failures ++
             if $status and !$unscored;
 
@@ -618,7 +618,7 @@ sub addline
     }
     elsif ( $verbose )
     {
-        $output     .= "<tr><td style='background-color: color-mix(in srgb, currentColor 3%, transparent);white-space: nowrap;min-width:18%;'>$check</td><td style='width:100%'>$comment</td></tr>\n\n";
+        $output     .= "<tr><td style='border:1px solid #ffffff14;background-color: color-mix(in srgb, currentColor 3%, transparent);white-space: nowrap;min-width:18%;'>$check</td><td style='border:1px solid #ffffff14;width:100%'>$comment</td></tr>\n\n";
         $current++;
     }
 
@@ -645,7 +645,7 @@ sub addtitle
 
     if ( defined $current and $current == 0 )
     {
-        $output .= "<div class='bs-callout-success' style='box-shadow: inset 0 0 0 9999px color-mix(in srgb, currentColor 16%, transparent);padding:10px;'>OK</div>\n";
+        $output .= "<div class='bs-callout-success' style='background:transparent;box-shadow: inset 0 0 0 9999px color-mix(in srgb, currentColor 16%, transparent);padding:10px;'>OK</div>\n";
     }
 
     # #
@@ -671,7 +671,7 @@ sub endoutput
     $output .= "</table>";
     if ( defined $current and $current == 0 )
     {
-        $output .= "<div class='bs-callout-success' style='box-shadow: inset 0 0 0 9999px color-mix(in srgb, currentColor 16%, transparent);padding:10px;'>OK</div>\n";
+        $output .= "<div class='bs-callout-success' style='background:transparent;box-shadow: inset 0 0 0 9999px color-mix(in srgb, currentColor 16%, transparent);padding:10px;'>OK</div>\n";
     }
 
     # #
@@ -1725,7 +1725,8 @@ sub check_services
 
     if ( scalar @enabled > 0 )
     {
-        my $desktop = _is_desktop( );
+        # my $desktop = _is_desktop( );
+        my $desktop = 0;
         my $list;
         foreach my $service ( @enabled )
         {
@@ -1887,7 +1888,8 @@ sub _run_quiet_rc
 sub services_disable_automatic
 {
     my $dry_run = shift;
-    my $desktop = _is_desktop( );
+    # my $desktop = _is_desktop( );
+    my $desktop = 0;
 
     my $sysinit = ConfigServer::Service::type();
     if ( $sysinit ne "systemd" )
