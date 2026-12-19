@@ -36,19 +36,60 @@ use JSON::Tiny();
 use LWP::UserAgent;
 use Time::Local();
 use ConfigServer::Config;
-use ConfigServer::Slurp qw(slurp);
-use ConfigServer::Logger qw(logfile);
+use ConfigServer::Slurp ( );
+use ConfigServer::Logger ( );
+use ConfigServer::Packages ( );
 
 use Exporter qw(import);
 our $VERSION     = 1.00;
 our @ISA         = qw(Exporter);
 our @EXPORT_OK   = qw();
 
-my $config = ConfigServer::Config->loadconfig();
-my %config = $config->config();
+my $config      = ConfigServer::Config->loadconfig( );
+my %config      = $config->config( );
 
-my $slurpreg = ConfigServer::Slurp->slurpreg;
-my $cleanreg = ConfigServer::Slurp->cleanreg;
+my $slurpreg    = ConfigServer::Slurp->slurpreg;
+my $cleanreg    = ConfigServer::Slurp->cleanreg;
+
+# #
+#   Mapped Colors
+# #
+
+my %C = %{ ConfigServer::Logger::colors( ) };
+
+# #
+#   Cloudflare › Error
+#   
+#   Errors from the last CF call. Allow csf to print them in terminal.
+#   LFD ignores these; they are still written to the log as before.
+# #
+
+our @errors;
+
+sub errors
+{
+    my @list    = @errors;
+    @errors     = ();
+
+    return @list;
+}
+
+# #
+#   Cloudflare › Error › Action
+#   
+#   When user runs console command, make sure we tell them if any
+#   issues occured, and also add to lfd.log.
+# #
+
+sub cf_err_action
+{
+    my ( $level, $msg ) = @_;
+    $msg =~ s/^CloudFlare:\s*//;
+    ConfigServer::Logger::logfile( "normal", $level, "CloudFlare: $msg" );
+    push @errors, $msg;
+
+    return;
+}
 
 my %args;
 $args{"content-type"} = "application/json";
@@ -62,23 +103,68 @@ if (-e "/usr/local/cpanel/version") {
     require YAML::Tiny;
 }
 
-# end main
-###############################################################################
-# start action
-sub action {
-    my $action = shift;
-    my $ip = shift;
-    my $mode = shift;
-    my $id = shift;
-    my $domainlist = shift;
-    my $allowany = shift;
+sub action
+{
+    my $action      = shift;
+    my $ip          = shift;
+    my $mode        = shift;
+    my $id          = shift;
+    my $domainlist  = shift;
+    my $allowany    = shift;
 
     my $status;
     my $return;
 
-    if ($config{DEBUG} == 1) {logfile("Debug: CloudFlare - [$action] [$ip] [$mode] [$id] [$domainlist] [$allowany]")}
-    unless ($config{URLGET}) {
-        logfile("CloudFlare: URLGET must be set to 1 to use LWP for this feature");
+    @errors = ();
+
+    if ( $config{DEBUG} == 1 )
+    {
+        ConfigServer::Logger::logfile("Debug: CloudFlare - [$action] [$ip] [$mode] [$id] [$domainlist] [$allowany]")
+    }
+
+    if ( !$config{URLGET} )
+    {
+        &cf_err_action( "error", "URLGET must be set to 1 to use LWP for this feature" );
+        return;
+    }
+
+    # #
+    #   CF's API only accepts https. LWP needs LWP::Protocol::https
+    #   to make https requests; without it every request fails with
+    #   501.
+    # #
+
+    my ( $https_ok, $https_install, $https_module ) = ConfigServer::Packages::checkpackage(
+        module      => 'LWP::Protocol::https',
+        cpanm       => 'LWP::Protocol::https',
+        cpan        => 'LWP::Protocol::https',
+        apt         => 'liblwp-protocol-https-perl',
+        dnf         => 'perl-LWP-Protocol-https',
+        yum         => 'perl-LWP-Protocol-https',
+        pacman      => 'perl-lwp-protocol-https',
+        apk         => 'perl-lwp-protocol-https',
+        zypper      => 'perl-LWP-Protocol-https',
+        fallback    => 'cpan LWP::Protocol::https',
+        prefer      => [ 'cpanm', 'cpan' ],
+    );
+
+    if ( !$https_ok )
+    {
+        my $msg_format  = "CloudFlare: [ %s ] %s skipped; Perl module %s not installed. Install:";
+        my $msg_log     = sprintf( $msg_format, $ip, $action, $https_module );
+
+        my $msg_terminal = sprintf(
+            "$C{white}$msg_format$C{end}",
+            "$C{bluel}$ip$C{white}",
+            $action,
+            "$C{bluel}$https_module$C{white}"
+        );
+
+        ConfigServer::Logger::logfail( $msg_terminal );
+        ConfigServer::Logger::loglabel( "    $C{orangel}$https_install$C{end}" );
+        ConfigServer::Logger::logfile( "normal", "error", "$msg_log\n    $https_install" );
+        ConfigServer::Logger::loglabel( "$C{end}" );
+
         return;
     }
 
@@ -96,7 +182,7 @@ sub action {
                 $args{"X-Auth-Key"} = $rapikey;
 
                 $status = &remove($ip,$mode,$rid);
-                logfile($status." ($user)");
+                ConfigServer::Logger::logfile($status." ($user)");
                 $hit = 1;
             } else {
                 push @newfile, $line;
@@ -122,18 +208,33 @@ sub action {
         my %authlist = %{ &getauth( $domainlist, $allowany ) };
         if ( !%authlist and $action ne "getlist" )
         {
-            logfile("CloudFlare: [$ip] $action skipped, no csf.cloudflare entry matched domain list [$domainlist]");
+            &cf_err_action( "error", "[$ip] $action skipped, no csf.cloudflare entry matched domain list [$domainlist]" );
         }
 
         my @list;
-        foreach my $account (sort keys %authlist) {
-            $args{"X-Auth-Email"} = $account;
-            $args{"X-Auth-Key"} = $authlist{$account}{apikey};
-            my $user = $authlist{$account}{user};
+        foreach my $account ( sort keys %authlist )
+        {
+            $args{"X-Auth-Email"}   = $account;
+            $args{"X-Auth-Key"}     = $authlist{$account}{apikey};
 
-            if ($action eq "deny") {
-                my ($id,$status) = &block($ip);
-                logfile($status." ($user)");
+            my $user                = $authlist{$account}{user};
+
+            # #
+            #   Cloudflare › Deny IP
+            # #
+
+            if ( $action eq "deny" )
+            {
+                my ( $id, $status ) = &block( $ip );
+                if ( $id eq "" )
+                {
+                    &cf_err_action( "error", "$status ($user)" )
+                }
+                else
+                {
+                    ConfigServer::Logger::logfile( $status . " ($user)" )
+                }
+
                 if ( $id ne "" )
                 {
                     sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) );
@@ -142,9 +243,23 @@ sub action {
                     close ( $TEMP );
                 }
             }
-            elsif ($action eq "allow") {
-                my ($id,$status) = &whitelist($ip);
-                logfile($status." ($user)");
+
+            # #
+            #   Cloudflare › Allow IP
+            # #
+
+            elsif ( $action eq "allow" )
+            {
+                my ( $id, $status ) = &whitelist($ip);
+                if ( $id eq "" )
+                {
+                    &cf_err_action( "error", "$status ($user)" )
+                }
+                else
+                {
+                    ConfigServer::Logger::logfile( $status . " ($user)" )
+                }
+
                 if ( $id ne "" )
                 {
                     sysopen (my $TEMP, "/var/lib/csf/cloudflare.temp", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | O_CREAT( ) );
@@ -546,9 +661,7 @@ sub getscope
     my $file_csf_cf     = "csf.cloudflare";
     my @entries         = ConfigServer::Slurp::slurp( "/etc/csf/$file_csf_cf" );
 
-    ConfigServer::Logger::logfile( "normal", "info",
-        "CloudFlare: Reading config FILE:[ $file_csf_cf ]"
-    );
+    ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: Reading config FILE:[ $file_csf_cf ]" );
 
     foreach my $line ( @entries )
     {
@@ -558,9 +671,7 @@ sub getscope
 
             if ( -f $file_incl )
             {
-                ConfigServer::Logger::logfile( "normal", "info",
-                    "CloudFlare: Loading config FILE:[ $file_csf_cf ] Include( \"$file_incl\" )"
-                );
+                ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: Loading config FILE:[ $file_csf_cf ] Include( \"$file_incl\" )" );
 
                 my @file_incl = ConfigServer::Slurp::slurp( $file_incl );
                 push @entries, @file_incl;
@@ -599,26 +710,23 @@ sub getscope
 
             if ( @missing )
             {
-                ConfigServer::Logger::logfile( "normal", "error", "CloudFlare: Skipping invalid DOMAIN:[ $domain ] in FILE:[ $file_csf_cf ]; missing or misplaced: " . join( ", ", @missing ) . ". Format: DOMAIN:domain:USER:user:CFACCOUNT:email:CFAPIKEY:key:" );
+                &cf_err_action( "error", "Skipping invalid DOMAIN:[ $domain ] in FILE:[ $file_csf_cf ]; missing or misplaced: " . join( ", ", @missing ) . ". Format: DOMAIN:domain:USER:user:CFACCOUNT:email:CFAPIKEY:key:" );
                 next;
             }
-
-            # #
-            #   Validate CF tokens
-            # #
 
             my $keytype = &cfkeytype( $apikey );
             if ( $keytype =~ /^token/ )
             {
-                ConfigServer::Logger::logfile( "normal", "error", "CloudFlare: Skipping DOMAIN:[ $domain ]; CFAPIKEY looks like an API token, but CSF requires the Global API Key (My Profile > API Tokens > API Keys > Global API Key)" );
+                &cf_err_action( "error", "Skipping DOMAIN:[ $domain ]; CFAPIKEY looks like an API token, but CSF requires the Global API Key (My Profile > API Tokens > API Keys > Global API Key) - Create at https://dash.cloudflare.com/profile/api-keys" );
                 next;
             }
             elsif ( $keytype eq "unknown" )
             {
-                ConfigServer::Logger::logfile( "normal", "warn", "CloudFlare: DOMAIN:[ $domain ]; CFAPIKEY does not look like a Cloudflare Global API Key, trying it anyway" );
+                &cf_err_action( "error", "Skipping DOMAIN:[ $domain ]; CFAPIKEY is not a valid Cloudflare Global API Key (My Profile > API Tokens > API Keys > Global API Key) - Create at https://dash.cloudflare.com/profile/api-keys" );
+                next;
             }
 
-            ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: CF token valid, reading config FILE:[ $file_csf_cf ] DOMAIN:[ $domain ] KEYTYPE:[ $keytype ]" );
+            ConfigServer::Logger::logfile( "normal", "info", "CloudFlare: Loaded DOMAIN:[ $domain ] USER:[ $user ] KEYTYPE:[ $keytype ] from FILE:[ $file_csf_cf ]" );
             
             $scope{domain}{$domain}{account}        = $account;
             $scope{domain}{$domain}{apikey}         = $apikey;
