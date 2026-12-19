@@ -66,6 +66,16 @@ sub new
     my $ipv4reg     = $config->ipv4reg;
     my $ipv6reg     = $config->ipv6reg;
 
+    # #
+    #   Start scan empty. Hashes are shared by the entire module, 
+    #   without clearing. 
+    #   
+    #   Interface or IP that is removed from the server, stays in the
+    #   results of every later call to new() until lfd restarts.
+    # #
+
+    ( %ifaces, %ipv4, %ipv6, %brd ) = ( );
+
     $brd{"255.255.255.255"} = 1;
 
     POSIX::setlocale( POSIX::LC_ALL( ), "POSIX" );
@@ -196,7 +206,16 @@ sub new
         close ( $NAT );
     }
     
+    # #
+    #   Keep this scan's results on the object, so an object a caller
+    #   holds on to is not changed by a later new( ) elsewhere.
+    # #
+
     $self->{status} = $status;
+    $self->{ifaces} = { %ifaces };
+    $self->{ipv4}   = { %ipv4 };
+    $self->{ipv6}   = { %ipv6 };
+    $self->{brd}    = { %brd };
 
     return $self;
 }
@@ -224,24 +243,40 @@ sub _bin_exists
     return ( -f $path and -x _ ) ? 1 : 0;
 }
 
+# #
+#   Results
+#   
+#   Return results of a scan. 
+#   If called without an obj, return results of latest scan.
+#   
+#   @usage      my $ethdev  = ConfigServer::GetEthDev->new( );
+#               my %ipv4    = $ethdev->ipv4;
+#   
+#   @return                 hash            key: [interface/ip], value: 1
+# #
+
 sub ifaces
 {
-    return %ifaces;
+    my ( $self ) = @_;
+    return ( ref $self and $self->{ifaces} ) ? %{ $self->{ifaces} } : %ifaces;
 }
 
 sub ipv4
 {
-    return %ipv4;
+    my ( $self ) = @_;
+    return ( ref $self and $self->{ipv4} ) ? %{ $self->{ipv4} } : %ipv4;
 }
 
 sub ipv6
 {
-    return %ipv6;
+    my ( $self ) = @_;
+    return ( ref $self and $self->{ipv6} ) ? %{ $self->{ipv6} } : %ipv6;
 }
 
 sub brd
 {
-    return %brd;
+    my ( $self ) = @_;
+    return ( ref $self and $self->{brd} ) ? %{ $self->{brd} } : %brd;
 }
 
 1;
