@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.02.2026
+#   @updated            12.19.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -76,7 +76,7 @@ use ConfigServer::CheckIP qw(checkip cccheckip);
 use ConfigServer::URLGet;
 use ConfigServer::GetIPs;
 use ConfigServer::Service;
-use ConfigServer::AbuseIP qw(abuseip);
+use ConfigServer::AbuseIP ( );
 use ConfigServer::GetEthDev;
 use ConfigServer::Sendmail;
 use ConfigServer::Logger qw( logfile );

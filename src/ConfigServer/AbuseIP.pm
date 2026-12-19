@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            12.19.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -48,7 +48,7 @@ use ConfigServer::CheckIP ( );
 #   Declare › Version
 # #
 
-our $VERSION 	= "16.02";
+our $VERSION 	= "16.04";
 
 # #
 #   Declare › Config
