@@ -40,6 +40,7 @@ package ConfigServer::Sanity;
 use strict;
 use lib '/usr/local/csf/lib';
 use Fcntl ( );
+use Carp ( );
 use ConfigServer::Config ( );
 
 # #
@@ -68,7 +69,9 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
 # #
 
 {
-    open my $IN, '<', $sanity_file or croak "Cannot open $sanity_file: $!";
+    open( my $IN, '<', $sanity_file )
+        or Carp::croak( "Cannot open $sanity_file: $!" );
+
     flock( $IN, Fcntl::LOCK_SH( ) );
     chomp( my @data = <$IN> );
     close $IN;
@@ -76,8 +79,8 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
     for my $line ( @data )
     {
         my ( $name, $value, $def )  = split /=/, $line, 3;
-        $sanity_cur{$name}      = $value;
-        $sanity_def{$name}      = $def;
+        $sanity_cur{$name}          = $value;
+        $sanity_def{$name}          = $def;
     }
 }
 
