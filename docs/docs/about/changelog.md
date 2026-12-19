@@ -17,6 +17,27 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.03 <small>Dec 19 2026</small> { id="16.03" }
+
+- `feat(cloudflare)`: Add Cloudflare 'Global Token' validation before `"csf.cloudflare"` is processed
+- `feat(packages)`: Detect missing dependencies on server
+- `refactor(cloudflare)`: Revise `"csf.cloudflare"` header with better instructions
+- `refactor(modules)`: Call imported subs by fully qualified name 
+- `fix(cloudflare)`: Failed requests logged an empty message <!-- md:github issue-154 right --> <!-- md:version bug-14.x right -->
+- `fix(cloudflare)`: CLI joined domain args with no separator <!-- md:github issue-154 right --> <!-- md:version bug-14.x right -->
+- `fix(cloudflare)`: Automatic blocks never sent to Cloudflare <!-- md:github issue-154 right -->
+- `fix(security)`: HTTPS requests now verify certificates
+- `fix(install)`: Certain folders allow transverse permission for owner
+- `fix(cpanel)`: Remove deprecated `"icon.gif"`; error "No such file or directory" <!-- md:version bug-12.x right -->
+- `refactor(install)`: Revised installation process and better output to the user
+- `fix(lfd)`: Process tracking checks raw socket hex instead of calling `addr_parse` for every socket <!-- md:github issue-153 right -->
+- `fix(killssh)`: Match blocked IP on raw `/proc` hex <!-- md:github issue-153 -->
+- `perf(checkip)`: `addr_parse` no longer uses `Net::IP` or `Math::BigInt`; perf boost <!-- md:github issue-153 right --> <!-- md:version bug-15.02 right -->
+- `fix(getethdev)`: Passing binary without exec bit to getethdev can cause lfd to crash <!-- md:version bug-14.x right -->
+- `fix(blocklists)`: Update url for ciarmy.com => https://cinsscore.com in `csf.blocklist`
+
+<br />
+
 ### <!-- md:version stable- --> 16.02 <small>Dec 15 2026</small> { id="16.02" }
 
 - `feat(ui)`: Redesign **ServerCheck** security checks and reporting

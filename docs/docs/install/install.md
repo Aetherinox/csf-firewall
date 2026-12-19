@@ -473,7 +473,19 @@ If you received the expected response, CSF has successfully installed. Next, log
 
 <br />
 
-If you see **ConfigServer Security & Firewall** within your **WHM › Plugins** menu, this means that CSF has been successfully integrated and is ready to [configure](../usage/configuration.md). You can skip the remaining steps on this page and continue to the [Next Steps](#next-steps) section. Detailed instructions on using CSF will be provided in the next chapter of this guide.
+If you see **ConfigServer Security & Firewall** in your **WHM › Plugins** menu, this means that CSF has been successfully integrated and is ready to [configure](../usage/configuration.md). You can skip the remaining steps on this page and continue to the [Next Steps](#next-steps) section. Detailed instructions on using CSF will be provided in the next chapter of this guide.
+
+<br />
+
+If you receive an error, such as **500: Internal Server Error**, when accessing the CSF app through cPanel, review the various cPanel error logs to help identify the underlying cause. Run each of the commands below to review the cPanel log files.
+
+- The specified `-n 200` option displays the last 200 lines of the error log.
+
+```shell
+sudo tail -n 200 /usr/local/cpanel/logs/error_log
+sudo tail -n 200 /usr/local/cpanel/logs/access_log
+sudo tail -n 200 /etc/apache2/logs/error_log
+```
 
 <br />
 <br />
@@ -3271,24 +3283,24 @@ This section provides a list of the installer scripts included with CSF and what
 The installation process for CSF is handled through a main script that triggers several sub-installer scripts.  
 You will run the `install.sh` script, which automatically detects your platform and then executes the appropriate sub-script.  
 
-Each sub-script follows the naming scheme `install.<PLATFORM>.sh`. We have provided a list of the files below:
+Each sub-script follows the naming scheme `install.<CONTROL-PANEL>.sh`. We have provided a list of the files below:
 
-| File                            | Requires                              | Platform                                                                                                                                  |
-| ------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `install.sh`                    |                                       | Main installer script, detects your platform and re-reroutes your installation request to the correct installer sub-script listed below   |
-| `install.generic.sh`            |                                       | Baremetal                                                                                                                                 |
-| `install.cpanel.sh`             | `/usr/local/cpanel/version`           | cPanel / WHM                                                                                                                              |
-| `install.cwp.sh`                | `/usr/local/cwpsrv`                   | Control Web Panel (CWP)                                                                                                                    |
-| `install.cyberpanel.sh`         | `/usr/local/CyberCP`                  | CyberPanel                                                                                                                                |
-| `install.directadmin.sh`        | `/usr/local/directadmin/directadmin`  | DirectAdmin                                                                                                                               |
-| `install.interworx.sh`          | `/usr/local/interworx`                | InterWorx                                                                                                                                 |
-| `install.vesta.sh`              | `/usr/local/vesta`                    | VestaCP                                                                                                                                   |
+| File                            | Requires                              | Control Panel                                                                                                                               |
+| ------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `install.sh`                    |                                       | Main installer script, detects your platform and re-reroutes your installation request to the correct installer sub-script listed below     |
+| `install.generic.sh`            |                                       | None (Baremetal)                                                                                                                            |
+| `install.cpanel.sh`             | `/usr/local/cpanel/version`           | cPanel / WHM                                                                                                                                |
+| `install.cwp.sh`                | `/usr/local/cwpsrv`                   | Control Web Panel (CWP)                                                                                                                     |
+| `install.cyberpanel.sh`         | `/usr/local/CyberCP`                  | CyberPanel                                                                                                                                  |
+| `install.directadmin.sh`        | `/usr/local/directadmin/directadmin`  | DirectAdmin                                                                                                                                 |
+| `install.interworx.sh`          | `/usr/local/interworx`                | InterWorx                                                                                                                                   |
+| `install.vesta.sh`              | `/usr/local/vesta`                    | VestaCP                                                                                                                                     |
 
 <br />
 
 ### install.sh
 
-The `install.sh` script serves as a launcher that directs you to the appropriate installation script for your platform. It can be run on any system, automatically detects your environment, and executes the correct installer from the files listed above. Before running it, make sure the script is executable by running `chmod +x install.sh`. We’ll cover this in the steps below.
+The `install.sh` script serves as a launcher which directs you to the appropriate installation script for your platform. It can be run on any system, automatically detects your environment, and executes the correct installer from the files listed above. Before running it, make sure the script is executable by running `chmod +x install.sh`. We’ll cover this in the steps below.
 
 <br />
 
@@ -3301,7 +3313,7 @@ This is the generic bare-metal installer for CSF. You should use this script whe
 ### install.cpanel.sh
 
 
-The `install.cpanel.sh` script is ran in order to integrate CSF with an existing cPanel/WHM installation. This file triggers if you run `install.sh`, which checks to see if your server has the file `/usr/local/cpanel/version`. 
+The `install.cpanel.sh` script is ran in order to integrate CSF with an existing [cPanel/WHM](https://cpanel.net/) installation. This file triggers if you run `install.sh`, which checks to see if your server has the file `/usr/local/cpanel/version`. 
 
 <br />
 

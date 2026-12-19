@@ -1,5 +1,5 @@
 # #
-#   Copyright (c) 2025 Aetherinox
+#   Copyright (c) 2027 Aetherinox
 #   
 #   Permission is hereby granted, free of charge, to any person obtaining a copy
 #   of this software and associated documentation files (the "Software"), to
@@ -50,6 +50,7 @@ import re
 import inspect
 import os
 import html
+import urllib.parse
 
 # #
 #   From
@@ -127,12 +128,22 @@ def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files:
         # #
 
         if type == "version":
-            if re.match(r"^(dev(elopment)?-)", args, re.I):
+            if re.match(r"^(bug-|broken-)", args, re.I):
+                return badgeVersionBug( args, page, files )
+            elif re.match(r"^(dev(elopment)?-)", args, re.I):
                 return badgeVersionDev( args, page, files )
             elif re.match(r"^(stable-|public-)", args, re.I):
                 return badgeVersionStable( args, page, files )
             else:
                 return badgeVersionDefault( args, page, files )
+
+        if type == "github":
+            if re.match(
+                r"^(?:ref|reference|issue|pull)-\d+(?:\s+(?:left|right|l|r))?$",
+                args,
+                re.I
+            ):
+                return badgeGithubRef( args, page, files )
 
         elif type == "link":            return newLink( args, page, files )
         elif type == "control":         return badgeControl( args, page, files )
@@ -218,53 +229,61 @@ def newLink( text: str, page: Page, files: Files ):
     #     4 › target (optional)
     # #
 
-    m = re.match(
+    match = re.match(
         r'^\s*(?:"([^"]+)"|(\S+))\s+(\S+)(?:\s+(\S+))?\s*$',
         text
     )
 
-    if not m:
+    if not match:
         return ""
 
-    label       = m.group(1) if m.group(1) else m.group(2)
-    href        = m.group(3)
-    target      = (m.group(4) or "blank").lower()
+    label   = match.group( 1 ) if match.group( 1 ) else match.group( 2 )
+    href    = match.group( 3 )
+    target  = ( match.group( 4 ) or "blank" ).lower( )
 
     # #
-    #   Map target → valid HTML target attribute
+    #   Allow web, email, anchor, and relative links.
+    # #
+
+    scheme = urllib.parse.urlsplit( href ).scheme.lower( )
+    if scheme not in ( "", "http", "https", "mailto" ):
+        return ""
+
+    # #
+    #   Map the requested target to a valid HTML target.
     # #
 
     target_map = {
-        "blank": "_blank",
-        "new":   "_blank",
-        "b":     "_blank",
-
-        "self":  "_self",
-        "same":  "_self",
-        "s":     "_self",
-
-        "parent": "_parent",
-        "p":      "_parent",
-
-        "top": "_top",
-        "t":   "_top"
+        "blank":    "_blank",
+        "new":      "_blank",
+        "b":        "_blank",
+        "self":     "_self",
+        "same":     "_self",
+        "s":        "_self",
+        "parent":   "_parent",
+        "p":        "_parent",
+        "top":      "_top",
+        "t":        "_top",
     }
 
-    target_attr = target_map.get(target, "_blank")
+    target_attr = target_map.get( target, "_blank" )
+    rel_attr    = ' rel="noopener noreferrer"' if target_attr == "_blank" else ""
 
     # #
-    #   Build final link
+    #   Escape values before placing them in HTML.
     # #
 
-    icon = "aetherx-axs-link"
+    label_safe  = html.escape( label )
+    href_safe   = html.escape( href, quote=True )
+    icon        = "aetherx-axs-link"
 
     return (
-        f"<span class=\"aether-doc-link\">"
-        f"<a href=\"{href}\" target=\"{target_attr}\">"
-        f"<span class=\"aether-doc-link-icon\">:{icon}:</span>"
-        f"<span class=\"aether-doc-link-text\">{label}</span>"
-        f"</a>"
-        f"</span>"
+        f'<span class="aether-doc-link">'
+        f'<a href="{href_safe}" target="{target_attr}"{rel_attr}>'
+        f'<span class="aether-doc-link-icon">:{icon}:</span>'
+        f'<span class="aether-doc-link-text">{label_safe}</span>'
+        f'</a>'
+        f'</span>'
     )
 
 # #
@@ -349,32 +368,116 @@ def badgeControl( args: str, page: Page, files: Files ):
 
     raise RuntimeError( f"Unknown type: {type}" )
 
+
+# #
+#   Badge › Github › Since
+#   
+#   Normal Badges:
+#       <!-- md:github issue-154 -->
+#       <!-- md:github pull-154 right -->
+#       <!-- md:github issue-154 right -->
+# #
+
+def badgeGithubRef( text: str, page: Page, files: Files ):
+    match = re.match(
+        r"^(ref|reference|issue|pull)-(\d+)(?:\s+(left|right|l|r))?$",
+        text,
+        re.I
+    )
+
+    if not match:
+        return ""
+
+    ref_type    = match.group( 1 ).lower( )
+    ref_number  = match.group( 2 )
+    align_arg   = ( match.group( 3 ) or "right" ).lower( )
+
+    # Keep the old ref/reference format as an alias for an issue
+    if ref_type in ( "ref", "reference" ):
+        ref_type = "issue"
+
+    if ref_type == "pull":
+        ref_path   = "pull"
+        ref_label  = "Pull Request"
+    else:
+        ref_path   = "issues"
+        ref_label  = "Issue"
+
+    if align_arg in ( "left", "l" ):
+        align_class = "mdx-badge--align-left"
+    else:
+        align_class = "mdx-badge--align-right"
+
+    icon    = "aetherx-axb-github-alt"
+    href    = f"https://github.com/Aetherinox/csf-firewall/{ref_path}/{ref_number}"
+    output  = f"GitHub {ref_label} #{ref_number}"
+
+    print(
+        clr.MAGENTA + "VERBOSE - " +
+        clr.WHITE + " Running " +
+        clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] +
+        clr.WHITE + " for page " +
+        clr.GREY + href +
+        clr.WHITE
+    )
+
+    badge = badgeCreate(
+        icon = f"[:{icon}:]({href} '{output}')"
+               f'{{ target="_blank" rel="noopener noreferrer" }}',
+        text = f"[{ref_label} #{ref_number}]({href} '{output}')"
+               f'{{ target="_blank" rel="noopener noreferrer" }}',
+        type = "githubref"
+    )
+
+    return f'<span class="{align_class}">{badge}</span>'
+
 # #
 #   Badge › Version › Default
 #   
-#   In order for the version badge to work, you must have a corresponding version entry in your changelog.md.
-#   if not, you will receive the console error `'NoneType' object has no attribute 'src_uri'`
+#   In order for the version badge to work, must have a corresponding version entry in the changelog.md.
+#   if not, page will throw the console error `'NoneType' object has no attribute 'src_uri'`
 #   
 #   Normal Badges:
 #       <!-- md:version -->
 #       <!-- md:version 1.6.1 -->
+#       <!-- md:version 1.6.1 right -->
 # #
 
 def badgeVersionDefault( text: str, page: Page, files: Files ):
-    spec        = text
+    match       = re.match(r"^(.*?)(?:\s+(left|right|l|r))?$", text.strip( ), re.I)
+
+    if not match:
+        return ""
+
+    spec        = match.group( 1 )
+    align_arg   = ( match.group( 2 ) or "left" ).lower( )
     path        = f"{PAGE_CHANGELOG}#{spec}"
 
-    # Return badge
+    # #
+    #   Normalize Alignment
+    # #
+
+    if align_arg in ( "r", "right" ):
+        align_class = "mdx-badge--align-right"
+    else:
+        align_class = "mdx-badge--align-left"
+
+    # #
+    #   Return badge
+    # #
+
     icon        = "aetherx-axs-box"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
 
     print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
-    return badgeCreate(
+    badge = badgeCreate(
         icon    = f"[:{icon}:]({href} 'Public Release')",
-        text    = f"[{text}]({_resolve_path(path, page, files )})" if spec else "",
+        text    = f"[{spec}]({_resolve_path(path, page, files )})" if spec else "",
         type    = "version"
     )
+
+    return f'<span class="{align_class}">{badge}</span>'
 
 # #
 #   Badge › Version › Stable
@@ -389,14 +492,20 @@ def badgeVersionStable( text: str, page: Page, files: Files ):
     spec    = re.sub(r"^(stable-|public-)", "", text, flags=re.I)
     path    = f"{PAGE_CHANGELOG}#{spec}"
 
-    # Return badge
+    # #
+    #   Return badge
+    # #
+
     icon    = "aetherx-axs-tag"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
     output  = ""
 
     print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
-    # spec not empty
+    # #
+    #   Spec not empty
+    # #
+
     if spec:
         output = f"Requires stable version {spec}"
     else:
@@ -407,6 +516,61 @@ def badgeVersionStable( text: str, page: Page, files: Files ):
         text = f"[{spec}]({_resolve_path(path, page, files )})" if spec else "",
         type = "version"
     )
+
+# #
+#   Badge › Version › Bug Since
+#   
+#   Normal Badges:
+#       <!-- md:version bug- -->
+#       <!-- md:version bug-12.6.1 -->
+# #
+
+def badgeVersionBug( text: str, page: Page, files: Files ):
+    match       = re.match(r"^(?:bug|broken)-(.*?)(?:\s+(left|right|l|r))?$", text, re.I)
+
+    if not match:
+        return ""
+
+    spec        = match.group( 1 )
+    align_arg   = ( match.group( 2 ) or "left" ).lower( )
+    path        = f"{PAGE_CHANGELOG}#{spec}"
+
+    # #
+    #   Normalize Alignment
+    # #
+
+    if align_arg in ( "r", "right" ):
+        align_class = "mdx-badge--align-right"
+    else:
+        align_class = "mdx-badge--align-left"
+
+    # #
+    #   Return badge
+    # #
+
+    icon            = "aetherx-axs-shield-bug"
+    href            = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
+    version_href    = _resolve_path( path, page, files )
+    output          = ""
+
+    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+
+    # #
+    #   Spec not empty
+    # #
+
+    if spec:
+        output = f"Bug since CSF version {spec}"
+    else:
+        output = f"Bug"
+
+    badge = badgeCreate(
+        icon = f"[:{icon}:]({href} '{output}')",
+        text = f"[{spec}]({version_href} '{output}')" if spec else "",
+        type = "since"
+    )
+
+    return f'<span class="{align_class}">{badge}</span>'
 
 # #
 #   Badge › Version › Development
@@ -421,14 +585,20 @@ def badgeVersionDev( text: str, page: Page, files: Files ):
     spec    = re.sub(r"^(dev(elopment)?-)", "", text, flags=re.I)
     path    = f"{PAGE_CHANGELOG}#{spec}"
 
-    # Return badge
+    # #
+    #   Return badge
+    # #
+
     icon    = "aetherx-axs-code"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
     output  = ""
 
     print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
-    # Spec not empty
+    # #
+    #   Spec not empty
+    # #
+
     if spec:
         output = f"Requires dev version {spec}"
     else:
@@ -582,50 +752,57 @@ def badgeDocs( text: str, page: Page, files: Files ):
     #   Parse arguments: "href [target]"
     # #
 
-    parts       = text.strip().split()
-    href        = parts[0] if len(parts) > 0 else ""
-    target_arg  = parts[1].lower() if len(parts) > 1 else "blank"
+    parts       = text.strip( ).split( )
+    href        = parts[ 0 ] if len( parts ) > 0 else ""
+    target_arg  = parts[ 1 ].lower( ) if len( parts ) > 1 else "blank"
 
     # #
-    #   Normalize target argument
-    # #
-
-    target_map = {
-        "blank": "_blank",
-        "b": "_blank",
-        "new": "_blank",
-        "n": "_blank",
-        "self": "_self",
-        "s": "_self",
-        "parent": "_parent",
-        "p": "_parent",
-        "top": "_top",
-        "t": "_top"
-    }
-
-    target_attr = target_map.get( target_arg, "_blank" )
-
-    # #
-    #   If no href -> just show a generic docs icon
+    #   If no href, show a generic docs icon linking to the docs page.
     # #
 
     if not href:
-        icon    = "aetherx-axs-book-open"
-        href    = _resolve_path(f"{PAGE_CONVENTIONS}#docs", page, files)
+        icon = "aetherx-axs-book-open"
+        href = _resolve_path( f"{PAGE_CONVENTIONS}#docs", page, files )
 
         return badgeCreate(
-            icon=f"[:{icon}:]({href} 'View Docs')"
+            icon = f"[:{icon}:]({href} 'View Docs')"
         )
 
     # #
-    #   Otherwise, return docs badge with icon + link
+    #   Allow web, email, anchor, and relative links.
     # #
 
-    icon = "aetherx-axs-book-open"
+    scheme = urllib.parse.urlsplit( href ).scheme.lower( )
+    if scheme not in ( "", "http", "https", "mailto" ):
+        return ""
+
+    # #
+    #   Map the requested target to a valid HTML target.
+    # #
+
+    target_map = {
+        "blank":    "_blank",
+        "new":      "_blank",
+        "b":        "_blank",
+        "n":        "_blank",
+        "self":     "_self",
+        "same":     "_self",
+        "s":        "_self",
+        "parent":   "_parent",
+        "p":        "_parent",
+        "top":      "_top",
+        "t":        "_top",
+    }
+
+    target_attr = target_map.get( target_arg, "_blank" )
+    rel_attr    = ' rel="noopener noreferrer"' if target_attr == "_blank" else ""
+    link_attrs  = f'{{ target="{target_attr}"{rel_attr} }}'
+    icon        = "aetherx-axs-book-open"
+
     return badgeCreate(
-        icon=f"[:{icon}:]({href} 'View Docs'){{: target=\"{target_attr}\" }}",
-        text=f"[View Docs]({href}){{: target=\"{target_attr}\" }}",
-        type="docs-view"
+        icon = f"[:{icon}:]({href} 'View Docs'){link_attrs}",
+        text = f"[View Docs]({href}){link_attrs}",
+        type = "docs-view"
     )
 
 # #
@@ -892,7 +1069,7 @@ def badgeFileBaseSource(text: str, page: Page, files: Files):
 #   Badges:
 #       <!-- md:fileViewDLExt https://example.com/file.txt https://example.com/fileabc.txt left -->
 # #
-    
+
 def badgeFileViewDLExt( text: str, page: Page, files: Files ):
 
     # #
