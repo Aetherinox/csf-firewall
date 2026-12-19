@@ -29,6 +29,7 @@ tags:
 - `fix(security)`: HTTPS requests now verify certificates
 - `fix(install)`: Certain folders allow transverse permission for owner
 - `fix(cpanel)`: Remove deprecated `"icon.gif"`; error "No such file or directory" <!-- md:version bug-12.x right -->
+- `fix(webmin)`: Authentic theme not showing confirmation dialog for service shutdown
 - `refactor(install)`: Revised installation process and better output to the user
 - `fix(lfd)`: Process tracking checks raw socket hex instead of calling `addr_parse` for every socket <!-- md:github issue-153 right -->
 - `fix(killssh)`: Match blocked IP on raw `/proc` hex <!-- md:github issue-153 -->
