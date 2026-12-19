@@ -20,7 +20,7 @@
       
       
       <link rel="icon" href="../../../assets/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -54,7 +54,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/extra.css?v1.000">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3033,6 +3033,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
+  <a href="#release-v1603" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release: v16.03
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#release-v1602" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3169,6 +3180,8 @@
   
     
     
+      
+        
       
         
       
@@ -3363,6 +3376,36 @@
     
   
     component:csfajaxtail
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../componentinstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:install
   
 
     
@@ -3949,6 +3992,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
+  <a href="#release-v1603" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release: v16.03
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#release-v1602" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3984,6 +4038,57 @@
       <header class="md-typeset">
         <h1 id="december-2026">December 2026<a class="headerlink" href="#december-2026" title="Permanent link">¶</a></h1>
       </header>
+      
+        <article class="md-post md-post--excerpt">
+  <header class="md-post__header">
+    
+      <nav class="md-post__authors md-typeset">
+        
+          <span class="md-author">
+            <img src="https://avatars.githubusercontent.com/u/118329232" alt="Aetherinox">
+          </span>
+        
+      </nav>
+    
+    <div class="md-post__meta md-meta">
+      <ul class="md-meta__list">
+        <li class="md-meta__item">
+          <time datetime="2026-12-19 00:00:00+00:00">Saturday, December 19, 2026</time></li>
+        
+          <li class="md-meta__item">
+            in
+            
+              <a href="../../buildstable/" class="md-meta__link">build:stable</a>, 
+              <a href="../../changelog/" class="md-meta__link">changelog</a></li>
+        
+        
+          
+          <li class="md-meta__item">
+            
+              11 min read
+            
+          </li>
+        
+        
+      </ul>
+      
+    </div>
+  </header>
+  <div class="md-post__content md-typeset">
+    <h2 id="release-v1603"><a class="toclink" href="../release-v1603/">Release: v16.03</a></h2>
+<p>The <strong>v16.03</strong> release streamlines <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> installation across all supported control panels and provides clearer and more detailed output, making installation problems easier to identify and resolve.</p>
+<p>This release also fixes a major performance bottleneck regarding <abbr title="Login Failure Daemon">lfd</abbr>'s process tracking, introduced in v16.02 (<a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Aetherinox/csf-firewall/issues/153" title="GitHub Issue: Aetherinox/csf-firewall #153">#153</a>). On busy servers, <abbr title="Login Failure Daemon">lfd</abbr> spent up to 50 seconds of every 60 second interval checking open connections, keeping a CPU core busy almost constantly. v16.03 brings those times back down to about one tenth of a second, and adds benchmark tests to catch slowdowns like this before release.</p>
+
+    
+      <nav class="md-post__action">
+        <a href="../release-v1603/">
+          Continue reading
+        </a>
+      </nav>
+    
+    
+  </div>
+</article>
       
         <article class="md-post md-post--excerpt">
   <header class="md-post__header">
@@ -4295,7 +4400,7 @@
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       
