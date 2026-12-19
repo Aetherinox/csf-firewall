@@ -39,6 +39,9 @@ ChangeLog:
         fix(cpanel): Remove deprecated icon.gif; error "No such file
         or directory"
 
+        fix(webmin): Authentic theme not showing confirmation dialog
+        for service shutdown
+
         refactor(install): Control panel scripts now use shared global
         library
 
