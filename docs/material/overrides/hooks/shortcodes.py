@@ -91,7 +91,7 @@ PAGE_CONVENTIONS = "about/conventions.md"
 # #
 #   Hooks › on_page_markdown
 #   
-#   there are two ways you can make a badge appear
+#   there are two waysto make a badge appear:
 #       1.  the actual badge                <!-- md:flag required -->
 #       2.  an html raw code example        <!-- @md:flag required -->
 #   
@@ -180,6 +180,52 @@ def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files:
     return re.sub(
         r"<!--\s*(@?)md:(\w+)(.*?)-->",
         replace, markdown, flags=re.I | re.M
+    )
+
+# #
+#   Hooks › on_page_content
+#   
+#   Remove the header of a markdown table if it does not have any
+#   column names. Only shows the body of the markdown table.
+#   
+#   @warning    do not change this function name
+#   
+#   @args       html_output     rendered HTML for the page
+#               page            current page
+#               config          full MkDocs config
+#               files           site file collection
+#   @return     str             rendered HTML with empty table headers removed
+# #
+
+def on_page_content(
+    html_output: str,
+    *,
+    page: Page,
+    config: MkDocsConfig,
+    files: Files
+):
+    def empty_header_remove( match: Match ):
+        header_html = match.group( 0 )
+        header_cells = re.findall(
+            r"<th\b[^>]*>(.*?)</th\s*>",
+            header_html,
+            flags=re.I | re.S,
+        )
+
+        if not header_cells:
+            return header_html
+
+        has_header_content = any(
+            html.unescape( cell ).strip( ) for cell in header_cells
+        )
+
+        return header_html if has_header_content else ""
+
+    return re.sub(
+        r"<thead\b[^>]*>.*?</thead\s*>",
+        empty_header_remove,
+        html_output,
+        flags=re.I | re.S,
     )
 
 # #

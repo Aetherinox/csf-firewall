@@ -7,14 +7,15 @@ tags:
   - codename-legacy
 ---
 
-This page explains how to update CSF from any legacy version (v15.00 and older) maintained by 
-**Way to the Web Ltd** to the modern **v15.01+ releases**.
+This page explains how to update ConfigServer Firewall from any legacy version (v15.00 and older) maintained by 
+**Way to the Web Ltd** to the modern **v15.01+**, maintained by our new repository.
 
-When Way to the Web ceased developing CSF, the built-in automatic update system in v15.00 and older 
-stopped working. As a result, upgrading past v15.00 requires a one-time manual update.
+When Way to the Web ceased developing CSF in 2025, the built-in automatic update system for their version
+stopped working. To re-gain automatic update functionality, you must do a one-time manual upgrade to our version of
+CSF.
 
-By installing **v15.01**, you restore full automatic update functionality. CSF will again be able to 
-fetch and install all future releases without requiring any manual intervention.
+After installing **v15.01**, you will restore full automatic update functionality. CSF will be able to fetch and install
+all future updates without requiring any manual intervention.
 
 <br />
 <br />
@@ -40,12 +41,12 @@ release, the company shut down their website, rendering all versions of CSF prio
 unable to perform automatic updates.
 
 [CSF **v15.01**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01) is the first version maintained by 
-[:aetherx-axb-github: our repository](https://github.com/Aetherinox/csf-firewall/releases/), which restores automatic update 
-functionality by introducing new servers.
+our [:aetherx-axb-github: repository](https://github.com/Aetherinox/csf-firewall/releases/), which restores automatic
+update functionality once again.
 
-Any server using CSF **v15.00 and older**, should be migrated to this repository’s maintained version of 
-[CSF **v15.01**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01) and newer, if you want automatic updates to 
-function again.
+Any server using CSF **v15.00 and older**, should be updated to this repository’s maintained version of 
+[CSF **v16.03**](https://github.com/Aetherinox/csf-firewall/releases/tag/16.03) and newer, if you want automatic updates
+to function again.
 
 <br />
 
@@ -62,11 +63,11 @@ function again.
     Although existing files are never overwritten during the update process, it is strongly recommended
     to create backups before proceeding, as a general best practice.
 
-To update CSF from legacy releases v15.00 and older, over to v15.01, download the latest version and run the 
+To update CSF from legacy releases v15.00 and older, over to v16.03, download the latest version and run the 
 installation script. This process replaces the old CSF files with the updated codebase, including the restored 
 automatic update system.
 
-If you don’t already have the latest version of CSF downloaded, grab it using one of the commands below:
+If you don't already have the latest version of CSF downloaded, grab it using one of the commands below:
 
 === ":aetherx-axs-file-zipper: .tgz"
 
@@ -90,7 +91,7 @@ If you don’t already have the latest version of CSF downloaded, grab it using 
 
 <br />
 
-Decompress / unzip the downloaded archive file:
+Decompress / unzip the downloaded file:
 
 === ":aetherx-axs-file-zipper: .tgz"
 
@@ -116,10 +117,8 @@ Run the CSF installation script:
 
 <br />
 
-Follow any instructions on-screen. If prompted for any additional information, enter it.
-
-Once the install script is finished, confirm if CSF is installed and functioning by accessing your server via 
-SSH, and running the CSF version command:
+After running the install script, everything should be handled automatically. Once the install is complete, confirm
+if CSF is installed and running by accessing your server via SSH, and running the CSF version command:
 
 === ":aetherx-axd-command: Command"
 
@@ -130,18 +129,18 @@ SSH, and running the CSF version command:
 === ":aetherx-axs-square-terminal: Output"
 
       ```shell
-      csf: v15.10 (generic)
+      csf: v16.03 (generic)
       ```
 
 <br />
 
-The final required step is to open your :aetherx-axd-file:{ .icon-clr-tree-file } `/etc/csf/csf.conf` config 
-file and ensure that the setting :aetherx-axd-gear: `TESTING` is set to `0`.
+The final required step, open :aetherx-axd-file:{ .icon-clr-tree-file } `/etc/csf/csf.conf` and make sure to set 
+:aetherx-axd-gear: `TESTING` to `0`.
 
 ??? warning "Testing Mode Disables LFD"
 
-    If you do not disable testing mode in the file :aetherx-axd-file:{ .icon-clr-tree-file } `/etc/csf/csf.conf`, 
-    lfd will be unable to start.
+    If you do not disable **testing mode** in :aetherx-axd-file:{ .icon-clr-tree-file } `/etc/csf/csf.conf`, 
+    LFD will not start.
 
 === ":aetherx-axs-file-magnifying-glass: Find"
 

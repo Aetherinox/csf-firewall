@@ -303,6 +303,14 @@ nav:
           - Blocklists: 'usage/blocklists.md'
           - Ipsets: 'usage/ipset.md'
           - Geographical Blocks: 'usage/geoip.md'
+          - Default Configs:
+                - cPanel: 'usage/configs/csf.conf.md'
+                - CWP: 'usage/configs/csf.cwp.conf.md'
+                - CyberPanel: 'usage/configs/csf.cyberpanel.conf.md'
+                - DirectAdmin: 'usage/configs/csf.directadmin.conf.md'
+                - Generic: 'usage/configs/csf.generic.conf.md'
+                - Interworx: 'usage/configs/csf.interworx.conf.md'
+                - VestaCP: 'usage/configs/csf.vesta.conf.md'
           - Troubleshooting:
                 - usage/troubleshooting/index.md
                 - Cyberpanel: usage/troubleshooting/cyberpanel.md

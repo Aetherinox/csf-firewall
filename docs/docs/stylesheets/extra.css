@@ -3622,6 +3622,28 @@ p > a.btn-aln-center-inline
     height: 84pt;
 }
 
+.opacity-100 { opacity: 1 !important; }
+.opacity-80 { opacity: 80% !important; }
+.opacity-70 { opacity: 70% !important; }
+.opacity-60 { opacity: 60% !important; }
+.opacity-50 { opacity: 50% !important; }
+.opacity-40 { opacity: 40% !important; }
+.opacity-30 { opacity: 30% !important; }
+.opacity-20 { opacity: 20% !important; }
+.opacity-10 { opacity: 10% !important; }
+.opacity-0 { opacity: 0% !important; }
+
+.opacity-100:hover { opacity: 1; }
+.opacity-80:hover { opacity: 1; }
+.opacity-70:hover { opacity: 1; }
+.opacity-60:hover { opacity: 1; }
+.opacity-50:hover { opacity: 1; }
+.opacity-40:hover { opacity: 1; }
+.opacity-30:hover { opacity: 1; }
+.opacity-20:hover { opacity: 1; }
+.opacity-10:hover { opacity: 1; }
+.opacity-0:hover { opacity: 1; }
+
 .icon-dim:hover
 {
     transform: scale(1.2);
