@@ -4570,7 +4570,7 @@ sub doupdate
     else
     {
         my $url = "https://$config{DOWNLOADSERVER}/csf/version.txt";
-        if ( $config{URLGET} == 1 )
+        if ( $config{URLGET_SSL_DISABLED} == 1 )
         {
             $url = "http://$config{DOWNLOADSERVER}/csf/version.txt";
         }
@@ -4640,7 +4640,7 @@ sub doupdate
             ConfigServer::Logger::loginfo( "Preparing to get newest CSF package$C{end}" );
 
             my $url = "https://$config{DOWNLOADSERVER}/csf.tgz";
-            if ( $config{URLGET} == 1 )
+            if ( $config{URLGET_SSL_DISABLED} == 1 )
             {
                 $url = "http://$config{DOWNLOADSERVER}/csf.tgz";
             }
@@ -4749,7 +4749,7 @@ sub docheck
 {
     # Stable Release Channel
     my $url = "https://$config{DOWNLOADSERVER}/csf/version.txt";
-    if ($config{URLGET} == 1)
+    if ( $config{URLGET_SSL_DISABLED} == 1 )
     {
         $url = "http://$config{DOWNLOADSERVER}/csf/version.txt";
     }
