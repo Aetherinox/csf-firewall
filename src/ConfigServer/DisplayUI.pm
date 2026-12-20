@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.14.2026
+#   @updated            12.20.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -69,7 +69,15 @@ our @EXPORT_OK	= qw( );
 #   Declare › Version
 # #
 
-our $VERSION = '16.02';
+our $VERSION = '16.04';
+
+# #
+#   Restrict new files to owner access only.
+#   
+#   Files:  0600
+#   Dirs:   0600 (no exec bit); LFD sets the main dirs to 0700
+#           explicitly with chmod in the main loop.
+# #
 
 umask( 0177 );
 
@@ -128,6 +136,11 @@ my %TEMPLATE_FILES  = map { $_ => 1 } @TEMPLATE_FILES;
 #   CSRF_TOKEN_FILE
 #       File that CSF web ui token is saved to
 #   
+#   CSRF_TOKEN_TTL
+#       Secs before web ui token is replaced with a new one.
+#       Previous token still accepted until next change, keeps pages
+#       already open and keeps working.
+#   
 #   CSRF_DEBUG
 #       Allow additional diag prints / banner at top of page. Nothing
 #       sensitive. Can also be changed via '/etc/csf/csf.conf' with:
@@ -139,6 +152,7 @@ my %TEMPLATE_FILES  = map { $_ => 1 } @TEMPLATE_FILES;
 use constant
 {
     CSRF_TOKEN_FILE => "/var/lib/csf/ui.token",
+    CSRF_TOKEN_TTL  => 43200,                       # 12 hours
     CSRF_DEBUG      => 0,
 };
 
@@ -5159,7 +5173,7 @@ sub _csrf_enabled
 }
 
 # #
-#   DisplayUI › CSRF › Token
+#   DisplayUI › CSRF › Token › New
 #   
 #   Gets current, or generates new CSRF token:
 #       -   Created on the first csf web ui page load
@@ -5173,21 +5187,8 @@ sub _csrf_enabled
 #   @return     token           str             64 hex chars
 # #
 
-sub _csrf_token_get
+sub _csrf_token_new
 {
-    my $token = '';
-
-    if ( open( my $IN, '<', CSRF_TOKEN_FILE ) )
-    {
-        $token = <$IN>;
-        close( $IN );
-        $token = '' if !defined( $token );
-        chomp $token;
-    }
-
-    return $token
-        if $token =~ /\A[0-9a-f]{64}\z/;
-
     open( my $RND, '<:raw', '/dev/urandom' ) or die "Unable to open /dev/urandom: $!";
 
     my $bytes   = '';
@@ -5197,20 +5198,133 @@ sub _csrf_token_get
     die "Unable to read /dev/urandom to generate csrf token"
         if !defined( $got ) or $got != 32;
 
-    $token = unpack( 'H*', $bytes );
+    return unpack( 'H*', $bytes );
+}
+
+# #
+#   DisplayUI › CSRF › Token › Read
+#   
+#   Get CSRF token records from token file (/var/lib/csf/ui.token)
+#   Accept lowercase 64 char hex token with optional timestamp.
+#   
+#   Ignore invalid lines, return no records if file can't be read.
+#   Return only current and prev token records. (2 entries)
+#   
+#   @params     void
+#   @return     tokens          array           Up to two token record arrayrefs
+#                                               Each record has token + timestamp
+#                                               undef           no valid records
+# #
+
+sub _csrf_tokens_read
+{
+    my @tokens;
+
+    if ( open( my $IN, '<', CSRF_TOKEN_FILE ) )
+    {
+        while ( my $line = <$IN> )
+        {
+            push @tokens, [ $1, $2 || 0 ]
+                if $line =~ /\A([0-9a-f]{64})(?:[ \t]+(\d+))?\s*\z/;
+        }
+        close( $IN );
+    }
+
+    return @tokens[ 0 .. ( $#tokens < 1 ? $#tokens : 1 ) ];
+}
+
+# #
+#   DisplayUI › CSRF › Tokens
+#   
+#   Return current and prev CSRF token records when current token 
+#   hasn't expired.
+#   
+#   Create new token under lock when current token is missing /
+#   expired. Keep prev current token during the rotation
+#   
+#   @params     void
+#   @return     tokens          array           One or two token record arrayrefs
+#                                               Each record has the token and timestamp
+# #
+
+sub _csrf_tokens
+{
+    my @tokens = &_csrf_tokens_read( );
+
+    return @tokens
+        if @tokens and ( time - $tokens[ 0 ][ 1 ] ) < CSRF_TOKEN_TTL;
 
     # #
-    #   Write to tmp file, rename, don't allow requests to read
-    #   partial token.
+    #   Rotate under lock so parallel requests don't write diff
+    #   tokens. Read file again after locking, as another request
+    #   might have rotated it already
     # #
 
-    my $tmp = CSRF_TOKEN_FILE . ".$$";
-    sysopen( my $OUT, $tmp, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ), 0600 ) or die "Unable to open file: $!";
-    print $OUT "$token\n";
-    close( $OUT );
-    rename( $tmp, CSRF_TOKEN_FILE ) or die "Unable to rename file: $!";
+    sysopen( my $LOCK, CSRF_TOKEN_FILE . ".lock", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ), 0600 ) or die "Unable to open file: $!";
+    flock( $LOCK, Fcntl::LOCK_EX( ) );
 
-    return $token;
+    @tokens = &_csrf_tokens_read( );
+    if ( !@tokens or ( time - $tokens[ 0 ][ 1 ] ) >= CSRF_TOKEN_TTL )
+    {
+        @tokens = ( [ &_csrf_token_new( ), time ], ( @tokens ? $tokens[ 0 ] : ( ) ) );
+
+        # #
+        #   Write to tmp file, rename, don't allow requests to read
+        #   partial token.
+        # #
+
+        my $tmp = CSRF_TOKEN_FILE . ".$$";
+        sysopen( my $OUT, $tmp, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ), 0600 ) or die "Unable to open file: $!";
+        print $OUT "$_->[0] $_->[1]\n" for @tokens;
+        close( $OUT );
+        rename( $tmp, CSRF_TOKEN_FILE ) or die "Unable to rename file: $!";
+    }
+
+    close( $LOCK );
+
+    return @tokens;
+}
+
+# #
+#   DisplayUI › CSRF › Token › Get
+#   
+#   Return current CSRF token.
+#   Create / rotate token first if needed
+#   
+#   @params     void
+#   @return     token           str             Current CSRF token
+# #
+
+sub _csrf_token_get
+{
+    my @tokens = &_csrf_tokens( );
+
+    return $tokens[ 0 ][ 0 ];
+}
+
+# #
+#   DisplayUI › CSRF › Compare
+#   
+#   Constant-time string compare, so response timing dosen't reveal
+#   how much of a guessed token was correct.
+#   
+#   @params     x, y            str             Str to compare
+#   @return     equal           int             0               not equal
+#                                               1               equal
+#
+# #
+
+sub _csrf_equal
+{
+    my ( $x, $y ) = @_;
+
+    return 0
+        if !defined( $x ) or !defined( $y ) or length( $x ) != length( $y );
+
+    my $diff = 0;
+    $diff |= ord( substr( $x, $_, 1 ) ) ^ ord( substr( $y, $_, 1 ) ) for 0 .. length( $x ) - 1;
+
+    return $diff == 0 ? 1 : 0;
 }
 
 # #
@@ -5254,7 +5368,13 @@ sub _csrf_request_allowed
     return 0
         if $sent eq '';
 
-    return $sent eq &_csrf_token_get( ) ? 1 : 0;
+    foreach my $t ( &_csrf_tokens( ) )
+    {
+        return 1
+            if &_csrf_equal( $sent, $t->[ 0 ] );
+    }
+
+    return 0;
 }
 
 # #
@@ -5275,13 +5395,15 @@ sub _csrf_init
     return
         if !&_csrf_enabled( );
 
-    my $token = &_csrf_token_get( );
+    my $token       = &_csrf_token_get( );
+    my $readonly_js = join( ',', map { "'$_':1" } grep { /\A\w+\z/ } sort keys %CSRF_ACTIONS_READONLY );
 
     print <<"END_CSRF_JS";
 <script>
 ( function ( )
 {
-    var csf_token = '$token';
+    var csf_token    = '$token';
+    var csf_readonly = { $readonly_js };
 
     function csf_local( u )
     {
