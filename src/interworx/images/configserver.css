@@ -2542,6 +2542,30 @@ code
 }
 
 /*
+	Footer › Left › Button › Sponsor Portal
+*/
+
+.footer .footer-left button.btn-sponsor-portal
+{
+    background: none;
+    border: none;
+    color: var( --panel-footer-left-ico-svg-n );
+    min-width: auto;
+	width: 30px;
+	height: 28px;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.footer .footer-left button.btn-sponsor-portal:hover
+{
+	background-color: var( --panel-footer-left-ico-bg-h );
+}
+
+/*
 	Footer › Left › Button › Blocklist Service
 */
 

@@ -4319,18 +4319,56 @@ END_JS
 
         if ( $codename eq "generic" || $codename eq "cyberpanel" || $codename eq "cwp" || $codename eq "directadmin" || $codename eq "cpanel" || $codename eq "interworx" || $codename eq "vestacp" )
         {
+
+            # #
+            #   Footer › Sponsor Status
+            #   
+            #   Reads saved result of the last license check
+            #   (/var/lib/csf/license.cache). Don't contact the
+            #   license server.
+            # #
+
+            my $hide_icon           = defined( $config{SPONSOR_ICON_HIDE} ) ? $config{SPONSOR_ICON_HIDE}    : '0';
+            my $icon_anim           = defined( $config{SPONSOR_ICON_ANIM} ) ? $config{SPONSOR_ICON_ANIM}    : '';
+
+            my $license_data        = ConfigServer::License::status_cached(
+                license     => $config{SPONSOR_LICENSE},
+                insiders    => $config{SPONSOR_RELEASE_INSIDERS},
+            );
+
+            my $is_sponsor          = ( ref( $license_data ) eq 'HASH' && $license_data->{valid} )    ? 1 : 0;
+            my $is_insiders         = ( ref( $license_data ) eq 'HASH' && $license_data->{insiders} ) ? 1 : 0;
+
             print "<div class='footer'>";
                 print "<div class='footer-left'>";
 
-                my $hide_icon           = defined( $config{SPONSOR_ICON_HIDE} ) ? $config{SPONSOR_ICON_HIDE}    : '0';
-                my $icon_anim           = defined( $config{SPONSOR_ICON_ANIM} ) ? $config{SPONSOR_ICON_ANIM}    : '';
-                my $license_sponsor     = defined( $config{SPONSOR_LICENSE} )   ? $config{SPONSOR_LICENSE}      : '';
-                my $license_valid       = length( $license_sponsor );
+                    # #
+                    #   Heart icon; always shown to users not sponsors.
+                    #   Sponsors can hide it with SPONSOR_ICON_HIDE = "1"
+                    # #
 
-                print "<button id='btn-sponsor' class='btn-footer btn-sponsor'><i class='axs ax-heart"
-                    . ( $icon_anim eq '1' ? " heart" : "" )
-                    . "'></i></button>"
-                    if !$license_valid || $hide_icon ne '1';
+                    print "<button id='btn-sponsor' class='btn-footer btn-sponsor'><i class='axs ax-heart"
+                        . ( $icon_anim eq '1' ? " heart" : "" )
+                        . "'></i></button>"
+                        if !$is_sponsor || $hide_icon ne '1';
+
+                    # #
+                    #   Sponsor Only
+                    # #
+
+                    if ( $is_sponsor )
+                    {
+                        print "<button id='btn-sponsor-portal' class='btn-footer btn-sponsor-portal'><i class='axs ax-door-open'></i></button>";
+                    }
+
+                    # #
+                    #   Insiders Only
+                    # #
+
+                    if ( $is_insiders )
+                    {
+                        # print "<button id='btn-insiders' class='btn-footer btn-insiders'><i class='axs ax-flask'></i></button>";
+                    }
 
                     print "<button id='btn-blocklist' class='btn-footer btn-blocklist'><i class='axs ax-block-brick-fire'></i></button>";
                     print "<button id='btn-status' class='btn-footer btn-status'><i class='axs ax-wave-pulse'></i></button>";

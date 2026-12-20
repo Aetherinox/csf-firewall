@@ -1500,6 +1500,55 @@ sub status_data
 }
 
 # #
+#   License › Status › Cached
+#   
+#   Read result of last license check from cache only.
+#   Does not contact license server, no bg check.
+#   Use for sponsor / license check for web elements.
+#   
+#   Return invalid:
+#       -   No license key, or key bad format
+#       -   No cache yet, or cache belongs to diff key
+#       -   Cached result invalid
+#       -   Last successful check older than OFFLINE_GRACE_TIME (30d)
+#   
+#   @usage      my $data = ConfigServer::License::status_cached(
+#                   license     => $config{SPONSOR_LICENSE},
+#                   insiders    => $config{SPONSOR_RELEASE_INSIDERS},
+#               );
+#                   >   $data->{valid}      1 / 0
+#                   >   $data->{insiders}   1 / 0
+#   
+#   @params     opts                hash            License opts; see status_data( )
+#   @return     data                hashref         Same keys as status_data( )
+# #
+
+sub status_cached
+{
+    my %opts    = _opts( @_ );
+    my $lic     = $opts{license};
+
+    return _data_build( 0, MSG_INVALID, {}, $opts{insiders} )
+        if $opts{license_invalid};
+
+    return _data_build( 0, MSG_NOKEY, {}, $opts{insiders} )
+        if $lic eq '';
+
+    my $fp = _fingerprint( $lic );
+    return _data_build( 0, MSG_NODIGEST, {}, $opts{insiders} )
+        if $fp eq '';
+
+    my $cache = _cache_read( );
+    return _data_build( 0, ( $cache ? MSG_CHANGED : MSG_UNVERIFIED ), {}, $opts{insiders} )
+        if !$cache or $cache->{fingerprint} ne $fp;
+
+    return _data_build( 0, MSG_EXPIRED, $cache, $opts{insiders} )
+        if $cache->{valid} and OFFLINE_GRACE_TIME > 0 and ( time - $cache->{checked} ) > OFFLINE_GRACE_TIME;
+
+    return _data_build( $cache->{valid}, $cache->{message}, $cache, $opts{insiders} );
+}
+
+# #
 #   License › JSON › Status
 #   
 #   Read saved license status, return it as json for the web
