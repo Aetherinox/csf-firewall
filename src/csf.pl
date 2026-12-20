@@ -198,50 +198,6 @@ if ( ( -e "/etc/csf/csf.disable" ) and ( $input{command} ne "--enable" ) and ( $
     }
 }
 
-# #
-#	Helper > Strip Color Codes
-# #
-
-sub strip_ansi
-{
-    my ( $text ) = @_;
-    return '' unless defined $text;
-
-    $text =~ s/\e\[[0-9;]*[A-Za-z]//g;
-    return $text;
-}
-
-# #
-#	Helper > Sanitize output for HTML
-#	
-#	Found exploit in CWP which allows any command at all
-#	to be passed to CWP and executed.
-#	
-#	Ensure sanitization of output before it is sent to
-#	CWP.
-#	
-#	Disallows HTML to avoid xss injections
-#	Disallows ansi color codes
-# #
-
-sub sanitize
-{
-    my ( $text ) = @_;
-    return '' unless defined $text;
-
-    # Remove ANSI escape sequences
-    $text = strip_ansi($text);
-
-    # Escape HTML special characters
-    $text =~ s/&/&amp;/g;
-    $text =~ s/</&lt;/g;
-    $text =~ s/>/&gt;/g;
-    $text =~ s/"/&quot;/g;
-    $text =~ s/'/&#39;/g;
-
-    return $text;
-}
-
 if ( !-e $config{IPTABLES} )
 {
     &error( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} (iptables binary location) does not exist!" )
@@ -857,16 +813,16 @@ sub doversion
     #	Output
     #	
     #	Strip colors if not using terminal.
-    #	Control Web Panel pulls this status in their web interface.
+    #	Control Web Panel (CWP) pulls this status in their web interface.
     # #
 
     if ( !$is_tty )
     {
         my @lines = (
             "ConfigServer Security & Firewall",
-            "v" . sanitize( $version ) . " (" . sanitize( $control_pnl ) . ")",
-            "License: " . sanitize( $license_status ),
-            "Channel: " . sanitize( $release_chan_single ),
+            "v" . ConfigServer::Sanitize::html_plain( $version ) . " (" . ConfigServer::Sanitize::html_plain( $control_pnl ) . ")",
+            "License: " . ConfigServer::Sanitize::html_plain( $license_status ),
+            "Channel: " . ConfigServer::Sanitize::html_plain( $release_chan_single ),
         );
 
         print join("\n", @lines) . "\n";

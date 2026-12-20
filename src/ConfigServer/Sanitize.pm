@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.13.2026
+#   @updated            12.20.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -50,6 +50,7 @@ ConfigServer::Sanitize - Escape and clean text for html and urls
     ConfigServer::Sanitize::html_escape( '<b>"CSFTest"</b>' );  # &lt;b&gt;&quot;CSFTest&quot;&lt;/b&gt;
     ConfigServer::Sanitize::html_safe( '<b>ok</b><script>' );   # <b>ok</b>&lt;script&gt;
     ConfigServer::Sanitize::strip_ansi( "\e[31mError\e[0m" );   # Error
+    ConfigServer::Sanitize::html_plain( "\e[31m<b>Hi</b>\e[0m" ); # &lt;b&gt;Hi&lt;/b&gt;
     ConfigServer::Sanitize::uri_escape( 'a=b&c' );              # a%3Db%26c
 
 =head1 FUNCTIONS
@@ -64,9 +65,17 @@ Escapes the characters & < > " ' as html entities. The optional C<$chars> picks 
 
 Escape html, but keep tags listed in C<%MAP_HTML_WHITELIST_TAGS>.
 
-=item strip_ansi( $text )
+=item strip_ansi( $text, [ $all ] )
 
-Remove terminal colors and styles.
+Remove terminal colors and styles. With C<$all> set, also remove every other
+terminal control code (clear screen, cursor moves, window titles).
+
+=item html_plain( $text )
+
+Remove all terminal codes and escape all html. Use for plain text shown in a
+web page, such as command output sent to a control panel. Control Web Panel
+will take the output of the 'csf --version' command and show it within their
+web page. This prevents xss exploits.
 
 =item uri_escape( $text )
 
@@ -94,14 +103,13 @@ use lib '/usr/local/csf/lib';
 # #
 
 use Exporter    qw( import );
-our @ISA         = qw( Exporter );
-our @EXPORT_OK   = qw( html_safe html_escape uri_escape strip_ansi );
+our @EXPORT_OK   = qw( html_safe html_escape html_plain uri_escape strip_ansi );
 
 # #
 #   Declare › Version
 # #
 
-our $VERSION    = '16.02';
+our $VERSION    = '16.04';
 
 # #
 #   Sanitize › HTML › Whitelisted Tags / Attribs
@@ -140,6 +148,12 @@ my %MAP_HTML_WHITELIST_TAGS =
 #   Rule per attrib:
 #       class => 1                      any value, escaped
 #       class => { safe => 1, ... }     only listed names kept
+#   
+#   @usage      my $safe = ConfigServer::Sanitize::html_safe(
+#                   '<b>bold</b> <script>alert(1)</script>'
+#               );
+#                   >   <b>bold</b> &lt;script&gt;alert(1)&lt;/script&gt;
+#   
 #   
 #   @param      line            str             Text with html
 #   @return     safe            str             Safe text (only approved html)
@@ -284,6 +298,15 @@ sub html_safe
 #               Reject every other url type. Don't whitelist src 
 #               or href without validating the url.
 #   
+#   @usage      Allow any quoted class value:
+#                   my @attr_safe = ConfigServer::Sanitize::_html_safe_attribs( { class => 1 }, q{class="safe" onclick="alert(1)"} );
+#                       >   class="safe"
+#   
+#               Allow only listed class values:
+#                   my @attr_safe = ConfigServer::Sanitize::_html_safe_attribs( { class => { safe => 1, active => 1 } }, q{class="safe unknown active"} );
+#                       >   class="safe active"
+#   
+#   
 #   @params     allowed         hashref         Allowed attribs for tag
 #               raw             str             Raw attrib str
 #   @return     attr_safe       list            Safe name="value" str
@@ -346,6 +369,12 @@ sub _html_safe_attribs
 #       >   => &gt;
 #       "   => &quot;
 #       '   => &#39;
+#	
+#   @usage      my $safe = html_escape( '<script>alert(1)</script>' );
+#                   >   &lt;script&gt;alert(1)&lt;/script&gt;
+#               my $safe = html_escape( $line, '&<>' );
+#                   >   Escape only &, <, and >
+#   
 #   
 #   @param      html        str                     Html to esc
 #               chars       str                     (optional) Chars to esc; def: '&<>"\'' 
@@ -396,22 +425,77 @@ sub html_escape
 #   
 #   Remove terminal colors / styles, keep regular text.
 #   
-#   @param      str             str|undef       Text with ansi codes
+#   Default:    Remove clrs / styles only ( \e[...m ).
+#               Other terminal codes are kept.
+#   All:        Remove clrs, and every other terminal control code:
+#                   \e[2J               clear screen
+#                   \e[1A  \e[?25l      cursor moves / hide cursor
+#                   \e]0;Title\a        window title
+#               Use for text shown somewhere other than a terminal, such as
+#               control web panel (CWP) displaying the csf --version command
+#               on their web page.
+#   
+#   @usage      my $clean = ConfigServer::Sanitize::strip_ansi( "\e[1;31mError\e[0m: colored mess" );
+#                   >   Error: colored mess
+#   
+#               my $clean = ConfigServer::Sanitize::strip_ansi( "\e[2J\e[31mError\e[0m", 1 );
+#                   >   Error
+#   
+#   @param      text            str|undef       Text with ansi codes
+#               all             int|undef       (Optional) Remove all terminal code
+#                                                   0 / undef       Clrs / styles only
+#                                                   1               All terminal codes
 #   @return     clean           str             Text cleaned (no ansi)
-#                                                   str         Stripped text (without ansi)
-#                                                   ''          Input undef
+#                                                   str             Stripped text (without ansi)
+#                                                   ''              Input undef
 # #
 
 sub strip_ansi
 {
-    my ( $str ) = @_;
+    my ( $str, $all ) = @_;
 
     return ''
         if !defined( $str );
 
-    $str =~ s/\e\[[0-9;]*m//g;
+    if ( !$all )
+    {
+        $str =~ s/\e\[[0-9;]*m//g;                              # colors / styles only
+        return $str;
+    }
+
+    $str =~ s/\e\][^\x{0007}\e]*(?:\x{0007}|\e\\)?//g;          # osc: window title, links
+    $str =~ s/\e\[[\x{0030}-\x{003F}]*[\x{0020}-\x{002F}]*[\x{0040}-\x{007E}]//g;   # csi: colors, cursor, clear
+    $str =~ s/\e[\x{0020}-\x{002F}]*[\x{0030}-\x{007E}]?//g;    # other esc codes, lone esc
 
     return $str;
+}
+
+# #
+#   Sanitize › HTML › Plain
+#   
+#   Make text safe to show as plain text in a page:
+#       1.  Remove every terminal code ( strip_ansi all mode )
+#       2.  Escape all html ( html_escape )
+#   
+#   No html kept. For text with formatting tags, use html_safe( ).
+#   
+#   Used for 'csf -v' output when it is not sent to terminal.
+#   Control Web Panel (CWP) reads the output from the version command  and
+#   shows it in its web interface; escape to prevent xss injection through CWP.
+#   
+#   @usage      my $safe = ConfigServer::Sanitize::html_plain( "\e[38;5;47mValid\e[0m <b>" );
+#                   >   Valid &lt;b&gt;
+#   
+#   @param      text            str|undef       Text to clean
+#   @return     safe            str             Plain text safe for html
+#                                                   ''          Input undef
+# #
+
+sub html_plain
+{
+    my ( $text ) = @_;
+
+    return html_escape( strip_ansi( $text, 1 ) );
 }
 
 # #
@@ -439,6 +523,10 @@ sub strip_ansi
 #   
 #	@ref        https://metacpan.org/pod/URI::Escape
 #               https://raw.githubusercontent.com/libwww-perl/URI/185b40aabcef277d7dffdd2ba7c1c38f00302084/lib/URI/Escape.pm
+#   
+#   @usage      my $enc = ConfigServer::Sanitize::uri_escape( 'configserver=test&csf' );
+#                   >   configserver%3Dtest%26csf
+#   
 #   
 #   @param      str             str|undef       Text to encode
 #   @return     encoded         str|undef       Encoded text
