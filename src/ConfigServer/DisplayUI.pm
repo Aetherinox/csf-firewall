@@ -1884,6 +1884,15 @@ EOF
     elsif ($FORM{action} eq "cconfig")
     {
         $FORM{option} =~ s/\s*//g;
+        $FORM{value}  = '' if !defined( $FORM{value} );
+        $FORM{value}  =~ s/["\r\n\0]//g;
+
+        if ( $FORM{option} !~ /\A[A-Z0-9_]+\z/ or !exists( $config{ $FORM{option} } ) )
+        {
+            print "<div>Option " . ConfigServer::Sanitize::html_escape( $FORM{option} ) . " is not a valid csf.conf setting</div>\n";
+            exit;
+        }
+
         my %restricted;
         if ($config{RESTRICT_UI})
         {
@@ -1896,7 +1905,8 @@ EOF
             }
             close ($IN);
         }
-        if ($restricted{$FORM{option}})
+
+        if ( $restricted{$FORM{option}} or ( $config{RESTRICT_UI} and $FORM{option} =~ /\A(?:CLUSTER_KEY|UI_PASS|UI_USER)\z/ ) )
         {
             print "<div>Option " . ConfigServer::Sanitize::html_escape( $FORM{option} ) . " cannot be set with RESTRICT_UI enabled</div>\n";
             exit;
@@ -2656,11 +2666,13 @@ EOD
             {
                 my ( $start,$end) = split (/=/,$confdata[$x],2);
                 if ( $end =~ /\"(.*)\"/) {$end = $1}
-                my $name = $start;
+
+                my $name        = $start;
                 my $sanity_name = $start;
-                $name =~ s/\s/\_/g;
-                $sanity_name =~ s/\s//g;
-                if ( $restricted{$sanity_name})
+                $name           =~ s/\s/\_/g;
+                $sanity_name    =~ s/\s//g;
+    
+                if ( $restricted{$sanity_name} or ( $config{RESTRICT_UI} and $sanity_name =~ /\A(?:CLUSTER_KEY|UI_PASS|UI_USER)\z/ ) )
                 {
                     print $OUT "$confdata[$x]\n";
                 }
