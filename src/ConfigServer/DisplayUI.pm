@@ -5622,7 +5622,7 @@ sub version_manual
     my ( $ver_curr ) = @_;
 
     my $can_upgrade = 0;
-    my $url_scheme  = $config{URLGET} == 1 ? "http" : "https";
+    my $url_scheme  = $config{URLGET_SSL_DISABLE} == 1 ? "http" : "https";
     my $url_vertxt  = "${url_scheme}://$config{DOWNLOADSERVER}/csf/version.txt";
 
     # #
@@ -5685,7 +5685,8 @@ sub version_manual
     }
     else
     {
-        $ver_new = "";
+        $ver_new = "Unable to check for updates over HTTPS"
+            . ( $ver_new ne "" ? ": $ver_new" : "" );
     }
 
     return ( $can_upgrade, $ver_new );
