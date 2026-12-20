@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            11.27.2026
+#   @updated            12.20.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -745,6 +745,7 @@ sub process_input
         $input{argument} .= $ARGV[$x] . " ";
     }
 
+    $input{argument} =~ s/[\r\n\0]+/ /g;
     $input{argument} =~ s/\s$//;
     return;
 }
