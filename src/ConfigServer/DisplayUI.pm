@@ -2098,6 +2098,7 @@ EOF
         my $is_first_section = 1;
         my @div_names;
         my $comment = 0;
+        my $comment_margin = 0;
 
         # #
         #   HEADER block parser
@@ -2558,18 +2559,42 @@ EOF
                 {
                     $comment        = 1;
                     $is_first_line  = 1;
+
+                    # #
+                    #   Find comment block's margin (smallest indent after the #)
+                    #   so that lines are only indented by amount beyond.
+                    #   
+                    #   Fixes weird extra indents pre CSF v16.04
+                    # #
+
+                    $comment_margin = undef;
+                    for ( my $j = $i; $j <= $#confdata; $j++ )
+                    {
+                        my $cl = $confdata[ $j ];
+                        next
+                            if $cl =~ /^\s*$/ or $cl =~ /^\#\s*\#/ or $cl =~ /^\#\#/ or $cl =~ /^\#\s*$/;
+                        last
+                            if $cl !~ /^\#/ or $cl =~ /^\#\s*SECTION:/;
+
+                        my ( $ind ) = $cl =~ /^\#([ \t]*)/;
+                        $ind        =~ s/\t/    /g;
+
+                        $comment_margin = length( $ind )
+                            if !defined( $comment_margin ) or length( $ind ) < $comment_margin;
+                    }
+
+                    $comment_margin = 0
+                        if !defined( $comment_margin );
+
                     print "<div class='comment' style='padding-top:0px !important;white-space: pre-wrap;font-family:monospace;line-height:1.2em;'>\n";
                 }
 
-                # count leading spaces/tabs (after #)
+                # count leading spaces/tabs (after #), minus block margin
                 my ( $spaces_i )    = $line =~ /^\s*#+([ \t]*)/;
-                my $nbsp            = '';
-
-                # Spaces/tabs => &nbsp (if 5+ spaces)
-                if ( $spaces_i && length( $spaces_i ) > 4 )
-                {
-                    $nbsp = '&nbsp;' x length( $spaces_i );
-                }
+                $spaces_i           = '' if !defined( $spaces_i );
+                $spaces_i           =~ s/\t/    /g;
+                my $indent          = length( $spaces_i ) - $comment_margin;
+                my $nbsp            = $indent > 0 ? '&nbsp;' x $indent : '';
 
                 # #
                 #   Generate hyperlink
