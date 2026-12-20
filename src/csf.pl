@@ -56,11 +56,11 @@ use lib do
 #   Declare › Use
 # #
 
-use Fcntl qw(:DEFAULT :flock);
+use Fcntl ( );
 use IO::Handle;
-use IPC::Open3;
-use Net::CIDR::Lite;
-use Socket;
+use IPC::Open3 ( );
+use Net::CIDR::Lite ( );
+use Socket ( );
 use ConfigServer::Config ( );
 use ConfigServer::Slurp ( );
 use ConfigServer::CheckIP ( );
@@ -80,6 +80,7 @@ use ConfigServer::Logger ( );
 use ConfigServer::Secrets ( );
 use ConfigServer::LookUpIP ( );
 use ConfigServer::LineFilter ( );
+use ConfigServer::Sanitize ( );
 
 # #
 #   Script › Module Load
@@ -211,7 +212,7 @@ if ( $config{IPV6} and !( -e $config{IP6TABLES} ) )
 if ( ( -e "/etc/csf/csf.error" ) and ( $input{command} ne "--startf" ) and ( $input{command} ne "-sf" ) and ( $input{command} ne "-q" ) and ( $input{command} ne "--startq" ) and ($input{command} ne "--start") and ($input{command} ne "-s") and ($input{command} ne "--restart") and ($input{command} ne "-r") and ($input{command} ne "--enable") and ($input{command} ne "-e"))
 {
     open ( my $IN, "<", "/etc/csf/csf.error" );
-    flock ( $IN, LOCK_SH );
+    flock ( $IN, Fcntl::LOCK_SH( ) );
     my $error = <$IN>;
     close ( $IN );
     chomp $error;
@@ -305,6 +306,8 @@ if ( $config{TESTING} )
 
 if ( $config{AUTO_UPDATES} )
 {
+    ConfigServer::Logger::loginfo( "Auto Updates Enabled" );
+    
     if ( ! -e "/etc/cron.d/csf_update" )
     {
         &autoupdates
@@ -312,6 +315,7 @@ if ( $config{AUTO_UPDATES} )
 }
 elsif ( -e "/etc/cron.d/csf_update" )
 {
+    ConfigServer::Logger::loginfo( "Auto Updates Disabled" );
     unlink "/etc/cron.d/csf_update"
 }
 
@@ -400,8 +404,8 @@ sub csflock
     my $lock = shift;
     if ( $lock eq "lock" )
     {
-        sysopen ( $CSFLOCKFILE, "/var/lib/csf/csf.lock", O_RDWR | O_CREAT ) or die ( "Error: Unable to open csf lock file: $!" );
-        flock ( $CSFLOCKFILE, LOCK_EX | LOCK_NB ) or die "Error: csf is being restarted, try again in a moment: $!";
+        sysopen ( $CSFLOCKFILE, "/var/lib/csf/csf.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or die ( "Error: Unable to open csf lock file: $!" );
+        flock ( $CSFLOCKFILE, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or die "Error: csf is being restarted, try again in a moment: $!";
     }
     else
     {
@@ -795,15 +799,13 @@ sub dostatus6
 sub doversion
 {
     my $is_tty = -t STDOUT;
-    
     my $control_pnl = ConfigServer::Config->getCodename( );
-
     my $license_data = ConfigServer::License::status_data(
         license     =>  $config{SPONSOR_LICENSE},
         insiders    =>  $config{SPONSOR_RELEASE_INSIDERS},
     );
 
-    my $license_status 			= $license_data->{valid} ? "$C{greenl}Valid$C{end}" : "$C{yellowl}None$C{end}";
+    my $license_status          = $license_data->{valid} ? "$C{greenl}Valid$C{end}" : "$C{yellowl}None$C{end}";
     my $release_chan_single     = $license_data->{insiders} ? "Insiders Channel" : "Stable Channel";
     my $release_chan            = $license_data->{insiders}
                                     ? "$C{greyd}Stable Channel$C{greyd} | $C{fuchsial}${release_chan_single}$C{end}"
@@ -885,16 +887,17 @@ sub doinitup
         &modprobe;
         if (-e "/var/lib/csf/csf.4.saved") {
             if ($config{LF_IPSET}) {
-                if (-x $config{IPSET}) {
-                    print "(restoring ipsets) ";
+                if (-x $config{IPSET})
+                {
+                    ConfigServer::Logger::logpart( "(restoring ipsets) " );
 
                     open (my $IN, "<", "/var/lib/csf/csf.4.ipsets");
-                    flock ($IN, LOCK_SH);
+                    flock ($IN, Fcntl::LOCK_SH( ));
                     my @data = <$IN>;
                     close ($IN);
                     chomp @data;
                     my ($childin, $childout);
-                    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"restore");
+                    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"restore");
                     print $childin join("\n",@data)."\n";
                     close $childin;
                     my @results = <$childout>;
@@ -904,15 +907,16 @@ sub doinitup
                     unlink "/var/lib/csf/csf.4.ipsets";
                 }
             }
-            print "(restoring iptables) ";
+
+            ConfigServer::Logger::logpart( "(restoring iptables) " );
 
             open (my $IN, "<", "/var/lib/csf/csf.4.saved");
-            flock ($IN, LOCK_SH);
+            flock ($IN, Fcntl::LOCK_SH( ));
             my @data = <$IN>;
             close ($IN);
             chomp @data;
             my ($childin, $childout);
-            my $cmdpid = open3($childin, $childout, $childout, $config{IPTABLES_RESTORE});
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_RESTORE});
             print $childin join("\n",@data)."\n";
             close $childin;
             my @results = <$childout>;
@@ -926,16 +930,17 @@ sub doinitup
             exit 0;
         }
         if ($config{IPV6}) {
-            if (-e "/var/lib/csf/csf.6.saved") {
-                print "(restoring ip6tables) ";
+            if ( -e "/var/lib/csf/csf.6.saved" )
+            {
+                ConfigServer::Logger::logpart( "(restoring ip6tables) " );
 
                 open (my $IN, "<", "/var/lib/csf/csf.6.saved");
-                flock ($IN, LOCK_SH);
+                flock ($IN, Fcntl::LOCK_SH( ));
                 my @data = <$IN>;
                 close ($IN);
                 chomp @data;
                 my ($childin, $childout);
-                my $cmdpid = open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE});
+                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE});
                 print $childin join("\n",@data)."\n";
                 close $childin;
                 my @results = <$childout>;
@@ -966,48 +971,51 @@ sub doinitdown
     {
         if (-x $config{IPTABLES_SAVE})
         {
-            print "(saving iptables) ";
+            ConfigServer::Logger::logpart( "(saving iptables) " );
 
             my ($childin, $childout);
-            my $cmdpid = open3($childin, $childout, $childout, $config{IPTABLES_SAVE});
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_SAVE});
             close $childin;
             my @results = <$childout>;
             waitpid ($cmdpid, 0);
             chomp @results;
             open (my $OUT, ">", "/var/lib/csf/csf.4.saved");
-            flock ($OUT, LOCK_EX);
+            flock ($OUT, Fcntl::LOCK_EX( ));
             print $OUT join("\n",@results)."\n";
             close ($OUT);
 
-            if ($config{LF_IPSET}) {
-                if (-x $config{IPSET}) {
-                    print "(saving ipsets) ";
+            if ( $config{LF_IPSET} )
+            {
+                if ( -x $config{IPSET} )
+                {
+                    ConfigServer::Logger::logpart( "(saving ipsets) " );
 
                     my ($childin, $childout);
-                    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET}, "save");
+                    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET}, "save");
                     close $childin;
                     my @results = <$childout>;
                     waitpid ($cmdpid, 0);
                     chomp @results;
                     open (my $OUT, ">", "/var/lib/csf/csf.4.ipsets");
-                    flock ($OUT, LOCK_EX);
+                    flock ($OUT, Fcntl::LOCK_EX( ));
                     print $OUT join("\n",@results)."\n";
                     close ($OUT);
                 }
             }
         }
 
-        if ($config{IPV6} and -x $config{IP6TABLES_SAVE}) {
-            print "(saving ip6tables) ";
+        if ( $config{IPV6} and -x $config{IP6TABLES_SAVE} )
+        {
+            ConfigServer::Logger::logpart( "(saving ip6tables) " );
 
             my ($childin, $childout);
-            my $cmdpid = open3($childin, $childout, $childout, $config{IP6TABLES_SAVE});
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_SAVE});
             close $childin;
             my @results = <$childout>;
             waitpid ($cmdpid, 0);
             chomp @results;
             open (my $OUT, ">", "/var/lib/csf/csf.6.saved");
-            flock ($OUT, LOCK_EX);
+            flock ($OUT, Fcntl::LOCK_EX( ));
             print $OUT join("\n",@results)."\n";
             close ($OUT);
         }
@@ -1255,7 +1263,7 @@ sub docfile {
 
     if (-e $name) {
         open (my $FH, "<", $name);
-        flock ($FH, LOCK_SH);
+        flock ($FH, Fcntl::LOCK_SH( ));
         my @data = <$FH>;
         close @data;
 
@@ -1329,7 +1337,7 @@ sub clustersend {
 sub lfdstart
 {
     open (my $FH, ">", "/var/lib/csf/csf.restart") or die "Failed to create csf.restart - $!";
-    flock ($FH, LOCK_EX);
+    flock ($FH, Fcntl::LOCK_EX( ));
     close ($FH);
     print "lfd will restart csf within the next $config{LF_PARSE} seconds\n";
     return;
@@ -1407,7 +1415,7 @@ sub dostop
 sub dostart {
     if (ConfigServer::Service::type() eq "systemd") {
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, $config{SYSTEMCTL},"is-active","firewalld");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{SYSTEMCTL},"is-active","firewalld");
         my @reply = <$childout>;
         waitpid ($cmdpid, 0);
         chomp @reply;
@@ -1427,7 +1435,7 @@ sub dostart {
     if ($config{VPS} and $config{SMTP_BLOCK})
     {
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -I OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j $accept");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -I OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j $accept");
         my @ipdata = <$childout>;
 
         waitpid ($cmdpid, 0);
@@ -1496,7 +1504,7 @@ sub dostart {
         if ( $conf[0] !~ /^\#\!/ )
         {
             open( my $CONF, ">", $pre );
-            flock( $CONF, LOCK_EX );
+            flock( $CONF, Fcntl::LOCK_EX( ) );
             print $CONF "#!/bin/bash\n";
             
             foreach my $line ( @conf )
@@ -1976,7 +1984,7 @@ sub dostart {
         if ($conf[0] !~ /^\#\!/)
         {
             open( my $CONF, ">", $post );
-            flock( $CONF, LOCK_EX );
+            flock( $CONF, Fcntl::LOCK_EX( ) );
             print $CONF "#!/bin/bash\n";
 
             foreach my $line ( @conf )
@@ -2024,7 +2032,7 @@ sub dostart {
     if ( $config{VPS} )
     {
         open (my $FH, "<", "/proc/sys/kernel/osrelease");
-        flock ($FH, LOCK_SH);
+        flock ($FH, Fcntl::LOCK_SH( ));
         my @data = <$FH>;
         close ($FH);
         chomp @data;
@@ -2140,8 +2148,8 @@ sub doadd
     }
 
     my $ipstring = quotemeta($ip);
-    sysopen (my $ALLOW, "/etc/csf/csf.allow", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/csf/csf.allow: $!");
-    flock ($ALLOW, LOCK_EX) or &error(__LINE__,"Could not lock /etc/csf/csf.allow: $!");
+    sysopen (my $ALLOW, "/etc/csf/csf.allow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.allow: $!");
+    flock ($ALLOW, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.allow: $!");
     my $text = join("", <$ALLOW>);
     @allow = split(/$slurpreg/,$text);
     chomp @allow;
@@ -2274,8 +2282,8 @@ sub dodeny
         }
     }
 
-    sysopen (my $DENY, "/etc/csf/csf.deny", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
-    flock ($DENY, LOCK_EX) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
+    sysopen (my $DENY, "/etc/csf/csf.deny", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
+    flock ($DENY, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
     my $text = join("", <$DENY>);
     @deny = split(/$slurpreg/,$text);
     chomp @deny;
@@ -2309,8 +2317,8 @@ sub dodeny
                 my ($kip,undef) = split (/\s/,$denyips[$x],2);
                 &linefilter($kip, "deny", "", 1);
 
-#				sysopen (my $TEMPIP, "/var/lib/csf/csf.tempip", O_RDWR | O_CREAT);
-#				flock ($TEMPIP, LOCK_EX);
+#				sysopen (my $TEMPIP, "/var/lib/csf/csf.tempip", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+#				flock ($TEMPIP, Fcntl::LOCK_EX( ));
 #				my @data = <$TEMPIP>;
 #				chomp @data;
 #				seek ($TEMPIP, 0, 0);
@@ -2356,8 +2364,8 @@ sub dokill {
 
     &getethdev;
 
-    sysopen (my $DENY, "/etc/csf/csf.deny", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
-    flock ($DENY, LOCK_EX) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
+    sysopen (my $DENY, "/etc/csf/csf.deny", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
+    flock ($DENY, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
     my $text = join("", <$DENY>);
     my @deny = split(/$slurpreg/,$text);
     chomp @deny;
@@ -2389,8 +2397,8 @@ sub dokill {
     close ($DENY) or &error(__LINE__,"Could not close /etc/csf/csf.deny: $!");
 
     if ($hit and ($config{LF_PERMBLOCK} or $config{LF_NETBLOCK})) {
-        sysopen (my $TEMPIP, "/var/lib/csf/csf.tempip", O_RDWR | O_CREAT);
-        flock ($TEMPIP, LOCK_EX);
+        sysopen (my $TEMPIP, "/var/lib/csf/csf.tempip", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPIP, Fcntl::LOCK_EX( ));
         my @data = <$TEMPIP>;
         chomp @data;
         seek ($TEMPIP, 0, 0);
@@ -2415,8 +2423,8 @@ sub dokillall {
 
     &getethdev;
 
-    sysopen (my $DENY, "/etc/csf/csf.deny", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
-    flock ($DENY, LOCK_EX) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
+    sysopen (my $DENY, "/etc/csf/csf.deny", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
+    flock ($DENY, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
     my $text = join("", <$DENY>);
     my @deny = split(/$slurpreg/,$text);
     chomp @deny;
@@ -2456,8 +2464,8 @@ sub doakill
 
     &getethdev;
 
-    sysopen (my $ALLOW, "/etc/csf/csf.allow", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/csf/csf.allow: $!");
-    flock ($ALLOW, LOCK_EX) or &error(__LINE__,"Could not lock /etc/csf/csf.allow: $!");
+    sysopen (my $ALLOW, "/etc/csf/csf.allow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.allow: $!");
+    flock ($ALLOW, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.allow: $!");
     my $text = join("", <$ALLOW>);
     my @allow = split(/$slurpreg/,$text);
     chomp @allow;
@@ -2503,7 +2511,7 @@ sub dohelp
     ConfigServer::Logger::loglabel	( "" );
 
     open ( my $IN, "<", "/usr/local/csf/lib/csf.help" );
-    flock ($IN, LOCK_SH);
+    flock ($IN, Fcntl::LOCK_SH( ));
     print <$IN>;
     close ($IN);
 
@@ -2679,8 +2687,8 @@ sub doportfilters {
         if ($config{DROP_IP_LOGGING}) {$dropin = "LOGDROPIN"}
         if ($config{DROP_OUT_LOGGING}) {$dropout = "LOGDROPOUT"}
 
-        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", O_RDWR | O_CREAT);
-        flock ($TEMPBAN, LOCK_EX);
+        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPBAN, Fcntl::LOCK_EX( ));
         my @data = <$TEMPBAN>;
         chomp @data;
 
@@ -2744,8 +2752,8 @@ sub doportfilters {
     }
 
     if (! -z "/var/lib/csf/csf.tempallow") {
-        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", O_RDWR | O_CREAT);
-        flock ($TEMPALLOW, LOCK_EX);
+        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPALLOW, Fcntl::LOCK_EX( ));
         my @data = <$TEMPALLOW>;
         chomp @data;
 
@@ -3080,8 +3088,8 @@ sub doportfilters {
     $config{CC_ALLOW_SMTPAUTH} =~ s/\s//g;
     if ($config{SMTPAUTH_RESTRICT}) {
         if ($verbose) {print "csf: Generating /etc/exim.smtpauth\n"}
-        sysopen (my $SMTPAUTH, "/etc/exim.smtpauth", O_WRONLY | O_CREAT);
-        flock ($SMTPAUTH, LOCK_EX);
+        sysopen (my $SMTPAUTH, "/etc/exim.smtpauth", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ));
+        flock ($SMTPAUTH, Fcntl::LOCK_EX( ));
         seek ($SMTPAUTH, 0, 0);
         truncate ($SMTPAUTH, 0);
         print $SMTPAUTH "# DO NOT EDIT THIS FILE\n#\n";
@@ -3920,7 +3928,7 @@ sub doportfilters {
             } else {
                 unless ($dnat) {
                     open (my $OUT,">","/proc/sys/net/ipv4/ip_forward");
-                    flock ($OUT, LOCK_EX);
+                    flock ($OUT, Fcntl::LOCK_EX( ));
                     print $OUT "1";
                     close ($OUT);
                     $dnat = 1;
@@ -3950,11 +3958,11 @@ sub doportfilters {
 # start dodisable
 sub dodisable {
     open (my $OUT, ">", "/etc/csf/csf.disable");
-    flock ($OUT, LOCK_EX);
+    flock ($OUT, Fcntl::LOCK_EX( ));
     close ($OUT);
     unless ($config{GENERIC}) {
-        sysopen (my $CONF, "/etc/chkserv.d/chkservd.conf", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/chkserv.d/chkservd.conf: $!");
-        flock ($CONF, LOCK_EX) or &error(__LINE__,"Could not lock /etc/chkserv.d/chkservd.conf: $!");
+        sysopen (my $CONF, "/etc/chkserv.d/chkservd.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/chkserv.d/chkservd.conf: $!");
+        flock ($CONF, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/chkserv.d/chkservd.conf: $!");
         my $text = join("", <$CONF>);
         my @conf = split(/$slurpreg/,$text);
         chomp @conf;
@@ -3967,8 +3975,8 @@ sub dodisable {
         close ($CONF) or &error(__LINE__,"Could not close /etc/conf: $!");
     }
     if ($config{DIRECTADMIN}) {
-        sysopen (my $CONF, "/usr/local/directadmin/data/admin/services.status", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /usr/local/directadmin/data/admin/services.status: $!");
-        flock ($CONF, LOCK_EX) or &error(__LINE__,"Could not lock /usr/local/directadmin/data/admin/services.status: $!");
+        sysopen (my $CONF, "/usr/local/directadmin/data/admin/services.status", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /usr/local/directadmin/data/admin/services.status: $!");
+        flock ($CONF, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /usr/local/directadmin/data/admin/services.status: $!");
         my $text = join("", <$CONF>);
         my @conf = split(/$slurpreg/,$text);
         chomp @conf;
@@ -4004,8 +4012,8 @@ sub doenable
     ConfigServer::Service::startlfd();
     unless ($config{GENERIC})
     {
-        sysopen (my $CONF, "/etc/chkserv.d/chkservd.conf", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /etc/chkserv.d/chkservd.conf: $!");
-        flock ($CONF, LOCK_EX) or &error(__LINE__,"Could not lock /etc/chkserv.d/chkservd.conf: $!");
+        sysopen (my $CONF, "/etc/chkserv.d/chkservd.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/chkserv.d/chkservd.conf: $!");
+        flock ($CONF, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/chkserv.d/chkservd.conf: $!");
         my $text = join("", <$CONF>);
         my @conf = split(/$slurpreg/,$text);
         chomp @conf;
@@ -4017,13 +4025,13 @@ sub doenable
         }
         close ($CONF) or &error(__LINE__,"Could not close /etc/conf: $!");
         open (my $OUT, ">", "/etc/chkserv.d/lfd");
-        flock ($OUT, LOCK_EX);
+        flock ($OUT, Fcntl::LOCK_EX( ));
         print $OUT "service[lfd]=x,x,x,service lfd restart,lfd,root\n";
         close ($OUT);
     }
     if ($config{DIRECTADMIN}) {
-        sysopen (my $CONF, "/usr/local/directadmin/data/admin/services.status", O_RDWR | O_CREAT) or &error(__LINE__,"Could not open /usr/local/directadmin/data/admin/services.status: $!");
-        flock ($CONF, LOCK_EX) or &error(__LINE__,"Could not lock /usr/local/directadmin/data/admin/services.status: $!");
+        sysopen (my $CONF, "/usr/local/directadmin/data/admin/services.status", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /usr/local/directadmin/data/admin/services.status: $!");
+        flock ($CONF, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /usr/local/directadmin/data/admin/services.status: $!");
         my $text = join("", <$CONF>);
         my @conf = split(/$slurpreg/,$text);
         chomp @conf;
@@ -4065,8 +4073,8 @@ sub crontab {
     if (($act eq "remove") and !($hit)) {
         # don't do anything
     } else {
-        sysopen (my $CRONTAB, "/etc/crontab", O_RDWR | O_CREAT) or die "Could not open /etc/crontab: $!";
-        flock ($CRONTAB, LOCK_EX) or die "Could not lock /etc/crontab: $!";
+        sysopen (my $CRONTAB, "/etc/crontab", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Could not open /etc/crontab: $!";
+        flock ($CRONTAB, Fcntl::LOCK_EX( )) or die "Could not lock /etc/crontab: $!";
         seek ($CRONTAB, 0, 0);
         truncate ($CRONTAB, 0);
         foreach my $line (@newcrontab) {
@@ -4129,7 +4137,7 @@ sub error {
 
     print "Error: $error, at line $line\n";
     open (my $OUT,">", "/etc/csf/csf.error");
-    flock ($OUT, LOCK_EX);
+    flock ($OUT, Fcntl::LOCK_EX( ));
     print $OUT "Error: $error, at line $line in /usr/sbin/csf\n";
     close ($OUT);
     if ($config{TESTING}) {&crontab("remove")}
@@ -4140,7 +4148,7 @@ sub error {
 # start version
 sub version {
     open (my $IN, "<", "/etc/csf/version.txt") or die "Unable to open version.txt: $!";
-    flock ($IN, LOCK_SH);
+    flock ($IN, Fcntl::LOCK_SH( ));
     my $myv = <$IN>;
     close ($IN);
     chomp $myv;
@@ -4480,7 +4488,7 @@ sub autoupdates
         chmod( 0755, "/etc/cron.d" );
     }
     open (my $OUT,">", "/etc/cron.d/csf_update") or &error(__LINE__,"Could not create /etc/cron.d/csf_update: $!");
-    flock ($OUT, LOCK_EX) or &error(__LINE__,"Could not lock /etc/cron.d/csf_update: $!");
+    flock ($OUT, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/cron.d/csf_update: $!");
     print $OUT <<END;
 SHELL=/bin/sh
 $minutes $hour * * * root /usr/sbin/csf -u
@@ -4801,7 +4809,7 @@ $table, $chain, $rest
     if ($config{MANGLE}) {$command .= " ;echo 'mangle table:\n' ;  $config{IPTABLES} $config{IPTABLESWAIT} -v -t mangle -L -n --line-numbers"}
     if ($config{RAW}) {$command .= " ; echo 'raw table:\n' ; $config{IPTABLES} $config{IPTABLESWAIT} -v -t raw -L -n --line-numbers"}
     my ($childin, $childout);
-    my $pid = open3($childin, $childout, $childout, $command);
+    my $pid = IPC::Open3::open3($childin, $childout, $childout, $command);
     my @output = <$childout>;
     waitpid ($pid, 0);
     chomp @output;
@@ -4851,7 +4859,7 @@ $table, $chain, $rest
         my $head = 0;
         my $oldchain = "INPUT";
         my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, $config{IPSET}, "-n", "list");
+        my $pid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET}, "-n", "list");
         my @output = <$childout>;
         waitpid ($pid, 0);
         chomp @output;
@@ -4911,7 +4919,7 @@ $table, $chain, $rest
         
             my $hit = 0;
             my ($childin, $childout);
-            my $pid = open3($childin, $childout, $childout, $config{IPSET}, "test", "$chain", "$ipmatch");
+            my $pid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET}, "test", "$chain", "$ipmatch");
             my @output = <$childout>;
             waitpid ($pid, 0);
             chomp @output;
@@ -4947,7 +4955,7 @@ $table, $chain, $rest
         if ($config{MANGLE6}) {$command .= " ; echo 'mangle table:\n' ; $config{IP6TABLES} $config{IPTABLESWAIT} -v -t mangle -L -n --line-numbers"}
         if ($config{RAW6}) {$command .= " ; echo 'raw table:\n' ; $config{IP6TABLES} $config{IPTABLESWAIT} -v -t raw -L -n --line-numbers"}
         my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, $command);
+        my $pid = IPC::Open3::open3($childin, $childout, $childout, $command);
         my @output = <$childout>;
         waitpid ($pid, 0);
         chomp @output;
@@ -4994,7 +5002,7 @@ $table, $chain, $rest
     }
 
     open (my $IN, "<", "/var/lib/csf/csf.tempallow");
-    flock ($IN, LOCK_SH);
+    flock ($IN, Fcntl::LOCK_SH( ));
     my @tempallow = <$IN>;
     close ($IN);
     chomp @tempallow;
@@ -5043,7 +5051,7 @@ $table, $chain, $rest
         }
     }
     open (my $TEMPBAN, "<", "/var/lib/csf/csf.tempban");
-    flock ($TEMPBAN, LOCK_SH);
+    flock ($TEMPBAN, Fcntl::LOCK_SH( ));
     my @tempdeny = <$TEMPBAN>;
     close ($TEMPBAN);
     chomp @tempdeny;
@@ -5106,8 +5114,8 @@ $deny, $ip,                                   $ports,  $inout,$time,$message
     if ((! -z "/var/lib/csf/csf.tempban") or (! -z "/var/lib/csf/csf.tempallow")) {
         print "\nA/D   IP address                               Port   Dir   Time To Live     Comment\n";
         if (! -z "/var/lib/csf/csf.tempban") {
-            sysopen (my $IN, "/var/lib/csf/csf.tempban", O_RDWR);
-            flock ($IN, LOCK_SH);
+            sysopen (my $IN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ));
+            flock ($IN, Fcntl::LOCK_SH( ));
             my @data = <$IN>;
             chomp @data;
             close ($IN);
@@ -5135,8 +5143,8 @@ $deny, $ip,                                   $ports,  $inout,$time,$message
             }
         }
         if (! -z "/var/lib/csf/csf.tempallow") {
-            sysopen (my $IN, "/var/lib/csf/csf.tempallow", O_RDWR);
-            flock ($IN, LOCK_SH);
+            sysopen (my $IN, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ));
+            flock ($IN, Fcntl::LOCK_SH( ));
             my @data = <$IN>;
             chomp @data;
             close ($IN);
@@ -5236,7 +5244,7 @@ sub dotempdeny
         exit 0;
     }
     open (my $IN, "<", "/var/lib/csf/csf.tempban");
-    flock ($IN, LOCK_SH);
+    flock ($IN, Fcntl::LOCK_SH( ));
     @deny = <$IN>;
     close ($IN);
     chomp @deny;
@@ -5302,8 +5310,8 @@ sub dotempdeny
 
     if ($config{CF_ENABLE} and $cftemp) {$comment .= " (CF_ENABLE)"}
 
-    sysopen (my $OUT, "/var/lib/csf/csf.tempban", O_WRONLY | O_APPEND | O_CREAT) or &error(__LINE__,"Error: Can't append out file: $!");
-    flock ($OUT, LOCK_EX);
+    sysopen (my $OUT, "/var/lib/csf/csf.tempban", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Error: Can't append out file: $!");
+    flock ($OUT, Fcntl::LOCK_EX( ));
     print $OUT time."|$ip|$port|$inout|$timeout|$comment\n";
     close ($OUT);
 
@@ -5382,7 +5390,7 @@ sub dotempallow
     }
 
     open (my $IN, "<", "/var/lib/csf/csf.tempallow");
-    flock ($IN, LOCK_SH);
+    flock ($IN, Fcntl::LOCK_SH( ));
     @allow = <$IN>;
     close ($IN);
     chomp @allow;
@@ -5441,8 +5449,8 @@ sub dotempallow
 
     if ($config{CF_ENABLE} and $cftemp) {$comment .= " (CF_ENABLE)"}
 
-    sysopen (my $OUT, "/var/lib/csf/csf.tempallow", O_WRONLY | O_APPEND | O_CREAT) or &error(__LINE__,"Error: Can't append out file: $!");
-    flock ($OUT, LOCK_EX);
+    sysopen (my $OUT, "/var/lib/csf/csf.tempallow", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Error: Can't append out file: $!");
+    flock ($OUT, Fcntl::LOCK_EX( ));
     print $OUT time."|$ip|$port|$inout|$timeout|$comment\n";
     close ($OUT);
 
@@ -5481,8 +5489,8 @@ sub dotemprm
     if (! -z "/var/lib/csf/csf.tempban")
     {
         my $unblock = 0;
-        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", O_RDWR | O_CREAT);
-        flock ($TEMPBAN, LOCK_EX);
+        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPBAN, Fcntl::LOCK_EX( ));
         my @data = <$TEMPBAN>;
         chomp @data;
 
@@ -5558,8 +5566,8 @@ sub dotemprm
     }
     if (! -z "/var/lib/csf/csf.tempallow") {
         my $unblock = 0;
-        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", O_RDWR | O_CREAT);
-        flock ($TEMPALLOW, LOCK_EX);
+        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPALLOW, Fcntl::LOCK_EX( ));
         my @data = <$TEMPALLOW>;
         chomp @data;
 
@@ -5654,8 +5662,8 @@ sub dotemprmd
     if (! -z "/var/lib/csf/csf.tempban")
     {
         my $unblock = 0;
-        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", O_RDWR | O_CREAT);
-        flock ($TEMPBAN, LOCK_EX);
+        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPBAN, Fcntl::LOCK_EX( ));
         my @data = <$TEMPBAN>;
         chomp @data;
 
@@ -5760,8 +5768,8 @@ sub dotemprma
     if (! -z "/var/lib/csf/csf.tempallow")
     {
         my $unblock = 0;
-        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", O_RDWR | O_CREAT);
-        flock ($TEMPALLOW, LOCK_EX);
+        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPALLOW, Fcntl::LOCK_EX( ));
         my @data = <$TEMPALLOW>;
         chomp @data;
 
@@ -5834,8 +5842,8 @@ sub dotemprma
 sub dotempf {
     &getethdev;
     if (! -z "/var/lib/csf/csf.tempban") {
-        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", O_RDWR | O_CREAT);
-        flock ($TEMPBAN, LOCK_EX);
+        sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPBAN, Fcntl::LOCK_EX( ));
         my @data = <$TEMPBAN>;
         chomp @data;
 
@@ -5903,8 +5911,8 @@ sub dotempf {
         print "csf: There are no temporary IP bans\n";
     }
     if (! -z "/var/lib/csf/csf.tempallow") {
-        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", O_RDWR | O_CREAT);
-        flock ($TEMPALLOW, LOCK_EX);
+        sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($TEMPALLOW, Fcntl::LOCK_EX( ));
         my @data = <$TEMPALLOW>;
         chomp @data;
 
@@ -6017,7 +6025,7 @@ sub dotrace {
 sub dologrun {
     if ($config{LOGSCANNER}) {
         open (my $OUT, ">", "/var/lib/csf/csf.logrun") or &error(__LINE__,"Could not create /var/lib/csf/csf.logrun: $!");
-        flock ($OUT, LOCK_EX);
+        flock ($OUT, Fcntl::LOCK_EX( ));
         close ($OUT);
     } else {
         print "Option LOGSCANNER needs to be enabled in csf.conf for this feature\n";
@@ -6244,7 +6252,7 @@ sub doprofile {
             system("/bin/cp","-avf","/etc/csf/csf.conf","/var/lib/csf/backup/${stamp}_pre_${profile1}");
             print "Applying profile...\n";
             open (my $IN, "<", "/usr/local/csf/profiles/${profile1}.conf") or die $!;
-            flock ($IN, LOCK_SH) or die $!;
+            flock ($IN, Fcntl::LOCK_SH( )) or die $!;
             my @applyconfig = <$IN>;
             close ($IN);
             chomp @applyconfig;
@@ -6257,14 +6265,14 @@ sub doprofile {
                 $apply{$name} = $value;
             }
 
-            sysopen (my $CONF, "/etc/csf/csf.conf", O_RDWR | O_CREAT) or die "Unable to open file: $!";
-            flock ($CONF, LOCK_SH);
+            sysopen (my $CONF, "/etc/csf/csf.conf", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+            flock ($CONF, Fcntl::LOCK_SH( ));
             my @confdata = <$CONF>;
             close ($CONF);
             chomp @confdata;
 
-            sysopen (my $OUT, "/etc/csf/csf.conf", O_WRONLY | O_CREAT) or die "Unable to open file: $!";
-            flock ($OUT, LOCK_EX);
+            sysopen (my $OUT, "/etc/csf/csf.conf", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( )) or die "Unable to open file: $!";
+            flock ($OUT, Fcntl::LOCK_EX( ));
             seek ($OUT, 0, 0);
             truncate ($OUT, 0);
             for (my $x = 0; $x < @confdata;$x++) {
@@ -6308,7 +6316,7 @@ sub doprofile {
             if (-e $secondfile or $profile2 eq "" or $profile2 eq "current") {
                 my %config1;
                 open (my $IN, "<",$firstfile) or die $!;
-                flock ($IN, LOCK_SH) or die $!;
+                flock ($IN, Fcntl::LOCK_SH( )) or die $!;
                 my @configdata = <$IN>;
                 close ($IN);
                 chomp @configdata;
@@ -6328,7 +6336,7 @@ sub doprofile {
                 } else {
                     open ($PROFILE, "<", $secondfile) or die $!;
                 }
-                flock ($PROFILE, LOCK_SH) or die $!;
+                flock ($PROFILE, Fcntl::LOCK_SH( )) or die $!;
                 @configdata = sort <$PROFILE>;
                 close ($PROFILE);
                 chomp @configdata;
@@ -6984,13 +6992,13 @@ sub dographs {
 
     ConfigServer::ServerStats::charts($config{CC_LOOKUPS},$dir);
     open (my $CHARTS, ">", $dir."/charts.html");
-    flock ($CHARTS, LOCK_EX);
+    flock ($CHARTS, Fcntl::LOCK_EX( ));
     print $CHARTS ConfigServer::ServerStats::charts_html($config{CC_LOOKUPS},"");
     close ($CHARTS);
 
     ConfigServer::ServerStats::graphs($type,$config{ST_SYSTEM_MAXDAYS},$dir);
     open (my $GRAPHS, ">", $dir."/graphs.html");
-    flock ($GRAPHS, LOCK_EX);
+    flock ($GRAPHS, Fcntl::LOCK_EX( ));
     print $GRAPHS ConfigServer::ServerStats::graphs_html("");
     close ($GRAPHS);
 
@@ -7011,7 +7019,7 @@ sub loadmodule
         local $SIG{'ALRM'} = sub {die};
         alarm(5);
         my ($childin, $childout);
-        my $pid = open3($childin, $childout, $childout, $config{MODPROBE},$module);
+        my $pid = IPC::Open3::open3($childin, $childout, $childout, $config{MODPROBE},$module);
         @output = <$childout>;
         waitpid ($pid, 0);
         alarm(0);
@@ -7123,7 +7131,7 @@ sub syscommand
                 local $SIG{'ALRM'} = sub {die "alarm\n"};
                 alarm($config{WAITLOCK_TIMEOUT});
                 my ($childin, $childout);
-                my $cmdpid = open3($childin, $childout, $childout, $command);
+                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
                 @output = <$childout>;
                 waitpid ($cmdpid, 0);
                 alarm(0);
@@ -7138,7 +7146,7 @@ sub syscommand
         else
         {
             my ($childin, $childout);
-            my $cmdpid = open3($childin, $childout, $childout, $command);
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
             @output = <$childout>;
             waitpid ($cmdpid, 0);
         }
@@ -7182,7 +7190,7 @@ sub syscommand
                 if ($config{DEBUG} >= 1) {print "debug[$line]: Retry (".($cnt+1).") [$command] due to [$output[0]]"}
                 if ($iptableslock) {&iptableslock("lock")}
                 my ($childin, $childout);
-                my $cmdpid = open3($childin, $childout, $childout, $command);
+                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
                 my @output = <$childout>;
                 waitpid ($cmdpid, 0);
                 if ($iptableslock) {&iptableslock("unlock")}
@@ -7238,8 +7246,8 @@ sub iptableslock {
     my $lock = shift;
     my $iptablesx = shift;
     if ($lock eq "lock") {
-        sysopen ($IPTABLESLOCK, "/var/lib/csf/lock/command.lock", O_RDWR | O_CREAT);
-        flock ($IPTABLESLOCK, LOCK_EX);
+        sysopen ($IPTABLESLOCK, "/var/lib/csf/lock/command.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
+        flock ($IPTABLESLOCK, Fcntl::LOCK_EX( ));
         autoflush $IPTABLESLOCK 1;
         seek ($IPTABLESLOCK, 0, 0);
         truncate ($IPTABLESLOCK, 0);
@@ -7255,7 +7263,7 @@ sub iptableslock {
 sub checkvps {
     if (-e "/proc/user_beancounters" and !(-e "/proc/vz/version")) {
         open (my $INVPS, "<", "/proc/user_beancounters");
-        flock ($INVPS, LOCK_SH);
+        flock ($INVPS, Fcntl::LOCK_SH( ));
         my @data = <$INVPS>;
         close ($INVPS);
         chomp @data;
@@ -7318,7 +7326,7 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart4)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
         print $childin "*filter\n".join("\n",@faststart4)."\nCOMMIT\n";
         close $childin;
         my @results = <$childout>;
@@ -7350,7 +7358,7 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart4nat)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
         print $childin "*nat\n".join("\n",@faststart4nat)."\nCOMMIT\n";
         close $childin;
         my @results = <$childout>;
@@ -7382,7 +7390,7 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart6)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
         print $childin "*filter\n".join("\n",@faststart6)."\nCOMMIT\n";
         close $childin;
         my @results = <$childout>;
@@ -7414,7 +7422,7 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart6nat)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
         print $childin "*nat\n".join("\n",@faststart6nat)."\nCOMMIT\n";
         close $childin;
         my @results = <$childout>;
@@ -7441,7 +7449,7 @@ sub faststart
         }
     
         my ($childin, $childout);
-        my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"restore");
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"restore");
         print $childin join("\n",@faststartipset)."\n";
         close $childin;
         my @results = <$childout>;
@@ -7466,7 +7474,7 @@ sub fastvps {
     my $size = shift;
     if (-e "/proc/user_beancounters" and !(-e "/proc/vz/version")) {
         open (my $INVPS, "<", "/proc/user_beancounters");
-        flock ($INVPS, LOCK_SH);
+        flock ($INVPS, Fcntl::LOCK_SH( ));
         my @data = <$INVPS>;
         close ($INVPS);
         chomp @data;
@@ -7489,7 +7497,7 @@ sub ipsetcreate {
     if ($set =~ /_6/) {$family = "inet6"}
     if ($verbose) {print "csf: IPSET creating set $set\n"}
     my ($childin, $childout);
-    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"create","-exist",$set,"hash:net","family",$family,"hashsize",$config{LF_IPSET_HASHSIZE},"maxelem",$config{LF_IPSET_MAXELEM});
+    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"create","-exist",$set,"hash:net","family",$family,"hashsize",$config{LF_IPSET_HASHSIZE},"maxelem",$config{LF_IPSET_MAXELEM});
     close $childin;
     my @results = <$childout>;
     waitpid ($cmdpid, 0);
@@ -7508,7 +7516,7 @@ sub ipsetrestore {
     $SIG{PIPE} = 'IGNORE';
     if ($verbose) {print "csf: IPSET loading set $set with ".scalar(@ipset)." entries\n"}
     my ($childin, $childout);
-    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"restore");
+    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"restore");
     print $childin join("\n",@ipset)."\n";
     close $childin;
     my @results = <$childout>;
@@ -7538,7 +7546,7 @@ sub ipsetadd {
     }
     if ($verbose) {print "csf: IPSET adding [$ip] to set [$set]\n"}
     my ($childin, $childout);
-    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"add","-exist",$set,$ip);
+    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"add","-exist",$set,$ip);
     close $childin;
     my @results = <$childout>;
     waitpid ($cmdpid, 0);
@@ -7562,7 +7570,7 @@ sub ipsetdel {
     if ($set eq "" or $ip eq "") {return}
     if ($verbose) {print "csf: IPSET deleting [$ip] from set [$set]\n"}
     my ($childin, $childout);
-    my $cmdpid = open3($childin, $childout, $childout, $config{IPSET},"del",$set,$ip);
+    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"del",$set,$ip);
     close $childin;
     my @results = <$childout>;
     waitpid ($cmdpid, 0);
