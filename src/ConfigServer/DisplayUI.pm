@@ -2227,8 +2227,8 @@ EOF
 
             foreach my $hl ( @header_lines )
             {
-                $hl = _html_highlight( $hl );               # highlight words
-                my ( $spaces_i ) = $hl =~ /^([ \t]*)/;      # count leading spaces/tabs (clean line)
+                $hl = _html_linkify( _html_highlight( $hl ) );  # highlight words, then link urls
+                my ( $spaces_i ) = $hl =~ /^([ \t]*)/;          # count leading spaces/tabs (clean line)
 
                 # Spaces/tabs => &nbsp (if 5+ spaces)
                 if ( $spaces_i && length( $spaces_i ) > 4 )
@@ -2525,7 +2525,7 @@ EOF
                         foreach my $dl ( @section_desc )
                         {
                             $dl =~ s/^\s*#+\s*//;
-                            $dl = _html_highlight( $dl );
+                            $dl = _html_linkify( _html_highlight( $dl ) );
                             push @desc_lines, $dl;
                         }
 
@@ -2582,18 +2582,8 @@ EOF
                 # #
     
                 $line =~ s/^\s*#+\s*//;
-                if ( $line =~ m{^(https?://[^\s"'<>`]+)(.*)$}s )
-                {
-                    my ( $text_url, $text_other )   = ( $1, $2 );
-                    my $text_url_esc                = ConfigServer::Sanitize::html_escape( $text_url );
-                    my $text_link                   = "<a href=\"$text_url_esc\" target=\"_blank\" rel=\"noopener noreferrer\">$text_url_esc</a>";
 
-                    $line = $text_link . _html_highlight( $text_other );
-                }
-                else
-                {
-                    $line = $nbsp . _html_highlight( $line );
-                }
+                $line = $nbsp . _html_linkify( _html_highlight( $line ) );
 
                 # Replace newlines with <br>
                 $line =~ s/\n/<br \/>\n/g;
@@ -5472,6 +5462,54 @@ sub _html_highlight
 
             $tag . $match . '</span>';
         }gei;
+    }
+
+    return join( '', @parts );
+}
+
+# #
+#   DisplayUI › HTML › Linkify
+#   
+#   Turn plain https:// into actual links that can be clicked within
+#   the CSF web interface. 
+#   
+#   Any string starting with 'https' is transformed into an actual
+#   a href link.
+#   
+#   Only text between tags is changed, tags and existing <a> links
+#   left alone.
+#   
+#   Trailing . , ; : ! ? ) ] stay outside links.
+#   
+#   @usage      my $html = _html_linkify( _html_highlight( $html ) );
+#   @params     html            str|undef       Html text
+#   @return     html            str             Html text with links
+# #
+
+sub _html_linkify
+{
+    my ( $html ) = @_;
+
+    return ''
+        if !defined( $html );
+
+    my $in_a    = 0;
+    my @parts   = split( /(<[^>]+>)/, $html );
+
+    foreach my $part ( @parts )
+    {
+        if ( $part =~ /\A<[^>]+>\z/ )
+        {
+            $in_a = 1 if $part =~ /\A<a[\s>]/i;
+            $in_a = 0 if $part =~ /\A<\/a\s*>/i;
+            next;
+        }
+
+        next
+            if $in_a;
+
+        $part =~ s{(https?://[^\s"'<>`]+?)([.,;:!?)\]]*)(?=\s|\z)}
+                  {<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>$2}g;
     }
 
     return join( '', @parts );
