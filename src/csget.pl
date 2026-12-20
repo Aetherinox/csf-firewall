@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.06.2026
+#   @updated            12.20.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -35,6 +35,7 @@
 #   Requires:
 #       DEBIAN/UBUNTU               sudo apt update
 #                                   sudo apt install libdevel-trace-perl
+#   
 #       REDHAT                      sudo dnf install -y perl-App-cpanminus
 #                                   sudo cpanm Devel::Trace
 #                                   sudo dnf install perl-Devel-Trace
@@ -46,14 +47,14 @@
 #       https://download.configserver.dev/csf/version.txt
 #       https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/api/templates/versions/csf/version.txt
 #       
-#   After latest version is fetched from @downloadserver, a file is created 
+#   After latest version is fetched from @downloadserver, file is created 
 #   which stores the latest version from the website in:
 #       /var/lib/configserver/csf.txt
 #   Eg:
-#       15.10
+#       16.03
 #       
-#   If you run the script with the cmd below; a process is created with a random
-#   duration between 0-6 hours.
+#   If you run the script with the cmd below; a process is created
+#   with a random duration between 0-6 hours.
 #       sudo perl /etc/cron.daily/csget
 #   
 #   1.  To immediately run the script, with no lingering process:
@@ -114,10 +115,48 @@
 #                   Print every line as it runs. Requires Devel::Trace.
 # #
 
+# #
+#   Notes
+#   
+#   This module attempts to fetch the latest version of CSF using one
+#   of three methods below:
+#       ›   curl    /usr/bin/curl
+#       ›   wget    /usr/bin/wget
+#       ›   GET     /usr/bin/GET
+#                       Alias of '/usr/bin/lwp-request'
+# #
+
 use strict;
 use warnings;
 use File::Basename;
 use lib '/usr/local/csf/lib';
+
+# #
+#   Notice › SSL
+#   
+#   As of CSF v16.04, CSGet now enforces SSL / HTTPS when downloading
+#   updates for CSF.
+#   
+#   If you cannot use curl / wget with SSL for some reason, a constant
+#   has been provided below in order to override / disable SSL. Do not
+#   use it unless you absolutely have to. You can set the constant to
+#   either:
+#       "1"     SSL enabled (default / recommended)
+#       "0"     SSL disabled
+#                   curl    -k
+#                   wget    --no-check-certificate
+#                   GET     PERL_LWP_SSL_VERIFY_HOSTNAME=0
+# #
+
+use constant SSL_ENABLED => 1;
+
+# #
+#   GET (lwp-request) has no cli flag for SSL verification;
+#   it reads this environment variable. Set here so every GET call
+#   this script makes inherits it.
+# #
+
+$ENV{PERL_LWP_SSL_VERIFY_HOSTNAME} = SSL_ENABLED ? 1 : 0;
 
 # #
 #   Declare › Colors
@@ -201,15 +240,16 @@ sub colors_debug
             $C{end};
     }
 }
-# colors_debug
 
 # #
 #   Declare › Flag › Debug
 #   
-#   0       NORMAL MODE
-#               no logging, enables daemonization/fork block; logs to /var/log/csf/csget_daemon.log
-#   1       DEBUG MODE
-#               sets logging, disables daemonization/fork block; logs to /var/log/csf/csget_debug.log
+#       "0"     NORMAL MODE
+#                   Disable logging, enable daemonization/fork block;
+#                   logs to /var/log/csf/csget_daemon.log
+#       "1"     DEBUG MODE
+#                   Enable logging, disable daemonization/fork block;
+#                   logs to /var/log/csf/csget_debug.log
 # #
 
 our $FLAG_DEBUG = 0;
@@ -217,8 +257,8 @@ our $FLAG_DEBUG = 0;
 # #
 #   Declare › Flag › No Sleep
 #   
-#   0       Script sleeps
-#   1       Script runs immediately
+#       "0"     Script sleeps
+#       "1"     Script runs immediately
 # #
 
 my $FLAG_NOSLEEP = 0;
@@ -226,8 +266,8 @@ my $FLAG_NOSLEEP = 0;
 # #
 #   Declare › Flag › Return Response
 #   
-#   0       when complete or failed, return nothing
-#   1       when complete or failed, return response
+#       "0"     When complete or failed, return nothing
+#       "1"     When complete or failed, return response
 # #
 
 my $FLAG_RETRESP = 0;
@@ -236,19 +276,19 @@ my $FLAG_RETRESP = 0;
 #   Declare › Log Paths
 # #
 
-our $log_dir            = '/var/log/csf';
-our $log_file_debug     = "$log_dir/csget_debug.log";
-our $log_file_daemon    = "$log_dir/csget_daemon.log";
 our $app_name           = "CSF CSGET Perl Updater";
 our $app_desc           = "A perl script which allows for automated update checks for the official CSF servers.";
 our $app_repo           = "https://github.com/Aetherinox/csf-firewall";
 our $proc_name          = "ConfigServer Version Check";
-our $proc_path          = "/etc/cron.daily/" . basename($0) ."";
+our $proc_path          = "/etc/cron.daily/" . basename( $0 ) . "";
+our $log_dir            = '/var/log/csf';
+our $log_file_debug     = "$log_dir/csget_debug.log";
+our $log_file_daemon    = "$log_dir/csget_daemon.log";
 our $log_dbg;
 my %versions;
+my $version_file        = "/etc/csf/version.txt";
 my %config_vals;
 my $config_file         = "/etc/csf/csf.conf";
-my $version_file        = "/etc/csf/version.txt";
 my $get_bin;
 my $get_cmd;
 my $get_method          = "none";
@@ -259,8 +299,8 @@ my $col_width_left      = 32;
 #   Diag Module
 #   
 #   On dev servers, install module with:
-#       sudo dnf install perl-Diagnostics           # RHEL/AlmaLinux
-#       sudo apt install libdiagnostics-perl        # Debian/Ubuntu
+#       RHEL/AlmaLinux      sudo dnf install perl-Diagnostics
+#       Debian/Ubuntu       sudo apt install libdiagnostics-perl
 # #
 
 eval
@@ -310,7 +350,8 @@ our $secret_redact_busy = 0;        # protect against recursion (__warn__)
 #           version.txt
 # #
 
-my @downloadservers = (
+my @downloadservers =
+(
         "https://download.configserver.dev"
     #   "https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/api/templates/versions"
 );
@@ -321,9 +362,14 @@ my @downloadservers = (
 #   Map fetch packages to their cmd
 # #
 
-my %fetch = (
-    curl    => "/usr/bin/curl -skLf -m 120 -o",
-    wget    => "/usr/bin/wget -q -T 120 -O",
+my %fetch =
+(
+    curl    => SSL_ENABLED
+                ? "/usr/bin/curl -q -fsSL --proto =https --proto-redir =https -m 120 -o"
+                : "/usr/bin/curl -skLf -m 120 -o",
+    wget    => SSL_ENABLED
+                ? "/usr/bin/wget -q --check-certificate -T 120 -O"
+                : "/usr/bin/wget -q --no-check-certificate -T 120 -O",
     get     => "/usr/bin/GET -t 120"
 );
 
@@ -393,7 +439,7 @@ if ( -e "/usr/msfe/msfeversion.txt" )
 #   root   120546  0.0  0.1 ... ConfigServer Version Check
 # #
 
-$0 = $proc_name;            # change the process name
+$0 = $proc_name;            # change process name
 
 # #
 #   Version › Compare
@@ -403,7 +449,7 @@ $0 = $proc_name;            # change the process name
 
 sub version_is_newer
 {
-    my ($new, $old) = @_;
+    my ( $new, $old ) = @_;
 
     my @new_parts   = split /\./, $new;
     my @old_parts   = split /\./, $old;
@@ -434,7 +480,8 @@ sub version_is_newer
 
 sub version_read
 {
-    my ($file) = @_;
+    my ( $file ) = @_;
+
     open my $fh, '<', $file or die "Cannot open $file: $!";
     my $line = <$fh>;
     close $fh;
@@ -442,7 +489,7 @@ sub version_read
     $line =~ s/^\s+|\s+$//g;   # trim whitespace
 
     # Validate version format
-    unless ( $line =~ /^\d+(\.\d+){0,3}$/ )
+    if ( $line !~ /^\d+(\.\d+){0,3}$/ )
     {
         die "Invalid version format in $file: '$line'\n";
     }
@@ -520,7 +567,11 @@ sub secret_redact_pick
     if ( $secrets_module and !$secret_redact_busy )
     {
         local $secret_redact_busy = 1;
-        my $out = eval { ConfigServer::Secrets::redact_obj_log( $text ) };
+        my $out = eval
+        {
+            ConfigServer::Secrets::redact_obj_log( $text );
+        };
+
         return $out
             if defined( $out ) and !$@;
     }
@@ -696,9 +747,9 @@ sub log_daemon
 
 sub log_dbg
 {
-    my ($msg) = @_;
+    my ( $msg ) = @_;
 
-    my ($tag, $rest) = $msg =~ /^\[(\w+)\]:\s*(.*)/;
+    my ( $tag, $rest ) = $msg =~ /^\[(\w+)\]:\s*(.*)/;
     $tag ||= 'DBUG';            # fallback
     $rest ||= $msg;             # if no match, use whole message
 
@@ -712,9 +763,9 @@ sub log_dbg
     elsif ( $tag eq 'VRBO' )    { $color = $C{bgVerbose} }
 
     log_msg(
-        msg   => $rest,
-        level => $tag,
-        color => $color
+        msg     => $rest,
+        level   => $tag,
+        color   => $color
     );
 }
 
@@ -974,6 +1025,7 @@ foreach my $arg ( @ARGV )
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Process Path", "$C{greenl}${proc_path}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Server URL", "$C{greenl}${diagUrl}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Fetch Package", "$C{greenl}${diagMethod}$C{end}";
+        printf "   %-*s %s\n", $col_width_left, "$C{greym}SSL Verify", ( SSL_ENABLED ? "$C{greenl}Enabled$C{end}" : "$C{redl}Disabled$C{end}" );
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Command (Base)", "$C{greenl}${diagCmd}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Command (Out)", "$C{greenl}${diagOut}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Config Path", "$C{greenl}${config_file} ${configStatus}$C{end}";
@@ -1109,7 +1161,7 @@ if ( $FLAG_DEBUG )
     mkdir $log_dir unless -d $log_dir;
 
     open $log_dbg, '>>', $log_file_debug or die "Cannot open debug log: $!";
-    select((select($log_dbg), $|=1)[0]);        # auto-flush
+    select( ( select( $log_dbg ), $|=1 )[ 0 ] );    # auto-flush
 
     my $script_path = `readlink -f $0`;
     chomp $script_path;
@@ -1327,7 +1379,13 @@ foreach my $server ( @downloadservers )
             #   Get sponsor license key from CSF config /etc/csf/csf.conf
             # #
 
-            if ( ( $config_vals{SPONSOR_RELEASE_INSIDERS} // 0 ) == 1 && ( $config_vals{SPONSOR_LICENSE} // '' ) ne '' && $version eq "/csf/version.txt" )
+            if (
+                defined $config_vals{SPONSOR_RELEASE_INSIDERS}
+                && $config_vals{SPONSOR_RELEASE_INSIDERS} == 1
+                && defined $config_vals{SPONSOR_LICENSE}
+                && $config_vals{SPONSOR_LICENSE} ne ''
+                && $version eq "/csf/version.txt"
+            )
             {
                 $url .= "?channel=insiders&license=$config_vals{ SPONSOR_LICENSE }";
                 log_dbg( "[PASS]: Using release channel [ $C{greenl}\"insiders\"$C{greym} ] from server [ $C{greenl}\"$url\"$C{greym} ]" );
@@ -1378,7 +1436,7 @@ foreach my $server ( @downloadservers )
             
                 if ( $exit == 0 && -s $versions{ $version } )
                 {
-                    $get_status = 0;                            # success
+                    $get_status = 0;                    # success
 
                     # remove stale .error if present and empty
                     if ( -e "$versions{ $version }.error" && -z "$versions{ $version }.error" )
@@ -1462,7 +1520,8 @@ foreach my $server ( @downloadservers )
             #               nonzero     Error
             # #
 
-            my %STATUS_TEXT = (
+            my %STATUS_TEXT =
+            (
                 0 => 'Success',
                 1 => 'Connection Error',
                 2 => 'Timeout',
@@ -1471,8 +1530,31 @@ foreach my $server ( @downloadservers )
                 5 => 'Unknown Error',
             );
 
+            # #
+            #   curl exit codes
+            #
+            #   @ref        https://curl.se/libcurl/c/libcurl-errors.html
+            # #
+
+            my %CURL_STATUS =
+            (
+                1   => 'Protocol not allowed; a redirect tried to leave HTTPS',
+                2   => 'curl failed to start; curl may be older than 7.20.2',
+                6   => 'Could not resolve host',
+                7   => 'Could not connect to server',
+                22  => 'Server returned an HTTP error',
+                28  => 'Timed out',
+                35  => 'TLS handshake failed; OpenSSL may be outdated',
+                60  => 'SSL certificate could not be verified; update ca-certificates',
+                77  => 'Could not read CA certificate bundle; reinstall ca-certificates',
+            );
+
             my $status_code = $get_status;
-            my $status_text = $STATUS_TEXT{$status_code} // 'Undefined Status';
+            my $status_text = ( $get_method eq 'curl' && exists $CURL_STATUS{$status_code} )
+                ? $CURL_STATUS{$status_code}
+                : ( defined $STATUS_TEXT{$status_code}
+                    ? $STATUS_TEXT{$status_code}
+                    : 'Undefined Status' );
 
             log_dbg( "[INFO]: Download with [ $C{bluel}\"$get_method\"$C{greym} ] returned status [ $C{bluel}\"$status_text ($get_status)\"$C{greym} ]"  );
 
@@ -1481,7 +1563,7 @@ foreach my $server ( @downloadservers )
                 if ( $get_bin ne "" )
                 {
                     open ( my $ERROR, ">", $versions{ $version }.".error" );
-                    log_daemon( "[FAIL]: [ \"$get_method\" ]: $server$version -", $ERROR );
+                    log_daemon( "[FAIL]: [ \"$get_method\" ]: $server$version - $status_text ($get_status)", $ERROR );
                     close ( $ERROR );
 
                     my $GETstatus = system( "$get_bin $server$version >> $versions{ $version }".".error" );
@@ -1489,7 +1571,7 @@ foreach my $server ( @downloadservers )
                 else
                 {
                     open ( my $ERROR, ">", $versions{ $version }.".error" );
-                    log_daemon( "[FAIL]: [ $C{redl}\"$get_method\"$C{greym} ]: Failed to retrieve latest version from ConfigServer", $ERROR );
+                    log_daemon( "[FAIL]: [ $C{redl}\"$get_method\"$C{greym} ]: Failed to retrieve latest version from ConfigServer: $status_text ($get_status)", $ERROR );
                     close ( $ERROR );
                 }
             }
@@ -1542,7 +1624,7 @@ foreach my $server ( @downloadservers )
             #   Grab version of CSF installed on user's system:
             #       /etc/csf/version.txt
             #   
-            #   Compare both files, return if an update is available.
+            #   Compare both files, return if an update available.
             # #
 
             my $file_ver_current    = "${version_file}";            # /etc/csf/version.txt
