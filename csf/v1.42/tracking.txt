@@ -1,0 +1,7 @@
+From: root
+To: root
+Subject: lfd: [account] blocked for [app] access
+
+At [time], the Login Failure Daemon detected [account] logging into [app] from [ip] [logins] times within the last [timeout] seconds. The maximum allowed login rate is [rate]/hour (3600 seconds).
+
+[account] will remain blocked from [ip] for [app] connections for the next [flush] seconds.

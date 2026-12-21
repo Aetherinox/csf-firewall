@@ -1,0 +1,390 @@
+#!/usr/bin/perl
+###############################################################################
+# Copyright 2006-2011, Way to the Web Limited
+# URL: http://www.configserver.com
+# Email: sales@waytotheweb.com
+###############################################################################
+
+###############################################################################
+# start processline
+sub processline {
+	my $line = shift;
+	my $lgfile = shift;
+	$line =~ s/\n//g;
+	$line =~ s/\r//g;
+
+	if (-e "/etc/csf/regex.custom.pm") {
+		my ($text,$ip,$app,$trigger,$ports,$temp) = &custom_line($line,$lgfile);
+		if ($text) {
+				return ($text,$ip,$app,$trigger,$ports,$temp);
+		}
+	}
+
+#openSSH
+#RH
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: pam_unix\(sshd:auth\): authentication failure; logname=\S* uid=\S* euid=\S* tty=\S* ruser=\S* rhost=(\S+)\s+(user=(\S+))?/)) {
+		$ip = $2; $acc = $4; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Failed none for (\S*) from (\S+) port \S+ \S+\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Failed password for (invalid user |illegal user )?(\S*) from (\S+)( port \S+ \S+\s*)?$/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Failed keyboard-interactive(\/pam)? for (invalid user )?(\S*) from (\S+) port \S+ \S+\s*$/)) {
+        $ip = $5; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Invalid user (\S*) from (\S+)\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: User (\S*) from (\S+)\s* not allowed because not listed in AllowUsers$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Did not receive identification string from (\S+)\s*$/)) {
+        $ip = $2; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+
+#Debian/Ubuntu
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Illegal user (\S*) from (\S+)\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+
+#Gentoo
+	if (($config{LF_SSHD}) and (($lgfile eq "/var/log/messages") or ($lgfile eq "/var/log/secure") or ($lgfile eq $config{SSHD_LOG})) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: error: PAM: Authentication failure for (\S*) from (\S+)\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SSH login from","$ip|$acc","sshd")} else {return}
+	}
+
+#courier-imap
+	if (($config{LF_POP3D}) and ($lgfile eq $config{POP3D_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ pop3d(-ssl)?: LOGIN FAILED, user=(\S*), ip=\[(\S+)\]\s*$/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($lgfile eq $config{IMAPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ imapd(-ssl)?: LOGIN FAILED, user=(\S*), ip=\[(\S+)\]\s*$/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+
+#uw-imap
+	if (($config{LF_POP3D}) and ($lgfile eq $config{POP3D_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ ipop3d\[\d+\]: Login failed user=(\S*) auth=\S+ host=\S+ \[(\S+)\]\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($lgfile eq $config{IMAPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ imapd\[\d+\]: Login failed user=(\S*) auth=\S+ host=\S+ \[(\S+)\]\s*$/)) {
+        $ip = $3; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+
+#dovecot
+	if (($config{LF_POP3D}) and ($lgfile eq $config{POP3D_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ dovecot(\[\d+\])?: pop3-login: (Aborted login|Disconnected)( \(auth failed, \d+ attempts\))?: (user=(<\S*>)?, )?method=\S+, rip=(\S+), lip=/)) {
+        $ip = $7; $acc = $6; $ip =~ s/^::ffff://; $acc =~ s/^<|>$//g;
+		if (&checkip($ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($lgfile eq $config{IMAPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ dovecot(\[\d+\])?: imap-login: (Aborted login|Disconnected)( \(auth failed, \d+ attempts\))?: (user=(<\S*>)?, )?method=\S+, rip=(\S+), lip=/)) {
+        $ip = $7; $acc = $6; $ip =~ s/^::ffff://; $acc =~ s/^<|>$//g;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+
+#Kerio Mailserver
+	if (($config{LF_POP3D}) and ($lgfile eq $config{POP3D_LOG}) and ($line =~ /^\S+ \S+ POP3: User (\S*) doesn\'t exist\. Attempt from IP address (\S+)\s*$/)) {
+        $ip = $2; $acc = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
+	}
+	if (($config{LF_POP3D}) and ($lgfile eq $config{POP3D_LOG}) and ($line =~ /^\S+ \S+ POP3: Invalid password for user (\S*)\. Attempt from IP address (\S+)\s*$/)) {
+        $ip = $2; $acc = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed POP3 login from","$ip|$acc","pop3d")} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($lgfile eq $config{IMAPD_LOG}) and ($line =~ /^\S+ \S+ IMAP: User (\S*) doesn\'t exist\. Attempt from IP address (\S+)\s*$/)) {
+        $ip = $2; $acc = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($lgfile eq $config{IMAPD_LOG}) and ($line =~ /^\S+ \S+ IMAP: Invalid password for user (\S*)\. Attempt from IP address (\S+)\s*$/)) {
+        $ip = $2; $acc = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+	if (($config{LF_SMTPAUTH}) and ($lgfile eq $config{SMTPAUTH_LOG}) and ($line =~ /^\S+ \S+ smtp: User (\S*) doesn\'t exist\. Attempt from IP address (\S+)\s*$/)) {
+        $ip = $2; $acc = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed IMAP login from","$ip|$acc","imapd")} else {return}
+	}
+
+#pure-ftpd
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ pure-ftpd: \(\?\@(\S+)\) \[WARNING\] Authentication failed for user \[(\S*)\]/)) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://; $ip =~ s/\_/\:/g;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+
+#proftpd
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ proftpd\[\d+\]: \S+ \([^\[]+\[(\S+)\]\) - no such user \'(\S*)\'/)) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ proftpd\[\d+\]: \S+ \([^\[]+\[(\S+)\]\) - USER (\S*) no such user found from/)) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ proftpd\[\d+\]: \S+ \([^\[]+\[(\S+)\]\) - SECURITY VIOLATION/)) {
+        $ip = $2; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ proftpd\[\d+\]: \S+ \([^\[]+\[(\S+)\]\) - USER (\S*) \(Login failed\): Incorrect password\./)) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+
+#vsftpd
+	if (($config{LF_FTPD}) and ($lgfile eq $config{FTPD_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ vsftpd\(pam_unix\)\[\d+\]: authentication failure; logname=\S*\s+\S+\s+\S+\s+\S+\s+ruser=\S*\s+rhost=(\S+)\s+(user=(\S*))?/)) {
+        $ip = $2; $acc = $4; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed FTP login from","$ip|$acc","ftpd")} else {return}
+	}
+
+#apache v1/v2
+	if (($config{LF_HTACCESS}) and ($lgfile eq $config{HTACCESS_LOG}) and ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[error\] \[client (\S+)\] user (\S*) not found:/)) {
+        $ip = $1; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed web page login from","$ip|$acc","htpasswd")} else {return}
+	}
+	if (($config{LF_HTACCESS}) and ($lgfile eq $config{HTACCESS_LOG}) and ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[error\] \[client (\S+)\] user (\S*): authentication failure for/)) {
+        $ip = $1; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed web page login from","$ip|$acc","htpasswd")} else {return}
+	}
+
+#mod_security v1
+	if (($config{LF_MODSEC}) and ($lgfile eq $config{MODSEC_LOG}) and ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[error\] \[client (\S+)\] mod_security: Access denied with code/)) {
+        $ip = $1; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("mod_security triggered by","$ip|$acc","mod_security")} else {return}
+	}
+
+#mod_security v2
+	if (($config{LF_MODSEC}) and ($lgfile eq $config{MODSEC_LOG}) and ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[error\] \[client (\S+)\] ModSecurity: Access denied with code/)) {
+        $ip = $1; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("mod_security triggered by","$ip|$acc","mod_security")} else {return}
+	}
+
+#BIND
+	if (($config{LF_BIND}) and ($lgfile eq $config{BIND_LOG}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ named\[\d+\]: client (\S+)\#\d+\:( view external\:)? (update|zone transfer|query \(cache\)) \'.*\' denied$/)) {
+        $ip = $2; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("bind triggered by","$ip|$acc","bind")} else {return}
+	}
+
+#suhosin
+	if (($config{LF_SUHOSIN}) and ($lgfile eq $config{SUHOSIN_LOG})and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ suhosin\[\d+\]: ALERT - .* \(attacker \'(\S+)\'/)) {
+		$ip = $2; $acc = ""; $ip =~ s/^::ffff://;
+		if ($line !~ /script tried to increase memory_limit/) {
+			if (&checkip($ip)) {return ("Suhosin triggered by","$ip|$acc","suhosin")} else {return}
+		}
+	}
+
+#cPanel/WHM
+	if (($config{LF_CPANEL}) and ($lgfile eq $config{CPANEL_LOG}) and ($line =~ /^(\S+) - (\S+)? \[\S+ \S+\] \"[^\"]*\" FAILED LOGIN/)) {
+        $ip = $1; $acc = ""; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed cPanel login from","$ip|$acc","cpanel")} else {return}
+	}
+
+#Exim SMTP AUTH
+	if (($config{LF_SMTPAUTH}) and ($lgfile eq $config{SMTPAUTH_LOG}) and ($line =~ /^\S+\s+\S+\s+(\S+) authenticator failed for \S+ (\S+ )?\[(\S+)\]: 535 Incorrect authentication data \(set_id=(\S+)\)/)) {
+        $ip = $3; $acc = $4; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("Failed SMTP AUTH login from","$ip|$acc","smtpauth")} else {return}
+	}
+
+}
+# end processline
+###############################################################################
+# start processloginline
+sub processloginline {
+	my $line = shift;
+
+#courier-imap
+	if (($config{LT_POP3D}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ pop3d(-ssl)?: LOGIN, user=(\S*), ip=\[(\S+)\], port=\S+\s*$/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("pop3d",$acc,$ip)} else {return}
+	}
+	if (($config{LT_IMAPD}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ imapd(-ssl)?: LOGIN, user=(\S*), ip=\[(\S+)\], port=\S+\s*$/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("imapd",$acc,$ip)} else {return}
+	}
+
+#dovecot
+	if (($config{LF_POP3D}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ dovecot(\[\d+\])?: pop3-login: Login: user=<(\S*)>, method=\S+, rip=(\S+), lip=/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("pop3d",$acc,$ip)} else {return}
+	}
+	if (($config{LF_IMAPD}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ dovecot(\[\d+\])?: imap-login: Login: user=<(\S*)>, method=\S+, rip=(\S+), lip=/)) {
+        $ip = $4; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ("imapd",$acc,$ip)} else {return}
+	}
+}
+# end processloginline
+###############################################################################
+# start processsshline
+sub processsshline {
+	my $line = shift;
+
+#openSSH
+#RH
+	if (($config{LF_SSH_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ sshd\[\d+\]: Accepted (\S+) for (\S+) from (\S+) port \S+ \S+\s*$/)) {
+        $ip = $4; $acc = $3; $how = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($acc,$ip,$how)} else {return}
+	}
+}
+# end processsshline
+###############################################################################
+# start processsuline
+sub processsuline {
+	my $line = shift;
+
+#RH + Debian/Ubuntu
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su: pam_unix\(su(-l)?:session\): session opened for user\s+(\S+)\s+by\s+(\S+)\s*$/)) {
+		return ($3,$4,"Successful login");
+	}
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su: pam_unix\(su(-l)?:auth\): authentication failure; logname=\S*\s+\S+\s+\S+\s+\S+\s+ruser=(\S+)+\s+\S+\s+user=(\S+)\s*$/)) {
+		return ($4,$3,"Failed login");
+	}
+
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su\[\d+\]: pam_unix\(su(-l)?:session\): session opened for user\s+(\S+)\s+by\s+(\S+)\s*$/)) {
+		return ($3,$4,"Successful login");
+	}
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su\[\d+\]: pam_unix\(su(-l)?:auth\): authentication failure; logname=\S*\s+\S+\s+\S+\s+\S+\s+ruser=(\S+)+\s+\S+\s+user=(\S+)\s*$/)) {
+		return ($4,$3,"Failed login");
+	}
+
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su\(pam_unix\)\[\d+\]: session opened for user\s+(\S+)\s+by\s+(\S+)\s*$/)) {
+		return ($2,$3,"Successful login");
+	}
+	if (($config{LF_SU_EMAIL_ALERT}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ su\(pam_unix\)\[\d+\]: authentication failure; logname=\S*\s+\S+\s+\S+\s+\S+\s+ruser=(\S+)+\s+\S+\s+user=(\S+)\s*$/)) {
+		return ($3,$2,"Failed login");
+	}
+
+}
+# end processsuline
+###############################################################################
+# start processcpanelline
+sub processcpanelline {
+	my $line = shift;
+
+	if ($config{LF_CPANEL_ALERT} and ($line =~ /^(\S+)\s+\-\s+(\w+)\s+\[[^\]]+\]\s\"[^\"]+\"\s200\s/)) {
+        $ip = $1; $acc = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$acc)} else {return}
+	}
+}
+# end processcpanelline
+###############################################################################
+# start scriptlinecheck
+sub scriptlinecheck {
+	my $line = shift;
+
+	if (($config{LF_SCRIPT_ALERT}) and ($line =~ /^\S+\s+\S+\s+(\[\d+\]\s)?cwd=(\S+) \d+ args:/)) {
+		my $fulldir = $2;
+		my (undef,$dir,undef) = split(/\//,$fulldir);
+		if ($dir eq "home") {return $fulldir}
+		if ($cpconfig{HOMEDIR} and ($fulldir =~ /^$cpconfig{HOMEDIR}/)) {return $fulldir}
+		if ($cpconfig{HOMEMATCH} and ($dir =~ /$cpconfig{HOMEMATCH}/)) {return $fulldir}
+	}
+}
+# end scriptlinecheck
+###############################################################################
+# start relaycheck
+sub relaycheck {
+	my $line = shift;
+	my $tline = $line;
+	$tline =~ s/".*"/""/g;
+	my @bits =split(/\s+/,$tline);
+	my $ip;
+
+	if ($tline !~ /^\S+\s+\S+\s+(\[\d+\]\s)?\S+ <=/) {return}
+
+	if ($tline =~ / U=(\S+) P=local /) {
+		return ($1, "LOCALRELAY");
+	}
+
+	if ($tline =~ / H=[^=]*\[(\S+)\]/) {
+		$ip = $1;
+		unless (&checkip($ip) or $ip eq "127.0.0.1") {return}
+	} else {
+		return;
+	}
+
+	if (($tline =~ / A=(courier_plain|courier_login|dovecot_plain|dovecot_login|fixed_login|fixed_plain|login|plain):/) and ($tline =~ / P=(esmtpa|esmtpsa) /)) {
+		return ($ip, "AUTHRELAY");
+	}
+
+	if ($tline =~ / P=(smtp|esmtp|esmtps) /) {
+		return ($ip, "RELAY");
+	}
+
+}
+# end relaycheck
+###############################################################################
+# start pslinecheck
+sub pslinecheck {
+	my $line = shift;
+	if ($line !~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ kernel:\s(\[[^\]]+\]\s)?Firewall:/) {return}
+
+	if ($line =~ /SRC=(\S+).*DPT=(\d+)/) {
+        $ip = $1; $port = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$port)} else {return}
+	}
+	if ($line =~ /SRC=(\d+\.\d+\.\d+\.\d+).*PROTO=(ICMP)/) {
+        $ip = $1; $port = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$port)} else {return}
+	}
+	if ($line =~ /SRC=(\d+\.\d+\.\d+\.\d+).*PROTO=(ICMPv6)/) {
+        $ip = $1; $port = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$port)} else {return}
+	}
+}
+# end pslinecheck
+###############################################################################
+# start portknockingcheck
+sub portknockingcheck {
+	my $line = shift;
+	if ($line !~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ kernel:\s(\[[^\]]+\]\s)?Knock: \*\d+_IN\*/) {return}
+
+	if ($line =~ /SRC=(\S+).*DPT=(\d+)/) {
+        $ip = $1; $port = $2; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$port)} else {return}
+	}
+}
+# end portknockingcheck
+###############################################################################
+# start processdistftpline
+sub processdistftpline {
+	my $line = shift;
+#pure-ftpd
+	if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ pure-ftpd: \(\?\@(\S+)\) \[INFO\] (\S*) is now logged in$/) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$acc)} else {return}
+	}
+#proftpd
+	if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ proftpd\[\d+\]: \S+ \([^\[]+\[(\S+)\]\) - USER (\S*): Login successful\.\s*$/) {
+        $ip = $2; $acc = $3; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip,$acc)} else {return}
+	}
+}
+# end processdistftpline
+###############################################################################
+# start loginline404
+sub loginline404 {
+	my $line = shift;
+	if ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[error\] \[client (\S+)\] File does not exist\:/) {
+        $ip = $1; $ip =~ s/^::ffff://;
+		if (&checkip($ip)) {return ($ip)} else {return}
+	}
+}
+# end loginline404
+###############################################################################
+# start statscheck
+sub statscheck {
+	my $line = shift;
+	if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) [^\s\.]+ kernel:\s(\[[^\]]+\]\s)?(Firewall|Knock):/) {return 1}
+}
+# end statscheck
+###############################################################################
+
+1;

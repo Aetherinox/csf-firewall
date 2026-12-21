@@ -1,0 +1,15 @@
+From: root
+To: root
+Subject: lfd: High [loadavg] minute load average alert - [reportload]
+
+Time:                    [time]
+1 Min Load Avg:          [loadavg1]
+5 Min Load Avg:          [loadavg5]
+15 Min Load Avg:         [loadavg15]
+Running/Total Processes: [totprocs]
+
+Output from ps:
+[processlist]
+
+Output from vmstat:
+[vmstat]

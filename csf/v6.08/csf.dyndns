@@ -1,0 +1,14 @@
+###############################################################################
+# Copyright 2006-2013, Way to the Web Limited
+# URL: http://www.configserver.com
+# Email: sales@waytotheweb.com
+###############################################################################
+# The following FQDN's will be allowed through the firewall. This is controlled
+# by lfd which checks the DNS resolution of the FQDN and adds the ip address
+# into the ALLOWDYNIN and ALLOWDYNOUT iptables chains. lfd will check for IP
+# updates every DYNDNS seconds if set
+#
+# Only list fully qualified domain names (FQDN's) in this file, either on their
+# own to allow full access, or using Advanced Allow/Deny Filters (see
+# readme.txt)
+#

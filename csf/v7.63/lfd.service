@@ -1,0 +1,11 @@
+[Unit]
+Description=ConfigServer Firewall & Security - lfd
+After=network.target csf.service
+
+[Service]
+ExecStart=/usr/sbin/lfd
+Type=forking
+PIDFile=/var/run/lfd.pid
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,99 @@
+1.42   - Modified lfd login tracking to check the csf.allow file for an
+         offending IP address and to skip it if it's allowed - note this only
+	 works for specified full IP addresses (not CIDRs or advanced port/IP)
+
+1.41   - Added an exception for 127.0.0.1 when checking ethernet interfaces as
+         VPS servers are setup with that IP on both the loopback and main
+	 interface
+
+1.4    - Fixed error routine iptables flush command typo
+         Modified interface checking for non-english Linux distributions
+         Modified interface checking for IP addresses assigned to multiple
+	 interfaces by mistake (I've just seen this happen!)
+	 Set FORWARD chain to ACCEPT on stopping firewall
+	 Reorganised csf.pl code
+	 Added advanced port+ip filtering within csf.allow and csf.deny with
+	 the format: tcp/udp:in/out:s/d=port:s/d=ip (see readme.txt for info)
+	 Added link to readme.txt in WHM interface
+	 Added iptables status (Running/Stopped) to WHM interface
+	 Added Quick Allow and Quick Deny IP address options to WHM interface
+
+1.33   - Added blocking of SSL POP3 and IMAP ports to LT (993/995)
+         Added option to Restart csf+lfd within WHM interface when appropriate
+	 Added buttons to WHM interface to remove APF or BFD if still installed
+	 Removed csf nat and mangle chain actions
+
+1.32   - Modified log line checking to deal with syslog compression. This is
+         where syslog will add a line "last message repeated X times" if the
+	 next line it were to add is identical to the last. This could lead to
+	 login attempts being missed. But no more - lfd now checks for that
+	 line and repeats the processing of the previous log line X times to
+	 count all the login failures
+
+1.31   - Removed some redundant code from csf
+         Display error in csf if IP already in allow/deny file
+	 Stopped install.sh from overwriting email templates
+	 Added email notification for login tracking including a new email
+	 template tracking.txt
+	 Added mod_security apache module IP blocking in lfd
+
+1.3    - Fixed a problem with the tick time in the alert report
+         Changed the way allow and deny IP addresses are inserted into iptables
+	 so that using the command line -a or -d doesn't require a firewall
+	 restart
+	 csf -l now shows iptables line numbers
+	 Added login tracking (LT) options to keep track of POP3 and IMAP
+	 logins and limit them to X connections per hour per account per IP
+	 address. Uses iptables to block offenders to the appropriate protocol
+	 port only and flushes them every hour. All of these blocks are
+	 temporary and can be cleared by restarting csf
+
+1.21   - Added the real log file failure entry matches to the alert email. Existing
+         installations will need to add a [text] variable into
+	 /etc/csf/alert.txt
+	 Added link in WHM to the ChangeLog if a new version is available
+
+1.2    - Fixed uninstall script to remove lfd from chkservd
+         Fixed lfd so that checks were not made on options where a log file is
+	 shared
+	 Fixed lfd stop/start to dis/enable chkservd option
+	 Added upgrade feature to WHM when a new version of csf is available
+
+1.11   - Use full paths to chkconfig within the csf installation scripts
+         Documentation improvements
+
+1.1    - Added option LF_EMAIL_ALERT which enables email alerts if lfd blocks
+         an IP address. lfd now forks a child process to handle the IP blocking
+	 and email so that it doesn't hinder the daemon process from scanning
+	 the logs. It uses a template file for the email.
+
+1.0    - Initial public release
+
+         Set ALLOW_RES_PORTS to default to 1 after further RFC 1700 reading
+	 Check /var/log/messages and /var/log/secure for SSHD logins
+	 Clarified in the configuration file that only courier-imap/pop3
+	 connections are trapped in lfd
+
+1.0RC2 - Added filtering out of \r in WHM interface for allow and deny
+         Fixed typo in WHM addon
+	 Added new configuration option ALLOW_RES_PORTS
+
+1.0RC1 - Added iptables reporting to WHM interface using fwlogwatch:
+         http://sourceforge.net/projects/fwlogwatch/
+	 This processes /var/log/messages and extracts the iptables log entries
+	 (if logging is enabled) and produces a simple HTML summary report
+
+0.2b   - Fixed modprobe errors on MONOLITHIC kernels that don't have the nat
+         module installed
+	 Modified lfd to use asterix in the log message when blocking to
+	 highlight in Thunderbird in the same way as the kernel log messages if
+	 you use the "Quote Colors" extension - http://quotecolors.mozdev.org/
+	 Added list of TCP and UDP ports currently being listened on to install
+	 Set DNS_ZONE to default to 1
+	 Removed backups of csf.conf files as the WHM interface is stable
+	 Added ipt_owner module load for SMTP Tweak on LKM kernels
+	 Added ipt_LOG to the required module list for LKM kernels to ensure
+	 drop logging to syslog
+	 Added new configuration option DENY_IP_LIMIT
+
+0.1b   - Initial beta release (24 May 2006)

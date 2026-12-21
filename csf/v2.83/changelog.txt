@@ -1,0 +1,1031 @@
+2.83   - Fixed broken Server Check from v2.82
+
+2.82   - Fixed a documentation for LF_TRIGGER_PERM
+
+         Fixed issue where RT_[relay]_ALERT set to "0" was being ignored
+
+	 Fixed condition from v2.80 which prevented SCRIPT_ALERT from working
+
+	 If killproc.conf does not exist the Server Check now links to the
+	 Background Process Killer page instead of issuing a file missing error
+
+2.81   - Added exe:/usr/local/cpanel/cpdavd to csf.pignore
+
+         Added option to disable refresh in WHM csf UI when viewing lfd.log
+
+	 Removed debug code that prevented IP blocking -- oops
+
+2.80   - Added new lfd feature - Relay Tracking. This allows you to track email
+         that is relayed through the server (cPanel only). It tracks general
+	 email sent into the server, email sent out after POP before SMTP and
+	 SMTP_AUTH authentication, local email sent from the server (e.g. web
+	 scripts). There are also options to send alerts and block IP addresses
+	 if the number of emails relayed per hour exceeds configured limits.
+	 The blocks can be either permanent or temporary. Currently blocking
+	 does not function for LOCALRELAY email.
+
+	 Introduced a new blocking mechanism in lfd that allows a choice of
+	 permanent or temporary IP blocking. See csf.conf (LF_TRIGGER_PERM) for
+	 details on how to configure the various blocking options to use
+	 temporary instead of permanent blocks, e.g. for Login Failure blocking
+
+	 Modified new installations to default to using seperate triggers for
+	 login failures, instead of the global LF_TRIGGER value
+
+2.79   - Bug fixes
+
+         Added ACCEPT rule to 127.0.0.1:25 for the "cpanel" user if SMTP_BLOCK
+	 is enabled for the new cPanel Webmail configuration in v11
+
+	 Added new configuration option DROP that allows you to choose the drop
+	 target for rejected packets (see csf.conf for more information)
+
+	 Remove /etc/cron.d/csf_update on uninstall
+
+2.77   - Closed vulnerability with temporary file checking
+
+         Tighted log file regex's to prevent spoofed remote IP block attacks
+
+2.76   - Improved file checking in Server Check script to prevent WHM failures
+
+2.75   - Modified Server Check to only look at pure-ftpd settings if installed
+
+         Simplified throttling mechanism
+
+
+2.74   - Modified PHP Server Checks to use the php binary output instead of
+         trying to find the active php.ini file
+
+	 Added PHP Server Check for register_globals
+
+	 Improvements to the Server Check code
+
+	 Fixed bug in TCP port 23 check in Server Check
+
+	 Added new option --check (-c) to check whether the installed verison
+	 of csf is the latest, no update is performed
+
+	 Added multiple csf configuration checks to the Server Check report
+
+ 	 Added throttling to LF_INTEGRITY and increased the timeout
+	 proportionally
+
+2.73   - Modified SMTP_BLOCK warning on VPS servers to only display if the
+         option is enabled
+
+	 Modifed the Server Services Check text to omit using -del with
+	 chkconfig and better explain that a process is enabled even if it is
+	 not currently running and needs to be disabled to prevent startup on
+	 boot
+
+	 Removed reliance on wget for updates and version checks
+
+	 Coding improvements in csf.pl and addon_csf.cgi
+
+	 Added /var/log/lfd.log tail automatic refresh to WHM UI
+
+2.72   - Fixed problem with DENY_IP_LIMIT not counting all IP entries in
+         csf.deny correctly
+
+	 Ignore and issue a warning if SMTP_BLOCK is enabled on a Vituozzo VPS
+	 since the Virtuozzo VPS kernel does not support ipt_owner
+
+	 Remove Shell/Fork Bomb Protection check in Server Check as the option
+	 breaks a Virtuozzo VPS if enabled
+
+	 Added more processes to check in Server Services Check
+
+	 Removed restriction on outbound source port rule construction
+
+2.71   - Added CSS settings to support pre-v11 cPanel installations
+
+2.70   - Modified to adopt cPanel v11 WHM theme
+
+         Added ports 2077 and 2078 (cPanel WebDAV server) to csf.conf for new
+	 installations for v11 cPanel
+
+	 Added FC5 to the list of (or soon to be) unsupported OS's
+
+	 Fixed LF_SMTPAUTH not correctly being set to LF_FTPD when upgrading
+
+2.69   - Added back LF_DIRWATCH_DISABLE functionality securely. Fixed bug where
+         a suspicious directory would not be removed
+
+	 Added perl module check for File::Path
+
+	 Added path configuration to tar and chattr in csf.conf
+
+	 Added new option LF_SMTPAUTH which checks for SMTP AUTH exim login
+	 failures. When upgrading the new setting will be set to whatever you
+	 have LF_FTPD set to
+
+2.68   - Security Fix - If you have LF_DIRWATCH_DISABLE on then this can lead
+         to arbitray code being executed in the context of the user running lfd
+	 , i.e. root. This option has been disabled in the code until further
+	 notice. You will have to manually remove any reported files.
+
+	 Tightened csf file ownerships on installation
+
+2.67   - Security fix - A major security issue has been found in the
+         LF_DIRWATCH code that can lead to arbitrary code being executed in the
+	 context of the user running lfd, i.e. root, if that option is enabled
+	 and a hacker has access to create a crafted filename in one of the
+	 watched directories. This update closes this hole.
+
+	 *ALL INSTALLATIONS SHOULD BE UPGRADED ASAP TO AVOID POTENTIAL
+	 EXPLOITATION*
+
+2.66   - Modified LF_CPANEL text in csf.conf for new installations to reflect
+         the change in the SSL login handling by cPanel (i.e. it does now log
+	 SSL login IP's)
+
+	 Modified the log line monitoring in lfd to cope with log line flooding
+	 to prevent looping/excessive resource usage. Also recoded without the
+	 use of the POSIX routines
+
+	 lfd process name now shows which log file it is scanning
+
+2.65   - New Feature: System Integrity Checking. This enables lfd to compare
+         md5sums of the servers OS binary application files from the time when
+	 lfd starts. If the md5sum of a monitored file changes an alert is
+	 sent. This option is intended as an IDS (Intrusion Detection System)
+	 and is the last line of detection for a possible root compromise. See
+	 csf.conf for more information
+
+2.64   - Modified lfd check for rotated system logs to re-open a log file if
+         logs are emptied instead of rotated
+
+2.63   - Added regex support for uw-imap (imap and pop3) login failures
+
+         Added regex support for proftpd login failures
+
+	 Timeout version check incase version server is unavailable
+
+2.62   - Fixed CIDR support issue with csf.ignore only recognising the first
+         listed entry
+
+2.61   - Fixed problem with lfd not being killed by /etc/init.d/lfd
+
+2.60   - Added log file locations to csf.conf
+
+         openSUSE v10 compatible (generic)
+
+	 Debian v3.1 (sarge) compatible (generic)
+
+	 Unbuntu v6.06 LTS compatible (generic)
+
+	 Added installation check for the LWP (libwww-perl) perl module
+
+	 Ran spell checker against the readme.txt file
+
+2.59   - Fixed mod_security report not displaying if only 1 entry
+
+2.58   - Tweaked the mod_security entry layout
+
+2.57   - New feature: WHM UI mod_security v1 display last X entries in the
+         audit_log
+
+         New feature: WHM UI mod_security v1 edit files or directories in
+         /usr/local/apache/conf/ that are prefixed with modsec or mod_sec
+
+	 Tweaked the pre-configured Firewall Security Level settings
+
+2.56   - Fixed v2.55 fix for non-EDGE versions
+
+2.55   - Fix to to support current EDGE in csf WHM UI
+
+2.54   - Tightened the mod_security v1 regex after the changes in v2.52
+
+2.53   - Modified Server Check to reflect withdrawn FedoraLegacy support for
+         FC3 and FC4 which should now be considered insecure
+
+2.52   - Separated the log file regex's into regex.pm for those feeling brave
+         to tailor them for non-cPanel servers
+
+	 Unified installer for cPanel and non-cPanel installations - so that
+	 only install.sh needs to be run (checks for the existence of:
+	 /usr/local/cpanel/version
+	 If you install on a server intending to use cPanel before cPanel is
+	 installed, run the install.cpanel.sh script instead
+
+	 Added mod_security v2 regex when running Apache2 to lfd
+
+	 Added [iptext] tag for connectiontracking.txt to list all the
+	 connections of an offending IP. Add this manually for existing
+	 installations
+
+2.51   - Major Enhancement: csf+lfd can now be installed and used on a generic
+         Linux OS without cPanel using install.generic.sh - see readme.txt for
+	 more information
+
+         PF INVDROP entries made bi-directional if PF logging enabled (reduces
+	 the number of INVDROP LOG rules by half)
+
+	 Fixed Process Tracking throttle control to correctly use PT_INTERVAL
+
+2.50   - Removed option ALLOW_RES_PORTS from new installs, setting is ignored
+
+         Check for LF at the end of form data for files edited through the WHM
+	 UI and append one if omitted
+
+	 Following the changes in 2.48 the LOGDROP chain doesn't distinguish
+	 between incoming and outgoing blocks. So, LOGDROP has now been split
+	 into LOGDROPIN and LOGDROPOUT
+
+2.49   - Fixed issue if ETH_DEVICE was set and from changes in 2.48
+
+2.48   - csf will now specify ! lo as the main ethernet device unless otherwise
+         defined in ETH_DEVICE. This will mean that the firewall is applied to
+	 all ethernet devices on the server unless otherwise specified in the
+	 configuration
+
+2.47   - Modified DYNDNS code to set listed domains IP addresses to be ignored
+         as if they were listed in csf.ignore
+
+	 If adding an IP address to csf.allow that is already in csf.deny, the
+	 IP address will now be removed from csf.deny first and the DROP 
+	 removed from iptables. It will then be added to csf.allow as normal
+
+2.46   - Added auto-detection of additional exim port (same as SSH port) which
+         will be added to TCP_IN on csf installation (or if in TESTING mode)
+
+	 Only report PT_USERMEM and PT_USERTIME PIDs once
+
+2.45   - Added workaround to restart the bandmin acctboth chains if csf is
+         stopped or (re)started
+
+	 Rewritten the way RELAYHOSTS works so instead of using an iptables
+	 chain a check is done at block time on the IP address and if it is in
+	 /etc/relayhosts then it will be treated as if it is listed in
+	 csf.ignore
+
+	 Enabled RELAYHOSTS by default, which is now a boolean on off (1 or 0)
+	 instead of a time interval
+
+	 Added exe:/usr/local/cpanel/bin/logrunner to csf.pignore
+
+	 Added new options PT_USERMEM and PT_USERTIME to report excessive user
+	 process usage and optionally PT_USERKILL to kill such processes. An
+	 alert is sent using resalert.txt
+
+2.44   - Added new option PT_LOAD which will detect if the server load average
+         of choice exceeds a set threshold and send an alert
+
+	 Reduced the DROP_NOLOG default setting to not include ephemeral ports
+	 for new installations
+
+	 Moved DROP_NOLOG rules to the LOGDROP chain
+
+2.43   - Added new option DROP_PF_LOGGING which will give detailed iptables log
+         information on dropped packets that are INVALID or out of sequence.
+	 This can help tracking down why iptables may be blocking certain IP
+	 connections
+
+2.42   - Improved the csf locking mechanism to avoid deadlocks
+
+2.41   - Fixed syntax in lfd procedure for csf locking
+
+         Added pre and post csf job detection. If /etc/csf/csfpre.sh exists it
+	 will be run before any of the csf iptables rules are applied. If
+	 /etc/csf/csfpost.sh exists it will be run after all of the csf rules
+	 have been applied. This allows you run your own iptables commands
+	 within those files. Each file is passed through /bin/sh
+
+	 Added two new command line options to completely enable and disable
+	 csf and lfd
+
+	 Added Enable and Disable options to WHM UI
+
+2.40   - Added csf lock procedure to avoid iptables race conditions if multiple
+         /simultaneous instances of csf or lfd are executed
+
+	 Added check for child reaper looping to dramatically reduce lfd load
+
+2.39   - Added OS check to Security Check to warn if using RH7/9 FC1/2 which
+         are no longer supported (or about to be retired)
+
+	 Made lfd more lenient when it cannot open a log file (reports the
+	 error but continues to function)
+
+	 PHP Server Check - if /opt/suphp_php_bin/php.ini exists use that for
+	 php settings
+
+	 Added new option RELAYHOSTS to csf.conf which allows you to
+	 automatically allow access to IP's listed in /etc/relayhosts at a
+	 specified interval
+
+2.38   - Fixed DYDNS (forgot to add the rule to redirect packets to the
+         ALLOWDYN iptables chain)
+
+2.37   - Added canna to the Security Check
+
+         New feature - added support for dynamic dns (DYNDNS) records. See
+	 csf.conf for more information
+
+	 Added dyndns file edit to WHM UI
+
+2.36   - Added runlevel check to Security Check
+
+         Added nobody cron check to Security Check
+
+	 Added melange server check to Security Check
+
+	 Modified the regex for the php.ini disable_functions check
+
+	 Added timing function to lfd that logs how long each stage takes. This
+	 can be enabled by editing lfd.pl and setting $timing=1 - this can help
+	 in tracking down performance issues with lfd
+
+2.35   - Added specific exclusion for proftpd in lfd.pl process tracking
+
+         Fixed bug with LF_GLOBAL being ignored
+
+2.34   - Added a new option (beta for now) PT_SMTP. This option will check for
+         outgoing connections to port 25, ecluding root, exim and mailman. The
+	 purpose of the feature is to log SMTP connections if you believe you
+	 have a spammer on the server who is bypassing exim to send out spam
+	 emails - this is traditionally a very difficult form of spam to track
+	 down. The option currently logs relevant process information to
+	 lfd.log to avoid an email alert flood.
+
+2.33   - Code modification to allow csf+lfd to run without erroring on cPanel
+         DNS-Only installations
+
+	 Added forced error checking on SMTP blocking iptables commands
+
+	 Added check in csf and lfd for duplicate settings in csf.conf
+
+2.32   - Added new option SMTP_ALLOWLOCAL to allow local connections to port 25
+         for web scripts, etc, if SMTP_BLOCK is enabled
+
+	 Added check to csf startup to fail if "WHM > Tweak Security > SMTP
+	 Tweak" is enabled otherwise it can break SMTP traffic completely. The
+	 SMTP_BLOCK and SMTP_ALLOWLOCAL options in csf.conf should be used
+	 instead
+
+2.31   - Added automatic throttling code to help prevent lfd using excessive
+         resources. Currently only added for LF_DIRWATCH and PT_INTERVAL. If
+	 the sub process takes too long to run, the interval between its next
+	 run is increased temporarily (for the duration lfd runs for, a restart
+	 will reset it) and will continue to extend this time to prevent
+	 excessive server load. However, it will also proportionately increase
+	 the time given for the sub process to complete so that it can at least
+	 attempt to get the check done. If you see throttling messages
+	 appearing in the lfd.log you should consider increasing the process
+	 interval as indicated permanently (i.e. within csf.conf)
+
+	 Added throttling to CT_INTERVAL
+
+2.30   - Modified PT_USERPROC to respect all ignore entries in csf.pignore
+
+2.29   - New feature - User Process Tracking. This option enables the tracking
+         of the number of process any given cPanel account is running at one
+	 time. If the number of processes exceeds the value of the PT_USERPROC
+	 setting an email alert is sent with details of those processes. A user
+	 is only reported once, so lfd must be restarted to reinstate checking
+	 of all users. If you specify a user in csf.pignore it will be ignored.
+	 The alert file is useralert.txt
+
+	 Added useralert.txt for editing through the WHM UI
+
+	 Added PT_USERPROC to the Firewall Security Level settings
+
+2.28   - Added /usr/local/apache1/bin/httpd and /usr/local/apache2/bin/httpd to
+         csf.pignore
+
+	 Only perform strict iptables error checking when in TESTING mode
+
+2.27   - Fixed another mis-configuation for outgoing global deny rule - Thanks
+         again to Marie from Jagwire Hosting
+
+2.26   - Fixed a mis-configuation for outgoing global deny rule - Thanks to
+         Marie from Jagwire Hosting
+
+	 Allow advanced allow and block filters using the -a and -d options
+	 when running csf in CLI
+
+	 Added new option LF_SELECT. If you have LF_TRIGGER set to "0" and the
+	 application trigger levels set, you can now set LF_SELECT to "1" if
+	 you only want to block IP access to that application instead of a
+	 complete block
+
+	 Changed installer behaviour to only add SSH port to TCP_IN if TESTING
+	 is set to "1" - done to help those that don't want to always have the
+	 SSH port opened
+
+2.25   - Modified lfd init procedure to use the init functions
+
+         Modified behaviour of LF_TRIGGER. If LF_TRIGGER is set to "0" then lfd
+	 will instead trigger blocks based on the value of the application
+	 trigger, e.g. if LF_MODSEC is set to "3" then it will trigger on 3
+	 mod_security alerts. Or if LF_POP3D is set to "10" then it will
+	 trigger on 10 pop3d login failures. When in this mode, i.e. with
+	 LF_TRIGGER set to "0", login failures for different triggers are not
+	 cumulative, whereis LF_TRIGGER set to a number > "0" they are
+	 cumulative as before
+
+	 Modification to csf.conf to reflect the changes to LF_TRIGGER - only
+	 applied to new installations
+
+         Rewrite of the iptables command invocation in lfd.pl to trap iptables
+	 errors and shutdown firewall if any found - should help prevent
+	 lockouts
+
+	 Allow advanced rules in Global Allow and Deny lists. Input and Output
+	 direction support included.
+
+	 Added Global Allow and Deny lists to the OUTPUT chain as well as the
+	 INPUT chain
+
+	 Added csf.signore where you can list scripts for LF_SCRIPT_ALERT to
+	 ignore. Updated WHM UI to allow easy file edits
+
+2.24   - Fixed global allow/deny lists so that you can correctly not have to
+         specify both an allow and a deny file
+
+2.23   - Modified LF_SCRIPT checking to also look for HOMEDIR and HOMEMATCH
+         from the cPanel configuration
+
+	 Added maildir check to Security Check
+
+	 Fixed a typo in advanced rules - Thank you to Victor from Touch
+	 Support for pointing this out
+
+	 Added binary executable check for LF_DIRWATCH files
+
+	 Added core dump check in cron directories to LF_DIRWATCH
+
+	 Added /var/tmp check to LF_DIRWATCH if inode with /tmp does not match
+
+	 Increased LF_DIRWATCH timeout from 10 to 20 seconds - if you still
+	 find it timing out, make sure that you have been clearing down your
+	 tmp directories
+
+2.22   - Added CIDR recognition to csf.ignore
+
+         Rewrite of the iptables command invocation in csf.pl to trap iptables
+	 errors and shutdown firewall if any found - should help prevent
+	 lockouts
+
+2.21   - Fixed a problem on some installations where the update process emptied
+         out csf.conf. If this has happened, you will need to remove
+	 /etc/csf/csf.conf and then rerun the installation procedure and
+	 reconfigure the firewall. If you're already running at least v2.18 you
+	 can probably simply restore /etc/csf/csf.conf.preupdate to csf.conf
+	 and then upgrade to this release
+
+2.20   - Added workaround for different output from the fuser application in
+         different OS's
+
+2.19   - Added Security Check for recurions restrictions in named.conf
+
+         Modified port 23 check to be quicker
+
+	 Added Security Check for localhost/127.0.0.1 entry in resolv.conf
+
+	 Added Security Check for webmin if running
+
+	 Added 3 more WHM Security Checks for domain parking
+
+	 Added Security Check for boxtrapper
+
+	 Added a Run Again button to the Security Check page
+
+	 Added Security Checks for cPanel and security package updates
+
+2.18   - Fixed an issue with checking the /var/tmp symlink by comparing the
+         inodes of /tmp and the symlink destination of /var/tmp
+
+         Added checking of /usr/tmp
+
+	 Added checking of SSH PasswordAuthentication
+
+	 Modified update routine to take a copy of csf.conf before upgrading -
+	 the backup file is /etc/csf/csf.conf.preupdate
+
+	 Added check in /etc/cron.daily/logrotate for /tmp noexec workaround
+
+2.17   - Fixed installation process where duplicate entries were being added to
+         csf.conf for new settings. Routine added to remove duplicates and
+	 redundant settings
+
+         Added logrotate script for for the lfd.log file
+
+2.16   - Fixed syntax issue with the csf.deny application feature added in
+         v2.15 that prevents csf adding the IP to csf.deny
+
+2.15   - Added a list of the applications that lfd blocks a login failure for
+         into csf.deny, e.g. (ftpd,mod_security)
+
+	 Extended LF_DIRWATCH with a new option LF_DIRWATCH_FILE. This feature
+	 will watch for changes in directories and files listed in csf.dirwatch
+	 using an md5sum for the ls output. If the md5sum changes between
+	 checks an email alert is sent using watchalert.txt
+
+	 Modified pid file locking for the lfd process to ensure duplicate
+	 processes won't run
+
+	 Completely reworked the child reaper code to prevent SIG_CHLD kernel
+	 errors. Removed DISABLE_SIG_CHLD_IGNORE from csf.conf for new installs
+
+	 Added new option to csf.fignore that allows you to ignore files owned
+	 by a specific user by adding an entry in the format user:bob
+
+	 Fixed bug in LF_DSHIELD timer code
+
+	 Wrapped LF_DSHIELD and LF_SPAMHAUS in a 10 second timeout to fetch
+	 their respective data
+
+	 New Feature - GLOBAL_ALLOW and GLOBAL_DENY options allow you to
+	 specify a URL where csf can grab a centralised copy of an IP allow
+	 and/or deny block list of your own. They are both retrieved after a
+	 LF_GLOBAL interval in seconds by lfd
+
+	 Added WHM UI changes for LF_DIRWATCH_FILE
+
+2.14   - Modification to /var/tmp check to cater for symlinks with a trailing
+         slash
+
+	 Added check for native SSL support in cPanel in Server Check for those
+	 versions that now support it
+
+	 Added MySQL port check to Server Check
+
+	 Added missing comments when clickcing Display All Comments
+
+2.13   - Added cPanel version check to Security Check
+
+         Added suspicious symlink checking to LF_DIRWATCH
+
+	 Added a Display All Comments to Security Check
+
+	 Added hyperlinks to WHM URLs in Security Check comments
+
+	 Fixed the Apache Limits comments of the Security Check
+
+	 Added shell limit checks to Security Check
+
+	 Added Background Process Killer to Security Check
+
+2.12   - Removed duplicate /var/tmp tests
+
+         Fixed another typo
+
+2.11   - Typo corrections in output text
+
+         Removed dependencies on external modules for the Server Check report
+
+2.10   - Fixed /dev/shm test
+
+2.09   - Removed the nodev check on /tmp etc
+
+2.08   - Changed app name to ConfigServer Security & Firewall
+
+         New Feature - Added Server Security Check report to WHM UI
+
+2.07   - Improved suspicious directory detection
+
+2.06   - Document update
+
+         Change directory watching to only check for suspicious sub directories
+
+2.05   - Fixed log file error if DShield or Spamhaus block list retrieval fails
+
+         Added perl regex matching in csf.fignore (see updated readme.txt)
+
+2.04   - Added /tmp/.horde/* to csf.fignore
+
+2.03   - Fixed a looping issue with the temporary Connection Tracking block
+         code
+
+         Added a 10 second timeout for the LF_DIRWATCH child to prevent looping
+
+2.02   - In LF_DIRWATCH, allow wildcard matching at the end of a file name in
+         csf.fignore, such that /tmp/clamav* will ignore any files starting
+	 with /tmp/clamav, e.g. /tmp/clamav-1234
+
+	 Added a throttle to LF_DIRWATCH - if more than 10 emails are being
+	 emailed in one pass, LF_DIRWATCH will create the file
+	 /etc/csf/csf.dwdisable and then disable itself. To get it watching
+	 again, either restart lfd or delete that file
+
+	 Fixed a bug where LF_DIRWATCH always reported the same file when
+	 different files had been detected in a pass
+
+2.01   - Added an LF_DIRWATCH exception for postgres /tmp files
+
+         Prevent a file being reported more than once in an LF_DIRWATCH run
+
+	 Removed LF_DIRWATCH check for files being excecutable since too many
+	 apps set temporary files with the flag set, e.g. mod_gzip
+
+2.00   - New feature: Directory Watching. LF_DIRWATCH enables lfd to check /tmp
+         and /dev/shm and other pertinent directories for suspicious files,
+	 i.e. script exploits. These can optionally be moved into a tarball
+
+	 Directory Watching false-positives can be listed in csf.fignore which
+	 is accessible from the WHM UI
+
+1.99   - Bug fix for multiple NICs in the lfd code
+
+1.98   - Modified code to allow for multiple ethernet NICs so that all rules
+         are applied to all NICs, for example, if you have IP's spread over
+	 eth0 and eth1. To do this you have to set ETH_DEVICE = "eth+"
+
+1.97   - Tightened DNS port 53 connections in accordance with:
+         http://www.oreillynet.com/pub/a/network/excerpt/dnsbindcook_ch07
+
+	 Moved no log dropping to the end of the chains
+
+	 Moved allowed IP's to before Block Lists
+
+1.96   - Liberalised connections allowed to and from DNS port 53
+
+1.95   - Fixed WHM UI update. If you're running v1.93 or v1.94 you'll have to
+         update from shell to get to v1.95 using:
+	 csf -u
+
+1.94   - Set DROP_IP_LOGGING to 0 by default to cut down on syslog traffic
+
+         Added exe:/usr/local/cpanel/bin/cppop-ssl to csf.pignore
+
+1.93   - Fixed problem where external resolvers were being used and responses
+         from them were being dropped because they were coming back on
+	 ephemeral ports - added a scan of /etc/resolv.conf and external
+	 nameservers now have whitelisted source port 53 to ephemeral ports
+
+	 Drop logging of failed attempts to access port 53 so they don't
+	 consume syslog
+
+	 Moved update from /tmp do /usr/src
+
+1.92   - Fixed bug where the DShield and Spamhaus block lists weren't being
+         periodically updated by lfd
+
+1.90   - Minor fix to pre-configured settings
+
+1.89   - Added Pre-configured settings for Low, Medium or High firewall security
+         to WHM UI
+
+1.88   - Fixed csf DSHIELD block logging so it now goes to the BLOCKDROP chain
+
+1.87   - Modified drop list chains to use their own drop logging to
+         differentiate from normal drop - if drop logging enabled
+
+1.86   - Modified lfd connection tracking to drop udp as well as tcp packets
+         when blocking
+
+	 Added support for the DShield Block List with LF_DSHIELD -
+	 http://www.dshield.org/block_list_info.php
+	 See csf.conf for more information
+
+	 Added support for the Spamhaus DROP List with LF_SPAMHAUS -
+	 http://www.spamhaus.org/drop/index.lasso
+	 See csf.conf for more information
+
+1.85   - Workaround for spam PT false-positives
+
+         Added exe:/usr/bin/spamc to csf.pignore
+
+	 Added csf version to title bar in WHM
+
+1.84   - Added new cpsrvd-ssl executable to csf.pignore for the new SSL native
+         cPanel setup (currently in EDGE)
+
+1.83   - Enhanced lfd.log logging for application failure detection lines
+
+         Set lfd to ignore child processes to get rid of zombie children. If
+	 you see kernel messages regarding SIG_CHLD (it's a kernel bug) you can
+	 revert to the child reaper method by enabling DISABLE_SIG_CHLD_IGNORE,
+	 but you are likely to see harmless <defunct> lfd zombie processes
+
+1.82   - Modified to only load LKM ipt_owner if SMTP_BLOCK enabled
+
+         Extended the Advanced Allow/Deny Filters to allow use of UID and GID
+	 filtering for outgoing packets - see readme.txt for more details
+
+	 Modified code to deal with modprobe command output more cleanly
+
+1.81   - Further modification for the newer xt iptables modules
+
+1.80   - Modified iptables LKM modprobe code to cater for newer xt_* module
+         naming scheme
+
+1.79   - Added new feature to send an alert email if su is used to login from
+         one account to another. Alerts are sent whether the attempt was
+	 successful or failed
+
+1.78   - Added workaround for non-ASCII codes after /usr/sbin/pure-ftpd in lfd
+         process tracking
+
+1.77   - Added option DISABLE_SIG_CHLD_IGNORE for servers running old kernels,
+         e.g. RH9/FC1
+
+	 Modified WHM UI textareas to expand to fit file contents
+
+1.76   - Changed WHM interface to restart csf before lfd when restarting both
+
+1.75   - Fix to prevent duplicates in csf.deny
+
+         Added a slight pause between stop and start when restarting
+
+	 Code fix for TESTING mode crontab entry removal
+
+1.74   - Fixed lfd to when reading csf.ignore when comments present
+
+1.73   - Added new option LF_CSF to restart csf if iptables appears to have
+         been flushed (i.e. stopped)
+
+         Added new option LF_SCRIPT_PERM to disable directories identified by
+	 LF_SCRIPT_ALERT - see csf.conf for more information
+
+	 Workaround to child reaper when 2 children die at the same time
+
+	 Added workaround for PT spamd false-positives
+
+1.72   - Fixed bug in (deleted) lfd checks
+
+1.71   - Added some more exceptions to csf.pignore
+
+	 Lowered the default setting for LF_SCRIPT_LIMIT to 100
+
+	 Modified PT to check for deleted binaries on exemptions which happen
+	 when upcp runs and the binaries are replaced
+
+1.70   - PT now only reports processes with open ports
+
+1.69   - lfd tweaks
+
+1.68   - Additions to csf.pignore
+
+         Added new option PT_SKIP_HTTP - see csf.conf/readme.txt
+
+	 Updated readme.txt regarding unavoidable false-positives and possible
+	 mitigation.
+
+1.67   - More tweaks to PT with additions to csf.pignore
+
+1.66   - Updated csf.pignore file with additional executables
+
+	 lfd code tweaks
+
+1.65   - Added very simple ASCII obfuscation for lfd PT skip lines
+
+	 Fixed port typo for entropychat port
+
+1.64   - Updated CLI help and readme.txt for new csf -u command from v1.63
+
+	 Changed the format of the email templates for new installations -
+	 if you want to use the new format remove /etc/csf/*.txt and then
+	 install csf
+
+	 Added mechanism to prevent multiple email/block attempts from login
+	 attacks in lfd
+
+	 Added new feature - Process Tracking. This option enables tracking of
+	 user and nobody processes and examines them for suspicious executables
+	 or open network ports. Its purpose is to identify potential exploit
+	 processes that are running on the server, even if they are obfuscated
+	 to appear as system services. If a suspicious process is found an
+	 alert email is sent with relevant information - readme.txt for details
+
+1.63   - Added feature to WHM UI to enable editing of the email templates
+
+	 Modified WHM UI to use fixed-width larger font for command output and
+	 edit boxes
+
+	 Added notice to install.txt and readme.txt about enabling klogd (on
+	 VPS systems in particular)
+
+	 Added autoupdates system using AUTO_UPDATES - see csf.conf for details
+
+1.62   - Added to APF/BFD removal in WHM UI the logrotate configuration files
+
+	 Added comments system to csf.allow and csf.deny - see readme.txt for
+	 more information
+
+1.61   - Tighten up some of the csf rules
+
+	 Added new fature - LF_SCRIPT_ALERT when enabled will scan
+	 /var/log/exim_mainlog for extended exim logging lines that show the
+	 cwd= line for paths in /home which indicate emails sent from scripts.
+	 If LF_SCRIPT_LIMIT emails from the same path are sent within an hour,
+	 an email alert is sent using scriptalert.txt containing the first 10
+	 probably exim mainlog line matches and also likely mailing scripts
+	 within the identifed path - an ideal tool to help identify spamming
+	 scripts sending out email through exim. The option is disabled by
+	 default as you do need to enable extended exim logging first as
+	 explained in the csf.conf file
+
+1.60   - Modified lfd to use a child reaper instead of ignoring the CHLD signal
+
+	 Added login failure detection of cpanel, webmail and whm connections -
+	 this will only work for access to non-secure ports as cPanel doesn't
+	 know the IP address of the user when connection are over SSL due to
+	 the way stunnel works
+
+1.59   - Added workaround to ethernet device detection for VPS servers
+
+1.58   - Fixed problem where SSH port detection on installation would add an emtpy , if
+         the SSH port had not been explicitly defined in sshd_config
+
+	 Modified csf and lfd ethernet device detection so that if specified in either
+	 csf.conf or /etc/wwwacct.conf dup IP's aren't checked - useful for bonded
+	 ethernet devices on some OS's
+
+1.57   - Removed erroneous <CR>'s in lfd.log
+
+         csf start automatically does a restart to avoid problems with any
+	 existing iptables rules or chains
+
+	 Added new option "Deny Server IPs" and associated file csf.sips to
+	 allow blocking of all traffic on server configured IP's if they're
+	 not in use
+
+	 Added notification to CLI and WHM UI if TESTING still enabled
+
+1.56   - lfd modification to avoid a race condition with the ALRM calls
+
+	 Added new feature - /etc/csf/csf.ignore can contain IP addresses that
+	 are ignored by lfd. If an event is triggered it may be logged in
+	 lfd.log but will not result in an email alert - e.g. you could list
+	 your own IP address to avoid alerts from when you login over SSH, etc
+
+	 Added WHM UI option to edit the ignore file
+
+1.55   - Fixed a strict refs issue in lfd
+
+1.54   - Fixed IP DNS lookup routine to avoid empty () when no host found
+
+	 Added local DIE for ALRM calls for IP lookups and netstat commands
+
+	 Removed chkservd restart from /etc/init.d/lfd so that it behaves like
+	 other monitored services
+
+	 Improved error trapping routines to better report to lfd.log if the
+	 process dies
+
+1.53   - Optimised logging in lfd
+
+	 Improved error handling and reporting in lfd
+
+	 Modified WHM UI report to include all data, not just a single day
+
+	 Improved DROP logging to SYSLOG
+
+	 Added logging of dropped ICMP connections
+
+	 Added new option DROP_IP_LOGGING to log IP addresses that have been
+	 blocked in csf.deny or by lfd with temporary connection tracking
+	 blocks
+
+1.52   - beta test release
+
+1.51   - Added DNS lookups for IP addresses in all lfd alert emails
+
+1.5    - Added new feature - Connection Tracking. Enables tracking of all
+         connections from IP addresses to the server. If the total number of
+	 connections is greater than CT_LIMIT then the offending IP address is
+	 blocked in csf, or temporarily blocked in iptables. This can be used
+	 to help prevent some types of DOS attack
+
+	 Added new feature - SSH login alerts. An email is sent if a successful
+	 SSH login is detected
+
+	 Fixed a descriptive issue with the WHM UI
+
+	 Modified so that lfd checks that it doesn't block a server IP
+
+1.42   - Modified lfd login tracking to check the csf.allow file for an
+         offending IP address and to skip it if it's allowed - note this only
+	 works for specified full IP addresses (not CIDRs or advanced port/IP)
+
+1.41   - Added an exception for 127.0.0.1 when checking ethernet interfaces as
+         VPS servers are setup with that IP on both the loopback and main
+	 interface
+
+1.4    - Fixed error routine iptables flush command typo
+
+	 Modified interface checking for non-english Linux distributions
+
+	 Modified interface checking for IP addresses assigned to multiple
+	 interfaces by mistake (I've just seen this happen!)
+
+	 Set FORWARD chain to ACCEPT on stopping firewall
+
+	 Reorganised csf.pl code
+
+	 Added advanced port+ip filtering within csf.allow and csf.deny with
+	 the format: tcp/udp:in/out:s/d=port:s/d=ip (see readme.txt for info)
+
+	 Added link to readme.txt in WHM interface
+
+	 Added iptables status (Running/Stopped) to WHM interface
+
+	 Added Quick Allow and Quick Deny IP address options to WHM interface
+
+1.33   - Added blocking of SSL POP3 and IMAP ports to LT (993/995)
+
+	 Added option to Restart csf+lfd within WHM interface when appropriate
+
+	 Added buttons to WHM interface to remove APF or BFD if still installed
+
+	 Removed csf nat and mangle chain actions
+
+1.32   - Modified log line checking to deal with syslog compression. This is
+         where syslog will add a line "last message repeated X times" if the
+	 next line it were to add is identical to the last. This could lead to
+	 login attempts being missed. But no more - lfd now checks for that
+	 line and repeats the processing of the previous log line X times to
+	 count all the login failures
+
+1.31   - Removed some redundant code from csf
+
+	 Display error in csf if IP already in allow/deny file
+
+	 Stopped install.sh from overwriting email templates
+
+	 Added email notification for login tracking including a new email
+	 template tracking.txt
+
+	 Added mod_security apache module IP blocking in lfd
+
+1.3    - Fixed a problem with the tick time in the alert report
+
+	 Changed the way allow and deny IP addresses are inserted into iptables
+	 so that using the command line -a or -d doesn't require a firewall
+	 restart
+
+	 csf -l now shows iptables line numbers
+
+	 Added login tracking (LT) options to keep track of POP3 and IMAP
+	 logins and limit them to X connections per hour per account per IP
+	 address. Uses iptables to block offenders to the appropriate protocol
+	 port only and flushes them every hour. All of these blocks are
+	 temporary and can be cleared by restarting csf
+
+1.21   - Added the real log file failure entry matches to the alert email. Existing
+         installations will need to add a [text] variable into
+	 /etc/csf/alert.txt
+
+	 Added link in WHM to the ChangeLog if a new version is available
+
+1.2    - Fixed uninstall script to remove lfd from chkservd
+
+	 Fixed lfd so that checks were not made on options where a log file is
+	 shared
+
+	 Fixed lfd stop/start to dis/enable chkservd option
+
+	 Added upgrade feature to WHM when a new version of csf is available
+
+1.11   - Use full paths to chkconfig within the csf installation scripts
+
+	 Documentation improvements
+
+1.1    - Added option LF_EMAIL_ALERT which enables email alerts if lfd blocks
+         an IP address. lfd now forks a child process to handle the IP blocking
+	 and email so that it doesn't hinder the daemon process from scanning
+	 the logs. It uses a template file for the email.
+
+1.0    - Initial public release
+
+         Set ALLOW_RES_PORTS to default to 1 after further RFC 1700 reading
+
+	 Check /var/log/messages and /var/log/secure for SSHD logins
+
+	 Clarified in the configuration file that only courier-imap/pop3
+	 connections are trapped in lfd
+
+1.0RC2 - Added filtering out of \r in WHM interface for allow and deny
+
+	 Fixed typo in WHM addon
+
+	 Added new configuration option ALLOW_RES_PORTS
+
+1.0RC1 - Added iptables reporting to WHM interface using fwlogwatch:
+         http://sourceforge.net/projects/fwlogwatch/
+	 This processes /var/log/messages and extracts the iptables log entries
+	 (if logging is enabled) and produces a simple HTML summary report
+
+0.2b   - Fixed modprobe errors on MONOLITHIC kernels that don't have the nat
+         module installed
+
+	 Modified lfd to use asterix in the log message when blocking to
+	 highlight in Thunderbird in the same way as the kernel log messages if
+	 you use the "Quote Colors" extension - http://quotecolors.mozdev.org/
+
+	 Added list of TCP and UDP ports currently being listened on to install
+
+	 Set DNS_ZONE to default to 1
+
+	 Removed backups of csf.conf files as the WHM interface is stable
+
+	 Added ipt_owner module load for SMTP Tweak on LKM kernels
+
+	 Added ipt_LOG to the required module list for LKM kernels to ensure
+	 drop logging to syslog
+
+	 Added new configuration option DENY_IP_LIMIT
+
+0.1b   - Initial beta release (24 May 2006)

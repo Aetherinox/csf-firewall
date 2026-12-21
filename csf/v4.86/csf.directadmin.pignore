@@ -1,0 +1,36 @@
+###############################################################################
+# Copyright 2006-2009, Way to the Web Limited
+# URL: http://www.configserver.com
+# Email: sales@waytotheweb.com
+###############################################################################
+# The following is a list of executables (exe) command lines (cmd) and
+# usernames (user) that lfd process tracking will ignore.
+#
+# You must use the following format:
+#
+# exe:/full/path/to/file
+# user:username
+# cmd:command line
+#
+# It is strongly recommended that you use command line ignores very carefully
+# as any process can change what is reported to the OS.
+#
+# For more information see readme.txt
+
+exe:/usr/sbin/sshd
+exe:/usr/sbin/proftpd
+exe:/usr/libexec/gam_server
+exe:/usr/sbin/named
+exe:/usr/sbin/exim
+exe:/usr/sbin/mysqld
+exe:/usr/sbin/mysqld_safe
+exe:/usr/libexec/hald-addon-acpi
+exe:/usr/sbin/hald
+exe:/bin/dbus-daemon
+exe:/usr/bin/dbus-daemon-1
+exe:/usr/libexec/hald-addon-keyboard
+exe:/usr/libexec/dovecot/pop3-login
+exe:/usr/libexec/dovecot/imap-login
+exe:/usr/local/directadmin/directadmin
+exe:/usr/local/directadmin/dataskq
+exe:/usr/sbin/httpd

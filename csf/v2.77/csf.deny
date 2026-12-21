@@ -1,0 +1,15 @@
+###############################################################################
+# Copyright 2006, Way to the Web Limited
+# URL: http://www.waytotheweb.com
+# Email: sales@waytotheweb.com
+###############################################################################
+# The following IP addresses will be blocked
+# One IP address per line
+# CIDR addressing allowed with a quaded IP (e.g. 192.168.254.0/24)
+# Only list IP addresses, not domain names (they will be ignored)
+#
+# Advanced port+ip filtering allowed with the following format
+# tcp/udp:in/out:s/d=port:s/d=ip
+#
+# See readme.txt for more information
+#

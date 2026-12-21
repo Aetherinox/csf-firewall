@@ -1,0 +1,38 @@
+###############################################################################
+# Copyright 2006, Way to the Web Limited
+# URL: http://www.waytotheweb.com
+# Email: sales@waytotheweb.com
+###############################################################################
+# The following is a list of executables (exe) command lines (cmd) and
+# usernames (user) that lfd process tracking will ignore.
+#
+# You must use the following format:
+#
+# exe:/full/path/to/file
+# user:username
+# cmd:command line
+#
+# It is strongly recommended that you use command line ignores very carefully
+# as any process can change what is reported to the OS.
+#
+# For more information see readme.txt
+
+exe:/usr/local/cpanel/3rdparty/bin/english/webalizer
+exe:/usr/lib/courier-imap/bin/pop3d
+exe:/usr/lib/courier-imap/bin/imapd
+exe:/usr/sbin/pure-ftpd
+exe:/usr/local/cpanel/cpsrvd
+exe:/usr/local/cpanel/3rdparty/bin/imapd
+exe:/usr/local/apache/bin/httpd
+exe:/usr/local/cpanel/bin/cppop
+exe:/usr/sbin/sshd
+exe:/usr/sbin/proftpd
+exe:/usr/local/cpanel/3rdparty/bin/php
+exe:/usr/local/cpanel/3rdparty/bin/analog
+exe:/usr/local/urchin/bin/urchinwebd
+exe:/usr/local/cpanel/cpsrvd-ssl
+exe:/usr/bin/spamc
+exe:/usr/local/cpanel/bin/cppop-ssl
+exe:/usr/local/apache1/bin/httpd
+exe:/usr/local/apache2/bin/httpd
+exe:/usr/local/cpanel/bin/logrunner

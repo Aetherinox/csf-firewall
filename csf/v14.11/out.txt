@@ -1,0 +1,286 @@
+
+Selecting installer...
+
+Running csf cPanel installer
+
+Installing csf and lfd
+
+Check we're running as root
+
+‘install.txt’ -> ‘/etc/csf/install.txt’
+
+Checking Perl modules...
+...Perl modules OK
+‘csf.blocklists’ -> ‘/etc/csf/csf.blocklists.new’
+‘loadalert.txt’ -> ‘/usr/local/csf/tpl/loadalert.txt.new’
+‘x-arf.txt’ -> ‘/usr/local/csf/tpl/./x-arf.txt’
+‘csf.pl’ -> ‘/usr/sbin/csf’
+‘lfd.pl’ -> ‘/usr/sbin/lfd’
+‘/etc/csf/csf.pl’ -> ‘/usr/sbin/csf’
+‘/etc/csf/lfd.pl’ -> ‘/usr/sbin/lfd’
+‘/etc/csf/csftest.pl’ -> ‘/usr/local/csf/bin/csftest.pl’
+‘/etc/csf/pt_deleted_action.pl’ -> ‘/usr/local/csf/bin/pt_deleted_action.pl’
+‘/etc/csf/remove_apf_bfd.sh’ -> ‘/usr/local/csf/bin/remove_apf_bfd.sh’
+‘/etc/csf/uninstall.sh’ -> ‘/usr/local/csf/bin/uninstall.sh’
+‘/etc/csf/regex.custom.pm’ -> ‘/usr/local/csf/bin/regex.custom.pm’
+‘/etc/csf/webmin’ -> ‘/usr/local/csf/lib/webmin’
+‘csf/admin_icon.svg’ -> ‘webmin/csf/images/admin_icon.svg’
+‘csf/bootstrap/js/bootstrap.min.js’ -> ‘webmin/csf/images/bootstrap/js/bootstrap.min.js’
+‘csf/bootstrap/css/bootstrap.min.css.map’ -> ‘webmin/csf/images/bootstrap/css/bootstrap.min.css.map’
+‘csf/bootstrap/css/bootstrap.min.css’ -> ‘webmin/csf/images/bootstrap/css/bootstrap.min.css’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘csf/bootstrap-chosen.css’ -> ‘webmin/csf/images/bootstrap-chosen.css’
+‘csf/chosen.min.css’ -> ‘webmin/csf/images/chosen.min.css’
+‘csf/chosen.min.js’ -> ‘webmin/csf/images/chosen.min.js’
+‘csf/chosen-sprite@2x.png’ -> ‘webmin/csf/images/chosen-sprite@2x.png’
+‘csf/chosen-sprite.png’ -> ‘webmin/csf/images/chosen-sprite.png’
+‘csf/configserver.css’ -> ‘webmin/csf/images/configserver.css’
+‘csf/csf-loader.gif’ -> ‘webmin/csf/images/csf-loader.gif’
+‘csf/csf_small.png’ -> ‘webmin/csf/images/csf_small.png’
+‘csf/csf.svg’ -> ‘webmin/csf/images/csf.svg’
+‘csf/jquery.min.js’ -> ‘webmin/csf/images/jquery.min.js’
+‘csf/LICENSE.txt’ -> ‘webmin/csf/images/LICENSE.txt’
+‘csf/loader.gif’ -> ‘webmin/csf/images/loader.gif’
+‘csf/reseller_icon.svg’ -> ‘webmin/csf/images/reseller_icon.svg’
+‘csf/admin_icon.svg’ -> ‘ui/images/admin_icon.svg’
+‘csf/bootstrap/js/bootstrap.min.js’ -> ‘ui/images/bootstrap/js/bootstrap.min.js’
+‘csf/bootstrap/css/bootstrap.min.css.map’ -> ‘ui/images/bootstrap/css/bootstrap.min.css.map’
+‘csf/bootstrap/css/bootstrap.min.css’ -> ‘ui/images/bootstrap/css/bootstrap.min.css’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘csf/bootstrap-chosen.css’ -> ‘ui/images/bootstrap-chosen.css’
+‘csf/chosen.min.css’ -> ‘ui/images/chosen.min.css’
+‘csf/chosen.min.js’ -> ‘ui/images/chosen.min.js’
+‘csf/chosen-sprite@2x.png’ -> ‘ui/images/chosen-sprite@2x.png’
+‘csf/chosen-sprite.png’ -> ‘ui/images/chosen-sprite.png’
+‘csf/configserver.css’ -> ‘ui/images/configserver.css’
+‘csf/csf-loader.gif’ -> ‘ui/images/csf-loader.gif’
+‘csf/csf_small.png’ -> ‘ui/images/csf_small.png’
+‘csf/csf.svg’ -> ‘ui/images/csf.svg’
+‘csf/jquery.min.js’ -> ‘ui/images/jquery.min.js’
+‘csf/LICENSE.txt’ -> ‘ui/images/LICENSE.txt’
+‘csf/loader.gif’ -> ‘ui/images/loader.gif’
+‘csf/reseller_icon.svg’ -> ‘ui/images/reseller_icon.svg’
+‘csf/admin_icon.svg’ -> ‘da/images/admin_icon.svg’
+‘csf/bootstrap/js/bootstrap.min.js’ -> ‘da/images/bootstrap/js/bootstrap.min.js’
+‘csf/bootstrap/css/bootstrap.min.css.map’ -> ‘da/images/bootstrap/css/bootstrap.min.css.map’
+‘csf/bootstrap/css/bootstrap.min.css’ -> ‘da/images/bootstrap/css/bootstrap.min.css’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘da/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘da/images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘da/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘da/images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘da/images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘csf/bootstrap-chosen.css’ -> ‘da/images/bootstrap-chosen.css’
+‘csf/chosen.min.css’ -> ‘da/images/chosen.min.css’
+‘csf/chosen.min.js’ -> ‘da/images/chosen.min.js’
+‘csf/chosen-sprite@2x.png’ -> ‘da/images/chosen-sprite@2x.png’
+‘csf/chosen-sprite.png’ -> ‘da/images/chosen-sprite.png’
+‘csf/configserver.css’ -> ‘da/images/configserver.css’
+‘csf/csf-loader.gif’ -> ‘da/images/csf-loader.gif’
+‘csf/csf_small.png’ -> ‘da/images/csf_small.png’
+‘csf/csf.svg’ -> ‘da/images/csf.svg’
+‘csf/jquery.min.js’ -> ‘da/images/jquery.min.js’
+‘csf/LICENSE.txt’ -> ‘da/images/LICENSE.txt’
+‘csf/loader.gif’ -> ‘da/images/loader.gif’
+‘csf/reseller_icon.svg’ -> ‘da/images/reseller_icon.svg’
+‘csf/admin_icon.svg’ -> ‘interworx/images/admin_icon.svg’
+‘csf/bootstrap/js/bootstrap.min.js’ -> ‘interworx/images/bootstrap/js/bootstrap.min.js’
+‘csf/bootstrap/css/bootstrap.min.css.map’ -> ‘interworx/images/bootstrap/css/bootstrap.min.css.map’
+‘csf/bootstrap/css/bootstrap.min.css’ -> ‘interworx/images/bootstrap/css/bootstrap.min.css’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘interworx/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘interworx/images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘interworx/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘interworx/images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘interworx/images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘csf/bootstrap-chosen.css’ -> ‘interworx/images/bootstrap-chosen.css’
+‘csf/chosen.min.css’ -> ‘interworx/images/chosen.min.css’
+‘csf/chosen.min.js’ -> ‘interworx/images/chosen.min.js’
+‘csf/chosen-sprite@2x.png’ -> ‘interworx/images/chosen-sprite@2x.png’
+‘csf/chosen-sprite.png’ -> ‘interworx/images/chosen-sprite.png’
+‘csf/configserver.css’ -> ‘interworx/images/configserver.css’
+‘csf/csf-loader.gif’ -> ‘interworx/images/csf-loader.gif’
+‘csf/csf_small.png’ -> ‘interworx/images/csf_small.png’
+‘csf/csf.svg’ -> ‘interworx/images/csf.svg’
+‘csf/jquery.min.js’ -> ‘interworx/images/jquery.min.js’
+‘csf/LICENSE.txt’ -> ‘interworx/images/LICENSE.txt’
+‘csf/loader.gif’ -> ‘interworx/images/loader.gif’
+‘csf/reseller_icon.svg’ -> ‘interworx/images/reseller_icon.svg’
+‘messenger/en.php’ -> ‘/etc/csf/messenger/en.php’
+‘messenger/index.php’ -> ‘/etc/csf/messenger/index.php’
+‘messenger/index.recaptcha.php’ -> ‘/etc/csf/messenger/index.recaptcha.php’
+‘csf/csf_small.png’ -> ‘/usr/local/cpanel/whostmgr/docroot/addon_plugins/csf_small.png’
+‘uninstall.sh’ -> ‘/usr/local/csf/bin/uninstall.sh’
+‘csftest.pl’ -> ‘/usr/local/csf/bin/csftest.pl’
+‘remove_apf_bfd.sh’ -> ‘/usr/local/csf/bin/remove_apf_bfd.sh’
+‘readme.txt’ -> ‘/etc/csf/readme.txt’
+‘sanity.txt’ -> ‘/usr/local/csf/lib/sanity.txt’
+‘csf.rbls’ -> ‘/usr/local/csf/lib/csf.rbls’
+‘restricted.txt’ -> ‘/usr/local/csf/lib/restricted.txt’
+‘changelog.txt’ -> ‘/etc/csf/changelog.txt’
+‘downloadservers’ -> ‘/etc/csf/downloadservers’
+‘install.txt’ -> ‘/etc/csf/install.txt’
+‘version.txt’ -> ‘/etc/csf/version.txt’
+‘license.txt’ -> ‘/etc/csf/license.txt’
+‘webmin/csf/module.info’ -> ‘/usr/local/csf/lib/webmin/csf/module.info’
+‘webmin/csf/images/admin_icon.svg’ -> ‘/usr/local/csf/lib/webmin/csf/images/admin_icon.svg’
+‘webmin/csf/images/bootstrap/js/bootstrap.min.js’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/js/bootstrap.min.js’
+‘webmin/csf/images/bootstrap/css/bootstrap.min.css.map’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/css/bootstrap.min.css.map’
+‘webmin/csf/images/bootstrap/css/bootstrap.min.css’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/css/bootstrap.min.css’
+‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘webmin/csf/images/bootstrap-chosen.css’ -> ‘/usr/local/csf/lib/webmin/csf/images/bootstrap-chosen.css’
+‘webmin/csf/images/chosen.min.css’ -> ‘/usr/local/csf/lib/webmin/csf/images/chosen.min.css’
+‘webmin/csf/images/chosen.min.js’ -> ‘/usr/local/csf/lib/webmin/csf/images/chosen.min.js’
+‘webmin/csf/images/chosen-sprite@2x.png’ -> ‘/usr/local/csf/lib/webmin/csf/images/chosen-sprite@2x.png’
+‘webmin/csf/images/chosen-sprite.png’ -> ‘/usr/local/csf/lib/webmin/csf/images/chosen-sprite.png’
+‘webmin/csf/images/configserver.css’ -> ‘/usr/local/csf/lib/webmin/csf/images/configserver.css’
+‘webmin/csf/images/csf-loader.gif’ -> ‘/usr/local/csf/lib/webmin/csf/images/csf-loader.gif’
+‘webmin/csf/images/csf_small.png’ -> ‘/usr/local/csf/lib/webmin/csf/images/csf_small.png’
+‘webmin/csf/images/csf.svg’ -> ‘/usr/local/csf/lib/webmin/csf/images/csf.svg’
+‘webmin/csf/images/jquery.min.js’ -> ‘/usr/local/csf/lib/webmin/csf/images/jquery.min.js’
+‘webmin/csf/images/LICENSE.txt’ -> ‘/usr/local/csf/lib/webmin/csf/images/LICENSE.txt’
+‘webmin/csf/images/loader.gif’ -> ‘/usr/local/csf/lib/webmin/csf/images/loader.gif’
+‘webmin/csf/images/reseller_icon.svg’ -> ‘/usr/local/csf/lib/webmin/csf/images/reseller_icon.svg’
+‘webmin/csf/index.cgi’ -> ‘/usr/local/csf/lib/webmin/csf/index.cgi’
+‘ConfigServer/CloudFlare.pm’ -> ‘/usr/local/csf/lib/ConfigServer/CloudFlare.pm’
+‘ConfigServer/Slurp.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Slurp.pm’
+‘ConfigServer/Config.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Config.pm’
+‘ConfigServer/KillSSH.pm’ -> ‘/usr/local/csf/lib/ConfigServer/KillSSH.pm’
+‘ConfigServer/AbuseIP.pm’ -> ‘/usr/local/csf/lib/ConfigServer/AbuseIP.pm’
+‘ConfigServer/GetEthDev.pm’ -> ‘/usr/local/csf/lib/ConfigServer/GetEthDev.pm’
+‘ConfigServer/Sanity.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Sanity.pm’
+‘ConfigServer/Sendmail.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Sendmail.pm’
+‘ConfigServer/Logger.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Logger.pm’
+‘ConfigServer/RBLLookup.pm’ -> ‘/usr/local/csf/lib/ConfigServer/RBLLookup.pm’
+‘ConfigServer/URLGet.pm’ -> ‘/usr/local/csf/lib/ConfigServer/URLGet.pm’
+‘ConfigServer/GetIPs.pm’ -> ‘/usr/local/csf/lib/ConfigServer/GetIPs.pm’
+‘ConfigServer/RBLCheck.pm’ -> ‘/usr/local/csf/lib/ConfigServer/RBLCheck.pm’
+‘ConfigServer/cseUI.pm’ -> ‘/usr/local/csf/lib/ConfigServer/cseUI.pm’
+‘ConfigServer/Ports.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Ports.pm’
+‘ConfigServer/Service.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Service.pm’
+‘ConfigServer/ServerStats.pm’ -> ‘/usr/local/csf/lib/ConfigServer/ServerStats.pm’
+‘ConfigServer/CheckIP.pm’ -> ‘/usr/local/csf/lib/ConfigServer/CheckIP.pm’
+‘ConfigServer/Messenger.pm’ -> ‘/usr/local/csf/lib/ConfigServer/Messenger.pm’
+‘ConfigServer/LookUpIP.pm’ -> ‘/usr/local/csf/lib/ConfigServer/LookUpIP.pm’
+‘ConfigServer/RegexMain.pm’ -> ‘/usr/local/csf/lib/ConfigServer/RegexMain.pm’
+‘ConfigServer/ServerCheck.pm’ -> ‘/usr/local/csf/lib/ConfigServer/ServerCheck.pm’
+‘ConfigServer/DisplayUI.pm’ -> ‘/usr/local/csf/lib/ConfigServer/DisplayUI.pm’
+‘ConfigServer/DisplayResellerUI.pm’ -> ‘/usr/local/csf/lib/ConfigServer/DisplayResellerUI.pm’
+‘Net/CIDR/Lite.pm’ -> ‘/usr/local/csf/lib/Net/CIDR/Lite.pm’
+‘Net/IP.pm’ -> ‘/usr/local/csf/lib/Net/IP.pm’
+‘Crypt/CBC.pm’ -> ‘/usr/local/csf/lib/Crypt/CBC.pm’
+‘Crypt/Blowfish_PP.pm’ -> ‘/usr/local/csf/lib/Crypt/Blowfish_PP.pm’
+‘HTTP/Tiny.pm’ -> ‘/usr/local/csf/lib/HTTP/Tiny.pm’
+‘JSON/Tiny.pm’ -> ‘/usr/local/csf/lib/JSON/Tiny.pm’
+‘version/version/regex.pm’ -> ‘/usr/local/csf/lib/version/regex.pm’
+‘version/version/vpp.pm’ -> ‘/usr/local/csf/lib/version/vpp.pm’
+‘version/version.pm’ -> ‘/usr/local/csf/lib/version.pm’
+‘csf.div’ -> ‘/usr/local/csf/lib/csf.div’
+‘csfajaxtail.js’ -> ‘/usr/local/csf/lib/csfajaxtail.js’
+‘ui/images/admin_icon.svg’ -> ‘/etc/csf/ui/./images/admin_icon.svg’
+‘ui/images/bootstrap/js/bootstrap.min.js’ -> ‘/etc/csf/ui/./images/bootstrap/js/bootstrap.min.js’
+‘ui/images/bootstrap/css/bootstrap.min.css.map’ -> ‘/etc/csf/ui/./images/bootstrap/css/bootstrap.min.css.map’
+‘ui/images/bootstrap/css/bootstrap.min.css’ -> ‘/etc/csf/ui/./images/bootstrap/css/bootstrap.min.css’
+‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘/etc/csf/ui/./images/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘/etc/csf/ui/./images/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘/etc/csf/ui/./images/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘/etc/csf/ui/./images/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘ui/images/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘/etc/csf/ui/./images/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘ui/images/bootstrap-chosen.css’ -> ‘/etc/csf/ui/./images/bootstrap-chosen.css’
+‘ui/images/chosen.min.css’ -> ‘/etc/csf/ui/./images/chosen.min.css’
+‘ui/images/chosen.min.js’ -> ‘/etc/csf/ui/./images/chosen.min.js’
+‘ui/images/chosen-sprite@2x.png’ -> ‘/etc/csf/ui/./images/chosen-sprite@2x.png’
+‘ui/images/chosen-sprite.png’ -> ‘/etc/csf/ui/./images/chosen-sprite.png’
+‘ui/images/configserver.css’ -> ‘/etc/csf/ui/./images/configserver.css’
+‘ui/images/csf-loader.gif’ -> ‘/etc/csf/ui/./images/csf-loader.gif’
+‘ui/images/csf_small.png’ -> ‘/etc/csf/ui/./images/csf_small.png’
+‘ui/images/csf.svg’ -> ‘/etc/csf/ui/./images/csf.svg’
+‘ui/images/jquery.min.js’ -> ‘/etc/csf/ui/./images/jquery.min.js’
+‘ui/images/LICENSE.txt’ -> ‘/etc/csf/ui/./images/LICENSE.txt’
+‘ui/images/loader.gif’ -> ‘/etc/csf/ui/./images/loader.gif’
+‘ui/images/reseller_icon.svg’ -> ‘/etc/csf/ui/./images/reseller_icon.svg’
+‘profiles/protection_low.conf’ -> ‘/usr/local/csf/profiles/protection_low.conf’
+‘profiles/protection_medium.conf’ -> ‘/usr/local/csf/profiles/protection_medium.conf’
+‘profiles/block_all_temp.conf’ -> ‘/usr/local/csf/profiles/block_all_temp.conf’
+‘profiles/block_all_perm.conf’ -> ‘/usr/local/csf/profiles/block_all_perm.conf’
+‘profiles/protection_high.conf’ -> ‘/usr/local/csf/profiles/protection_high.conf’
+‘profiles/disable_alerts.conf’ -> ‘/usr/local/csf/profiles/disable_alerts.conf’
+‘csf.conf’ -> ‘/usr/local/csf/profiles/reset_to_defaults.conf’
+‘cpanel.comodo.ignore’ -> ‘/etc/csf/cpanel.comodo.ignore’
+‘cpanel.comodo.allow’ -> ‘/etc/csf/cpanel.comodo.allow’
+‘cpanel.ignore’ -> ‘/etc/csf/cpanel.ignore’
+‘cpanel.allow’ -> ‘/etc/csf/cpanel.allow’
+‘messenger/en.php’ -> ‘/etc/csf/messenger/./en.php’
+‘messenger/index.php’ -> ‘/etc/csf/messenger/./index.php’
+‘messenger/index.recaptcha.php’ -> ‘/etc/csf/messenger/./index.recaptcha.php’
+‘lfd.logrotate’ -> ‘/etc/logrotate.d/lfd’
+‘csf.1.txt’ -> ‘/usr/local/man/man1/csf.1’
+‘csf.help’ -> ‘/usr/local/csf/lib/csf.help’
+mode of ‘/usr/local/csf/bin/csftest.pl’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/usr/local/csf/bin/pt_deleted_action.pl’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/usr/local/csf/bin/remove_apf_bfd.sh’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/usr/local/csf/bin/uninstall.sh’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/usr/local/csf/bin/regex.custom.pm’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/etc/csf/csf.pl’ retained as 0700 (rwx------)
+mode of ‘/etc/csf/csftest.pl’ retained as 0700 (rwx------)
+mode of ‘/etc/csf/lfd.pl’ retained as 0700 (rwx------)
+mode of ‘/etc/csf/pt_deleted_action.pl’ retained as 0700 (rwx------)
+failed to change mode of ‘/etc/csf/*.cgi’ from 0000 (---------) to 0000 (---------)
+mode of ‘/etc/csf/remove_apf_bfd.sh’ retained as 0700 (rwx------)
+mode of ‘/etc/csf/uninstall.sh’ retained as 0700 (rwx------)
+failed to change mode of ‘/etc/csf/*.php’ from 0000 (---------) to 0000 (---------)
+failed to change mode of ‘/etc/csf/*.py’ from 0000 (---------) to 0000 (---------)
+mode of ‘/etc/csf/webmin/csf/index.cgi’ changed from 0600 (rw-------) to 0700 (rwx------)
+mode of ‘/etc/cron.d/lfd-cron’ retained as 0644 (rw-r--r--)
+mode of ‘/etc/cron.d/csf-cron’ retained as 0644 (rw-r--r--)
+‘csget.pl’ -> ‘/etc/cron.daily/csget’
+mode of ‘auto.pl’ retained as 0700 (rwx------)
+‘/etc/csf/csf.conf’ -> ‘/var/lib/csf/backup/1618481609_pre_v14_09_upgrade’
+Adding passive port range for VZ servers
+‘cpanel/csf.cgi’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf.cgi’
+mode of ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf.cgi’ changed from 0644 (rw-r--r--) to 0700 (rwx------)
+‘csf/chosen.min.js’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/chosen.min.js’
+‘csf/jquery.min.js’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/jquery.min.js’
+‘csf/bootstrap/js/bootstrap.min.js’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/js/bootstrap.min.js’
+‘csf/bootstrap/css/bootstrap.min.css.map’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/css/bootstrap.min.css.map’
+‘csf/bootstrap/css/bootstrap.min.css’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/css/bootstrap.min.css’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/fonts/glyphicons-halflings-regular.ttf’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.eot’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/fonts/glyphicons-halflings-regular.eot’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/fonts/glyphicons-halflings-regular.woff2’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.woff’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/fonts/glyphicons-halflings-regular.woff’
+‘csf/bootstrap/fonts/glyphicons-halflings-regular.svg’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap/fonts/glyphicons-halflings-regular.svg’
+‘csf/csf.svg’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/csf.svg’
+‘csf/loader.gif’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/loader.gif’
+‘csf/chosen.min.css’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/chosen.min.css’
+‘csf/bootstrap-chosen.css’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/bootstrap-chosen.css’
+‘csf/LICENSE.txt’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/LICENSE.txt’
+‘csf/chosen-sprite@2x.png’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/chosen-sprite@2x.png’
+‘csf/reseller_icon.svg’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/reseller_icon.svg’
+‘csf/csf-loader.gif’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/csf-loader.gif’
+‘csf/configserver.css’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/configserver.css’
+‘csf/admin_icon.svg’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/admin_icon.svg’
+‘csf/csf_small.png’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/csf_small.png’
+‘csf/chosen-sprite.png’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/chosen-sprite.png’
+‘cpanel/Driver/ConfigServercsf.pm’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/Driver/ConfigServercsf.pm’
+‘cpanel/Driver/ConfigServercsf/META.pm’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/Driver/ConfigServercsf/META.pm’
+‘cpanel/csf.tmpl’ -> ‘/usr/local/cpanel/whostmgr/docroot/templates/csf.tmpl’
+cPanel v96, target set to _self
+‘cpanel/csf.conf’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/csf.conf’
+‘cpanel/upgrade.sh’ -> ‘/usr/local/cpanel/whostmgr/docroot/cgi/configserver/csf/upgrade.sh’
+csf registered
+‘lfd.service’ -> ‘/usr/lib/systemd/system/lfd.service’
+‘csf.service’ -> ‘/usr/lib/systemd/system/csf.service’
+‘/etc/csf/csfwebmin.tgz’ -> ‘/usr/local/csf/csfwebmin.tgz’
+
+Installation Completed
+

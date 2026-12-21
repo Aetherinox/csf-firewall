@@ -1,0 +1,2 @@
+MAILTO=
+SHELL=/bin/sh

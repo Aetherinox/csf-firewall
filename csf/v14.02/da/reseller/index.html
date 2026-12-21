@@ -1,0 +1,13 @@
+#!/usr/bin/perl
+
+print "<iframe scrolling='auto' src='index.raw' frameborder='0' width='100%' onload='resizeIframe(this);'></iframe>\n";
+print "<script>\n";
+print "function resizeIframe(obj) {\n";
+print "  obj.style.height = obj.contentWindow.document.body.scrollHeight + 'px';\n";
+if ($ENV{SKIN_NAME} eq "enhanced") {
+	print "  obj.style.width = obj.contentWindow.document.body.scrollWidth + 'px';\n";
+} else {
+	print "  obj.style.width = '98vw';\n";
+}
+print "}\n";
+print "</script>\n";

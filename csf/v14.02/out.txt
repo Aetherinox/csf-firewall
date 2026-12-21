@@ -1,0 +1,55 @@
+Ports listening for external connections and the executables running behind them:
+Port/Proto Open Conn  PID/User             Command Line                            Executable
+21/tcp     4/6  -     (2852/root)          pure-ftpd (SERVER)                      /usr/sbin/pure-ftpd
+22/tcp     4/6  3     (2175/root)          /usr/sbin/sshd                          /usr/sbin/sshd
+25/tcp     4/6  -     (5920/mailnull)      /usr/sbin/exim -ps -bd -oP /var/spoo... /usr/sbin/exim
+53/tcp     4/6  -     (1890/named)         /usr/sbin/named -u named                /usr/sbin/named
+80/tcp     4/6  -     (2527/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+80/tcp     4/6  -     (2528/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+80/tcp     4/6  -     (2529/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+80/tcp     4/6  -     (2530/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+80/tcp     4/6  -     (2531/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+80/tcp     4/6  -     (23316/root)         /usr/sbin/httpd -k start                /usr/sbin/httpd
+110/tcp    4/6  -     (2444/root)          /usr/sbin/dovecot                       /usr/sbin/dovecot
+110/tcp    4/6  -     (2450/dovenull)      dovecot/pop3-login                      /usr/libexec/dovecot/pop3-login
+110/tcp    4/6  -     (2455/dovenull)      dovecot/pop3-login                      /usr/libexec/dovecot/pop3-login
+143/tcp    4/6  -     (2444/root)          /usr/sbin/dovecot                       /usr/sbin/dovecot
+143/tcp    4/6  -     (2451/dovenull)      dovecot/imap-login                      /usr/libexec/dovecot/imap-login
+143/tcp    4/6  -     (2459/dovenull)      dovecot/imap-login                      /usr/libexec/dovecot/imap-login
+443/tcp    4/6  -     (2527/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+443/tcp    4/6  -     (2528/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+443/tcp    4/6  -     (2529/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+443/tcp    4/6  -     (2530/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+443/tcp    4/6  -     (2531/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+443/tcp    4/6  -     (23316/root)         /usr/sbin/httpd -k start                /usr/sbin/httpd
+465/tcp    4/6  -     (5920/mailnull)      /usr/sbin/exim -ps -bd -oP /var/spoo... /usr/sbin/exim
+587/tcp    4/6  -     (5920/mailnull)      /usr/sbin/exim -ps -bd -oP /var/spoo... /usr/sbin/exim
+993/tcp    4/6  -     (2444/root)          /usr/sbin/dovecot                       /usr/sbin/dovecot
+993/tcp    4/6  -     (2451/dovenull)      dovecot/imap-login                      /usr/libexec/dovecot/imap-login
+993/tcp    4/6  -     (2459/dovenull)      dovecot/imap-login                      /usr/libexec/dovecot/imap-login
+995/tcp    4/6  -     (2444/root)          /usr/sbin/dovecot                       /usr/sbin/dovecot
+995/tcp    4/6  -     (2450/dovenull)      dovecot/pop3-login                      /usr/libexec/dovecot/pop3-login
+995/tcp    4/6  -     (2455/dovenull)      dovecot/pop3-login                      /usr/libexec/dovecot/pop3-login
+2082/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+2083/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+2086/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+2087/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+2095/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+2096/tcp   4/6  -     (21571/root)         cpsrvd (SSL) - dormant mode - accept... /usr/local/cpanel/libexec/cpsrvd-dormant
+3306/tcp   -/-  -     (10894/mysql)        /usr/sbin/mysqld --basedir=/usr --da... /usr/sbin/mysqld
+7777/tcp   -/-  -     (11887/root)         lfd Cluster Server                      /usr/local/cpanel/3rdparty/perl/526/bin/perl
+8080/tcp   -/-  -     (11886/root)         lfd UI                                  /usr/local/cpanel/3rdparty/perl/526/bin/perl
+8887/tcp   -/-  -     (2527/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8887/tcp   -/-  -     (2528/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8887/tcp   -/-  -     (2529/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8887/tcp   -/-  -     (2530/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8887/tcp   -/-  -     (2531/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8887/tcp   -/-  -     (23316/root)         /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (2527/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (2528/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (2529/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (2530/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (2531/nobody)        /usr/sbin/httpd -k start                /usr/sbin/httpd
+8888/tcp   -/-  -     (23316/root)         /usr/sbin/httpd -k start                /usr/sbin/httpd
+8889/tcp   -/-  -     (11875/csf)          lfd TEXT messenger                      /usr/local/cpanel/3rdparty/perl/526/bin/perl
+53/udp     4/6  -     (1890/named)         /usr/sbin/named -u named                /usr/sbin/named

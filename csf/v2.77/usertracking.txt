@@ -1,0 +1,11 @@
+From: root
+To: root
+Subject: lfd: Excessive processes running under user [user]
+
+Time:          [time]
+Account:       [user]
+Process Count: [count]
+
+Process Information:
+
+[text]

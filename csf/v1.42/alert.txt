@@ -1,0 +1,9 @@
+From: root
+To: root
+Subject: lfd: blocked [ip]
+
+At [time], the Login Failure Daemon detected [ip] generating [ipcount] login failures within the last [iptick] seconds and was blocked.
+
+Log entries:
+
+[text]
