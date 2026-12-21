@@ -3374,6 +3374,7 @@ sub check_apache
         {
             $status = 0;
             my $ciphers;
+            my @ciphers_weak;
             my $error;
     
             if ( my @ls = grep { $_ =~ /^\s*$apache_cipher_grep/ } @conf )
@@ -3413,7 +3414,7 @@ sub check_apache
                             $status 	= 2;
                         }
 
-                        if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                        if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                         {
                             $status 	= 1;
                         }
@@ -3472,12 +3473,12 @@ sub check_apache
             }
 
             addline(
-                ( IS_DEBUG ? 1 : $status ),
+                ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                 "Apache: Remove Weak Apache Ciphers",
                 "Found Apache using weak ciphers in <code>" . ( $apache_conf || $apache_conf_err ) . "</code> for setting <code>$apache_cipher_grep</code>. " .
-                "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                 "<br><br>After making changes, you should re-build and restart Apache for these to take effect. " .
-                "<br><br><strong>Cipher List:</strong>" .
+                "<br><br><strong>Protocol Versions:</strong>" .
                 "<ul>" .
                 "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                 "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -3488,6 +3489,8 @@ sub check_apache
                 "</ul>" .
                 "<br><strong>Your Ciphers:</strong>" .
                 "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                 "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <div style='display: inline;vertical-align: middle;'><code>" . ( $apache_conf || $apache_conf_err ) . "</code> &gt; <code>$apache_cipher_grep ECDHE-ECDSA-CHACHA20-POLY1305:[...]</code></div></div>"
             );
 
@@ -3735,21 +3738,24 @@ sub check_mail
 
     # #
     #	ServerCheck › Mail Check › Exim Extended Logging
+    #   
+    #   Check ciphers with:
+    #       exim -bP tls_require_ciphers
     # #
 
-    my $exim_conf 			= "/etc/exim.conf";
-    my $exim_conf_err		= "EXIM Config Missing";
-    my $exim_bin			= "/usr/sbin/exim";
-    my $exim_localopts 		= "$exim_conf.localopts";
-    my $exim_cipher_grep	= "tls_require_ciphers";
+    my $exim_conf           = "/etc/exim.conf";
+    my $exim_conf_err       = "EXIM Config Missing";
+    my $exim_bin            = "/usr/sbin/exim";
+    my $exim_localopts      = "$exim_conf.localopts";
+    my $exim_cipher_grep    = "tls_require_ciphers";
 
     if ( ( -e "$exim_conf" and -x $exim_bin ) or IS_DEBUG )
     {
-        $status 		= 0;
+        $status         = 0;
 
         my ( $childin, $childout );
-        my $cmdpid 		= IPC::Open3::open3( $childin, $childout, $childout, $exim_bin, "-bP" );
-        my @eximconf 	= <$childout>;
+        my $cmdpid          = IPC::Open3::open3( $childin, $childout, $childout, $exim_bin, "-bP" );
+        my @eximconf        = <$childout>;
     
         waitpid ( $cmdpid, 0 );
         chomp @eximconf;
@@ -3798,6 +3804,7 @@ sub check_mail
 
         $status = 0;
         my $ciphers;
+        my @ciphers_weak;
         my $error;
         if ( ( my @ls = grep { /^\s*$exim_cipher_grep\s*=/i } @eximconf ) or IS_DEBUG )
         {
@@ -3835,7 +3842,7 @@ sub check_mail
                         $status 	= 2;
                     }
 
-                    if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                    if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                     {
                         $status 	= 1;
                     }
@@ -3903,12 +3910,12 @@ sub check_mail
         if ( $config{DIRECTADMIN} or $codename eq 'directadmin' or IS_DEBUG )
         {
             addline(
-                ( IS_DEBUG ? 1 : $status ),
+                ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                 "DirectAdmin: Remove Weak Exim Ciphers",
                 "Found Exim using weak ciphers in <code>" . ( $exim_conf || $exim_conf_err ) . "</code> for setting <code>$exim_cipher_grep</code>. " .
-                "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                 "<br><br>After making changes, restart any services associated with Exim for these to take effect. " .
-                "<br><br><strong>Cipher List:</strong>" .
+                "<br><br><strong>Protocol Versions:</strong>" .
                 "<ul>" .
                 "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                 "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -3919,6 +3926,8 @@ sub check_mail
                 "</ul>" .
                 "<br><strong>Your Ciphers:</strong>" .
                 "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                 "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <div style='display: inline;vertical-align: middle;'><code>" . ( $exim_conf || $exim_conf_err ) . "</code> &gt; <code>$exim_cipher_grep = ECDHE-ECDSA-AES128-GCM-SHA256:[...]</code></div></div>"
             );
         }
@@ -3933,12 +3942,12 @@ sub check_mail
         elsif ( $config{CPANEL} or $codename eq 'cpanel' )
         {
             addline(
-                ( IS_DEBUG ? 1 : $status ),
+                ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                 "cPanel: Remove Weak Exim Ciphers",
                 "Found Exim using weak ciphers in <code>" . ( $exim_conf || $exim_conf_err ) . "</code> for setting <code>$exim_cipher_grep</code>. " .
-                "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                 "<br><br>After making changes, restart any services associated with Exim for these to take effect. " .
-                "<br><br><strong>Cipher List:</strong>" .
+                "<br><br><strong>Protocol Versions:</strong>" .
                 "<ul>" .
                 "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                 "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -3949,6 +3958,8 @@ sub check_mail
                 "</ul>" .
                 "<br><strong>Your Ciphers:</strong>" .
                 "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                 "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-yellow'>WHM</div> <div style='display: inline;vertical-align: middle;'><a href='$cpurl/scripts2/displayeximconfforedit/' target='_blank'>Exim Configuration Manager</a> &gt; Basic Editor &gt; Allow weak SSL/TLS ciphers &gt; Disable</div></div>" .
                 "<div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-yellow'>WHM</div> <div style='display: inline;vertical-align: middle;'><a href='$cpurl/scripts2/displayeximconfforedit/' target='_blank'>Exim Configuration Manager</a> &gt; Advanced Editor &gt; $exim_cipher_grep</div></div>"
             );
@@ -3961,12 +3972,12 @@ sub check_mail
         else
         {
             addline(
-                ( IS_DEBUG ? 1 : $status ),
+                ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                 "Mail: Remove Weak Exim Ciphers",
                 "Found Exim using weak ciphers in <code>" . ( $exim_conf || $exim_conf_err ) . "</code> for setting <code>$exim_cipher_grep</code>. " .
-                "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                 "<br><br>After making changes, restart any services associated with Exim for these to take effect. " .
-                "<br><br><strong>Cipher List:</strong>" .
+                "<br><br><strong>Protocol Versions:</strong>" .
                 "<ul>" .
                 "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                 "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -3977,6 +3988,8 @@ sub check_mail
                 "</ul>" .
                 "<br><strong>Your Ciphers:</strong>" .
                 "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                 "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <div style='display: inline;vertical-align: middle;'><code>" . ( $exim_conf || $exim_conf_err ) . "</code> &gt; <code>$exim_cipher_grep = ECDHE-ECDSA-AES128-GCM-SHA256:[...]</code></div></div>"
             );
         }
@@ -4125,6 +4138,7 @@ sub check_mail
             }
 
             my $ciphers;
+            my @ciphers_weak;
             my $error;
             if ( my @ls = grep { $_ =~ /^$dovecot_cipher_grep/ } @conf )
             {
@@ -4161,7 +4175,7 @@ sub check_mail
                             $status     = 2;
                         }
 
-                        if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                        if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                         {
                             $status     = 1;
                         }
@@ -4227,12 +4241,12 @@ sub check_mail
             # #
 
             addline(
-                ( IS_DEBUG ? 1 : $status ),
+                ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                 "DirectAdmin: Remove Weak Dovecot Ciphers",
                 "Found Dovecot using weak ciphers in <code>" . ( $dovecot_conf || $dovecot_conf_err ) . "</code> for setting <code>$dovecot_cipher_grep</code>. " .
-                "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                 "<br><br>After making changes, restart any services associated with Dovecot for these to take effect. " .
-                "<br><br><strong>Cipher List:</strong>" .
+                "<br><br><strong>Protocol Versions:</strong>" .
                 "<ul>" .
                 "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                 "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -4243,6 +4257,8 @@ sub check_mail
                 "</ul>" .
                 "<br><strong>Your Ciphers:</strong>" .
                 "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                 "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <code>" . ( $dovecot_conf || $dovecot_conf_err ) . "</code> &gt; <code>$dovecot_cipher_grep = ECDHE-ECDSA-AES128-GCM-SHA256:[...]</code></div>"
             );
         }
@@ -4364,6 +4380,7 @@ sub check_mail
             
             $status = 0;
             my $ciphers;
+            my @ciphers_weak;
             my $error;
 
             if ( ( my @ls = grep { $_ =~ /^$dovecot_cipher_grep/ } @conf ) or IS_DEBUG )
@@ -4401,7 +4418,7 @@ sub check_mail
                             $status 	= 2;
                         }
 
-                        if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                        if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                         {
                             $status 	= 1;
                         }
@@ -4472,12 +4489,12 @@ sub check_mail
             if ( $config{CPANEL} or $codename eq 'cpanel' )
             {
                 addline(
-                    ( IS_DEBUG ? 1 : $status ),
+                    ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                     "cPanel: Remove Weak Dovecot Ciphers",
                     "Found Dovecot using weak ciphers in <code>" . ( $dovecot_conf || $dovecot_conf_err ) . "</code> for setting <code>$dovecot_cipher_grep</code>. " .
-                    "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                    "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                     "<br><br>After making changes, restart any services associated with Dovecot for these to take effect. " .
-                    "<br><br><strong>Cipher List:</strong>" .
+                    "<br><br><strong>Protocol Versions:</strong>" .
                     "<ul>" .
                     "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                     "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -4488,6 +4505,8 @@ sub check_mail
                     "</ul>" .
                     "<br><strong>Your Ciphers:</strong>" .
                     "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                     "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-yellow'>WHM</div> <a href='$cpurl/scripts2/mailserversetup/' target='_blank'>Mailserver Configuration</a> &gt; SSL Cipher List &gt; Edit</div>"
                 );
             }
@@ -4502,12 +4521,12 @@ sub check_mail
             else
             {
                 addline(
-                    ( IS_DEBUG ? 1 : $status ),
+                    ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
                     "Mail: Remove Weak Dovecot Ciphers",
                     "Found Dovecot using weak ciphers in <code>" . ( $dovecot_conf || $dovecot_conf_err ) . "</code> for setting <code>$dovecot_cipher_grep</code>. " .
-                    "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+                    "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
                     "<br><br>After making changes, restart any services associated with Dovecot for these to take effect. " .
-                    "<br><br><strong>Cipher List:</strong>" .
+                    "<br><br><strong>Protocol Versions:</strong>" .
                     "<ul>" .
                     "<li>❌ SSLv2 (1995) - Deprecated</li>" .
                     "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -4518,6 +4537,8 @@ sub check_mail
                     "</ul>" .
                     "<br><strong>Your Ciphers:</strong>" .
                     "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
                     "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <code>" . ( $dovecot_conf || $dovecot_conf_err ) . "</code> &gt; <code>$dovecot_cipher_grep = ECDHE-ECDSA-AES128-GCM-SHA256:[...]</code></div>"
                 );
             }
@@ -4533,6 +4554,7 @@ sub check_mail
         {
             my @conf;
             my $ciphers;
+            my @ciphers_weak;
             my $error;
             $status = 0;
 
@@ -4592,7 +4614,7 @@ sub check_mail
                             $status 	= 2;
                         }
 
-                        if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                        if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                         {
                             $status 	= 1;
                         }
@@ -4674,6 +4696,7 @@ sub check_mail
         {
             my @conf;
             my $ciphers;
+            my @ciphers_weak;
             my $error;
             $status = 0;
 
@@ -4733,7 +4756,7 @@ sub check_mail
                             $status 	= 2;
                         }
 
-                        if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                        if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                         {
                             $status 	= 1;
                         }
@@ -4861,6 +4884,7 @@ sub check_directadmin
     {
         my @conf;
         my $ciphers;
+        my @ciphers_weak;
         my $error;
 
         # #
@@ -4926,7 +4950,7 @@ sub check_directadmin
                         $status 	= 2;
                     }
 
-                    if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                    if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                     {
                         $status 	= 1;
                     }
@@ -4992,12 +5016,12 @@ sub check_directadmin
         # #
 
         addline(
-            ( IS_DEBUG ? 1 : $status ),
+            ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
             "DirectAdmin: Remove Weak ProFTPD Ciphers",
             "Found ProFTPD using weak ciphers in <code>" . ( $daconfig{ftpconfig} || $daconfig_conf_err ) . "</code> for setting <code>$proftpd_cipher_grep</code>. " .
-            "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+            "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
             "<br><br>After making changes, restart any services associated with Dovecot for these to take effect. " .
-            "<br><br><strong>Cipher List:</strong>" .
+            "<br><br><strong>Protocol Versions:</strong>" .
             "<ul>" .
             "<li>❌ SSLv2 (1995) - Deprecated</li>" .
             "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -5008,6 +5032,8 @@ sub check_directadmin
             "</ul>" .
             "<br><strong>Your Ciphers:</strong>" .
             "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
             "<br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <code>" . ( $daconfig{ftpconfig} || $daconfig_conf_err ) . "</code> &gt; <code>$proftpd_cipher_grep ECDHE-ECDSA-AES128-GCM-SHA256:[...]</code></div>"
         );
 
@@ -5415,6 +5441,7 @@ sub check_whm
 
         $status = 0;
         my $ciphers;
+        my @ciphers_weak;
         my $error;
         if  ( my @ls = grep { $_ =~ /^\s*$pureftpd_cipher_grep/ } @conf )
         {
@@ -5455,7 +5482,7 @@ sub check_whm
                         $status 	= 2;
                     }
 
-                    if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                    if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                     {
                         $status 	= 1;
                     }
@@ -5521,12 +5548,12 @@ sub check_whm
         # #
 
         addline(
-            ( IS_DEBUG ? 1 : $status ),
+            ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
             "WHM: Remove Weak Pure-FTPd Ciphers",
             "Found Pure-FTPd using weak ciphers in <code>" . ( $pureftpd_conf || $pureftpd_conf_err ) . "</code> for setting <code>$pureftpd_cipher_grep</code>. " .
-            "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+            "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
             "<br><br>After making changes, restart any services associated with Dovecot for these to take effect. " .
-            "<br><br><strong>Cipher List:</strong>" .
+            "<br><br><strong>Protocol Versions:</strong>" .
             "<ul>" .
             "<li>❌ SSLv2 (1995) - Deprecated</li>" .
             "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -5537,6 +5564,8 @@ sub check_whm
             "</ul>" .
             "<br><strong>Your Ciphers:</strong>" .
             "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
             "<br><br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-yellow'>WHM</div> <a href='$cpurl/scripts2/ftpconfiguration' target='_blank'>FTP Server Configuration</a> &gt; TLS Cipher Suite &gt; Remove +SSLv2 or Add -SSLv2</div>"
         );
 
@@ -5596,6 +5625,7 @@ sub check_whm
 
         $status = 0;
         my $ciphers;
+        my @ciphers_weak;
         my $error;
         if ( my @ls = grep { $_ =~ /^\s*$proftpd_cipher_grep/ } @conf )
         {
@@ -5632,7 +5662,7 @@ sub check_whm
                         $status 	= 2;
                     }
 
-                    if ( grep { /\b(SSLv2|SSLv3|TLSv1(\.0)?|TLSv1\.1)\b/ } @openssl )
+                    if ( @ciphers_weak = _ciphers_weak( @openssl ) )
                     {
                         $status 	= 1;
                     }
@@ -5698,12 +5728,12 @@ sub check_whm
         # #
 
         addline(
-            ( IS_DEBUG ? 1 : $status ),
+            ( IS_DEBUG ? 1 : ( $status == 1 ? 1 : 0 ) ),
             "WHM: Remove Weak ProFTPD Ciphers",
             "Found ProFTPD using weak ciphers in <code>/var/cpanel/conf/proftpd/main</code> for setting <code>$proftpd_cipher_grep</code>. " .
-            "To fix this, remove outdated ciphers such as <code>SSLv2</code>, <code>SSLv3</code>, <code>TLSv1</code>, and <code>TLSv1.1</code> as they are no longer supported and are vulnerable. " .
+            "These are older cipher suites first made for <code>SSLv3</code>, <code>TLSv1</code> or <code>TLSv1.1</code>, and use weaker encryption ( CBC / SHA-1 ). To fix this, remove the cipher suites listed under <strong>Weak Ciphers</strong>. " .
             "<br><br>After making changes, you should re-build and restart Apache for these to take effect. " .
-            "<br><br><strong>Cipher List:</strong>" .
+            "<br><br><strong>Protocol Versions:</strong>" .
             "<ul>" .
             "<li>❌ SSLv2 (1995) - Deprecated</li>" .
             "<li>❌ SSLv3 (1996) - Deprecated</li>" .
@@ -5714,6 +5744,8 @@ sub check_whm
             "</ul>" .
             "<br><strong>Your Ciphers:</strong>" .
             "<ul><li><code style='white-space: wrap;'>" . ( $ciphers ? $ciphers : "No ciphers found" ) . "</code></li></ul>" .
+                "<br><strong>Weak Ciphers:</strong>" .
+                "<ul>" . ( @ciphers_weak ? join( '', map { "<li><code>$_</code></li>" } @ciphers_weak ) : $ciphers ? "<li>None found</li>" : "<li>No cipher list is set, so the server default ciphers are used. Set this to a list of TLS 1.2 / TLS 1.3 cipher suites.</li>" ) . "</ul>" .
             "<br><small><i>WHM <a href='$cpurl/scripts2/ftpconfiguration' target='_blank'>FTP Server Configuration</a> &gt; TLS Cipher Suite &gt; Remove +SSLv2 or Add -SSLv2</i></small>"
         );
 
@@ -6152,7 +6184,8 @@ sub check_whm
         {
             if ( $line =~ /^NS(\d)?\s+(.*)\s*$/ )
             {
-                my $ns 	= $2;
+                my $ns_tag  = defined( $1 ) ? "NS$1" : 'NS';
+                my $ns 	    = $2;
                 $ns 	=~ s/\s//g;
 
                 if ( $ns )
@@ -6171,11 +6204,13 @@ sub check_whm
                         my @ips	= ConfigServer::GetIPs::resolve( $ns );
                         if ( ! scalar @ips )
                         {
-                            my $ns_tag = defined $1 ? "NS$1" : 'NS';
                             addline(
                                 1,
                                 "WHM: Fix Nameservers",
-                                "Unable to resolve nameserver: <code>$ns</code>" .
+                                "This server could not look up the IP address for nameserver <code>$ns</code>. " .
+                                "If the name is correct, check that it has an A record, and that your registrar has glue records for it " .
+                                "when the nameserver is inside its own domain ( eg: <code>ns1.example.com</code> for <code>example.com</code> ). " .
+                                "<br><br>Test from this server with: <code>host $ns</code>" .
                                 "<br><br><div class='tag-location' style='$css_tag_location'><div style='$css_pill_container' class='tag-pill-blue'>SET</div> <code>/etc/wwwacct.conf</code> › <code>$ns_tag $ns</code></div>"
                             );
                         }
@@ -6497,6 +6532,41 @@ sub report
     endoutput;
 
     return $output;
+}
+
+# #
+#   ServerCheck › Ciphers › Weak
+#   
+#   Reads 'openssl ciphers -v' output, returns cipher suites for protocol
+#   column which has SSLv2, SSLv4, TLSv1, and TLSv1.1
+#   
+#   Protocol column is oldest protocol a sipher suite was made for, not the
+#   only one it runs on.
+#   
+#   @usage      my @weak = _ciphers_weak( @openssl );
+#                   >   ( 'AES256-SHA (SSLv3)', 'ECDHE-RSA-AES128-SHA (TLSv1)' )
+#   
+#   @params     openssl         list            Lines from 'openssl ciphers -v'
+#   @return     weak            list            'NAME (PROTOCOL)' for each weak suite
+# #
+
+sub _ciphers_weak
+{
+    my ( @openssl ) = @_;
+
+    my @weak;
+    foreach my $line ( @openssl )
+    {
+        my ( $name, $proto ) = split( ' ', $line );
+
+        next
+            if !defined( $proto ) or $name !~ /\A[A-Za-z0-9._-]+\z/;
+
+        push( @weak, "$name ($proto)" )
+            if $proto =~ /\A(?:SSLv2|SSLv3|TLSv1|TLSv1\.0|TLSv1\.1)\z/;
+    }
+
+    return @weak;
 }
 
 1;
