@@ -14,46 +14,87 @@
 
 ChangeLog:
 
-16.03 - feat(cloudflare): Add CF 'Global API Token' validation before
+16.04 - feat(conf): add new setting "URLGET_SSL_DISABLED"
+
+        fix(webui): add new "Portal" button for sponsors in footer
+
+        feat(csf): profile command now accepts --profile or -P as
+        flags.
+
+        feat(csget): enforce ssl / https for all future CSF updates
+
+        feat(webui): on "Firewall Configuration" page; text starting
+        with "https" within the user's csf.conf for setting
+        descriptions, now turns into an html href when they view those
+        settings in the CSF web ui
+
+        fix(webui): on "Firewall Configuration" page; exact indentation
+        used by a setting within csf.conf, is how it will now show in
+        the web ui. Indents now properly calculated.
+
+        refactor(lfd): rewrite lfd service 
+
+        chore(conf): Update description for setting "URLGET"
+
+        chore(conf): update all control panel config files "csf.conf"
+        to now contain new descriptions, add link to new docs page for
+        default config
+
+        fix(lfd): undefined import method with arguments ("abuseip")
+        via package "ConfigServer::AbuseIP"
+
+        fix(security): cluster config in web ui now rejects values
+        that has quotes or newlines
+
+        fix(security): cluster config in web ui now rejects attempts
+        to pass unknown setting names
+
+        fix(servercheck): incorrectly reported the wrong deprecated
+        ciphers for TLS.
+
+        docs(usage): add new docs sub-category "Default Configs"; 
+        provides a copy of all csf.conf configs in their default state.
+
+16.03 - feat(cloudflare): add CF 'Global API Token' validation before
         rules for csf.cloudflare are processed
 
-        refactor(cloudflare): Revise "csf.cloudflare" header with
+        refactor(cloudflare): revise "csf.cloudflare" header with
         better instructions
 
-        refactor(modules): Call imported subs by fully qualified name
+        refactor(modules): call imported subs by fully qualified name
 
-        fix(cloudflare): Failed requests logged an empty message
+        fix(cloudflare): failed requests logged an empty message
         (ref #154)
 
-        fix(cloudflare): CLI joined domain args with no separator
+        fix(cloudflare): cli joined domain args with no separator
         (ref #154)
 
-        fix(cloudflare): Automatic blocks never sent to CF
+        fix(cloudflare): automatic blocks never sent to CF
         (ref #154)
 
-        fix(security): Requests to external URLs now enforce "HTTPS"
+        fix(security): requests to external URLs now enforce "HTTPS"
         with cert verification; plain HTTP is no longer allowed.
 
-        fix(install): Ensure folders get proper permissions (700)
+        fix(install): ensure folders get proper permissions (700)
 
-        fix(cpanel): Remove deprecated icon.gif; error "No such file
+        fix(cpanel): remove deprecated icon.gif; error "No such file
         or directory"
 
-        fix(webmin): Authentic theme not showing confirmation dialog
+        fix(webmin): authentic theme not showing confirmation dialog
         for service shutdown
 
-        refactor(install): Control panel scripts now use shared global
+        refactor(install): control panel scripts now use shared global
         library
 
-        fix(lfd): Process tracking checks raw socket hex instead of
+        fix(lfd): process tracking checks raw socket hex instead of
         calling addr_parse for every socket (ref #153)
 
-        fix(killssh): Match blocked IP on raw /proc hex (ref #153)
+        fix(killssh): match blocked IP on raw /proc hex (ref #153)
 
         perf(checkip): addr_parse no longer uses "Net::IP" or
         "Math::BigInt"; massive performance increase (ref #153)
 
-        fix(getethdev): Passing binary without exec bit to getethdev
+        fix(getethdev): passing binary without exec bit to getethdev
         can cause lfd to crash
 
         fix(blocklists): Update url for ciarmy.com => cinsscore.com in

@@ -17,6 +17,25 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.04 <small>Dec 20 2026</small> { id="16.04" }
+
+- `feat(conf)`: Add new setting `URLGET_SSL_DISABLED`
+- `fix(webui)`: Add new **"Portal"** button for sponsors in footer
+- `feat(csf)`: Profile command now accepts `--profile` and `-P` as flags
+- `feat(csget)`: Enforce ssl / https for all future CSF updates
+- `feat(webui)`: On **"Firewall Configuration"** page; text starting with "https" within the user's csf.conf for setting descriptions, now turns into an html href when they view those settings in the CSF web ui
+- `fix(webui)`: On **"Firewall Configuration"** page; exact indentation used by a setting within csf.conf, is how it will now show in the web ui. Indents now properly calculated.
+- `refactor(lfd)`: Rewrite lfd service 
+- `chore(conf)`: Update description for setting **"URLGET"**
+- `chore(conf)`: Update all control panel config files "csf.conf" to now contain new descriptions, add link to new docs page for default config
+- `fix(lfd)`: Undefined import method with arguments `("abuseip")` via package `"ConfigServer::AbuseIP"`
+- `fix(security)`: Cluster config in web ui now rejects values that has quotes or newlines
+- `fix(security)`: Cluster config in web ui now rejects attempts to pass unknown setting names
+- `fix(servercheck)`: Incorrectly reported the wrong deprecated ciphers for TLS
+- `docs(usage)`: Add new docs sub-category **"Default Configs"**; provides a copy of all `csf.conf` configs in their default state
+
+<br />
+
 ### <!-- md:version stable- --> 16.03 <small>Dec 19 2026</small> { id="16.03" }
 
 - `feat(cloudflare)`: Add Cloudflare 'Global Token' validation before `"csf.cloudflare"` is processed
