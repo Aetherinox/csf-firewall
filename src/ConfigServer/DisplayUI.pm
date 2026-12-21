@@ -3106,7 +3106,7 @@ EOF
         $text =~ s/\r\n/\n/g;
         $text =~ s/[^\n]*\r//g;
 
-        print "<pre id='csf-upgrade-log' style='display:none'>" . ConfigServer::Sanitize::html_escape( ConfigServer::Sanitize::strip_ansi( $text ) ) . "</pre>\n";
+        print "<pre id='csf-upgrade-log' style='display:none'>" . ConfigServer::Sanitize::html_plain( $text ) . "</pre>\n";
     }
     elsif ( $FORM{action} eq "denyf" )
     {
