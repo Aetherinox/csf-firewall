@@ -1,0 +1,14 @@
+# #
+#   Ignore everything in ./docs except ./docs/img
+# #
+
+/docs/**
+!/docs/img/
+!/docs/img/**
+
+# #
+#   Ignore internal dev dirs
+# #
+
+/.internal/
+/.dev/
