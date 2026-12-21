@@ -93,76 +93,149 @@ return 1
     if caller;
 
 # #
-#   Restrict new files to owner access only.
+#   Declare › umask
 #   
-#   Files:  0600
-#   Dirs:   0600 (no exec bit); LFD sets the main dirs to 0700
-#           explicitly with chmod in the main loop.
+#   Restrict new files (owner access only)
+#   
+#   Files:      0600
+#   Dirs:       0600 (no exec bit); LFD sets the main dirs to 0700
+#                   explicitly with chmod in the main loop.
 # #
 
 umask( 0177 );
 
-our ( 
-    $IPTABLESLOCK,
-    $CSFLOCKFILE
+# #
+#   Declare › Variables
+# #
+
+our 
+( 
+    $IPTABLESLOCK,      $CSFLOCKFILE
 );
 
-our (
-    $debug, 		$verbose, 		$version, 			$logintarget, 		$noowner, 		$warning, 		$accept, 	$ipscidr,
-    $ipv6reg, 		$ipv4reg,		$ethdevin, 			$ethdevout, 		$ipscidr6, 		$eth6devin,
-    $eth6devout, 	$statemodule, 	$logouttarget, 		$cleanreg, 			$slurpreg,
-    $faststart, 	$urlget, 		$statemodulenew, 	$statemodule6new, 	$cxsreputation, @warnings
+our 
+(
+    $debug,             $verbose,               $version,               $logintarget,           $noowner,
+    $warning,           $accept,                $ipscidr,               $ipv6reg,               $ipv4reg,
+    $ethdevin,          $ethdevout,             $ipscidr6,              $eth6devin,             $eth6devout,
+    $statemodule,       $logouttarget,          $cleanreg,              $slurpreg,              $faststart,
+    $urlget,            $statemodulenew,        $statemodule6new,       $cxsreputation,         @warnings
 );
 
-our (
-    %input, 		%config, 		%ips, 			%ifaces, 		%messengerports,
-    %sanitydefault,	%blocklists, 	%cxsports
+our 
+(
+    %input,             %config,                %ips,                   %ifaces,                %messengerports,
+    %sanitydefault,     %blocklists,            %cxsports
 );
 
-our (
-    @ipset, 		@faststart4, 	@faststart6, 	@faststart4nat, @faststartipset,
+our 
+(
+    @ipset,             @faststart4,            @faststart6,            @faststart4nat,         @faststartipset,
     @faststart6nat
 );
 
 # #
-#   Mapped Colors
+#   Declare › Mapped Colors
 # #
 
 my %C = %{ ConfigServer::Logger::colors( ) };
 
+# #
+#   Declare › Version
+#   
+#   read from /etc/csf/version.txt
+#       Eg: 16.02
+# #
 
-$version 	= &version;
-$ipscidr6 	= Net::CIDR::Lite->new;
-$ipscidr 	= Net::CIDR::Lite->new;
+$version    = version( );
 
-eval { local $SIG{__DIE__} = undef; $ipscidr6->add( "::1/128" ) };
-eval { local $SIG{__DIE__} = undef; $ipscidr->add( "127.0.0.0/8" ) };
+# #
+#   Declare › Server Addresses
+#   
+#   Addrs / ranges that belong to this server, so CSF and LFD never
+#   block the server itself.
+#   
+#   $ipscidr        IP4 ranges belonging to this server. Only holds
+#                   loopback (127.0.0.0/8); server's own IP4 addrs
+#                   are kept in %ips.
+#   
+#   $ipscidr6       IP6 addrs / ranges belonging to this server.
+#                   Starts with loopback (::1/128);
+#                   getethdev( ) adds the server's own IP6 addrs when:
+#                       IPV6 = "1"
+#   
+#   Used with %ips:
+#       csf     -   'csf -a / -d / -td' refuse to allow / block one
+#                   of the server's own addrs;
+#               -   Local NS in /etc/resolv.conf don't get extra DNS rules;
+#       lfd     -   ignoreip( ) never blocks the server itself.
+#               -   Mail sent from the server itself is marked as
+#                   LOCALHOSTRELAY (relay tracking).
+#               -   Skips itself when sending blocks to the
+#                   CLUSTER_SENDTO members.
+# #
+
+$ipscidr6   = Net::CIDR::Lite->new;
+$ipscidr    = Net::CIDR::Lite->new;
+
+# #
+#   Add IPv6 and IPv4 loopback ranges to their CIDR lists.
+#   
+#   Run each addition separately so that failures in one doesn't stop
+#   the other. Disable custom die handle, ignore errors from add().
+# #
+
+eval
+{
+    local $SIG{__DIE__} = undef;
+    $ipscidr6->add( "::1/128" );
+};
+
+eval
+{
+    local $SIG{__DIE__} = undef;
+    $ipscidr->add( "127.0.0.0/8" );
+};
+
+# #
+#   Declare › Slurp › Regex
+#   
+#   $slurpreg       Get regex to split text into separate lines
+#   $cleanreg       Get regex to remove line breaks/whitespace around text
+# #
 
 $slurpreg 	= ConfigServer::Slurp->slurpreg;
 $cleanreg 	= ConfigServer::Slurp->cleanreg;
+
+# #
+#   Declare › Faststart
+#   
+#   Start with faststart disabled
+# #
+
 $faststart 	= 0;
 
-&process_input;
-&load_config;
+process_input( );
+load_config( );
 
 # #
 #	URLGet Routing
 # #
 
 $urlget = ConfigServer::URLGet->new( $config{URLGET}, "csf/$version", $config{URLPROXY} );
-unless ( defined $urlget )
+if ( !defined $urlget )
 {
     if ( -e $config{CURL} or -e $config{WGET} )
     {
         $config{URLGET} = 3;
-        $urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-        $warning 		.= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, fallback to using $C{yellowl}CURL/WGET$C{end}\n";
+        $urlget         = ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
+        $warning        .= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, fallback to using $C{yellowl}CURL/WGET$C{end}\n";
     }
     else
     {
         $config{URLGET} = 1;
-        $urlget 		= ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
-        $warning 		.= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, reverting to $C{yellowl}HTTP::Tiny$C{end}\n";
+        $urlget         = ConfigServer::URLGet->new($config{URLGET}, "csf/$version", $config{URLPROXY});
+        $warning        .= "$C{yellowl}URLGET$C{greym} set to use $C{yellowl}LWP$C{greym} but perl module is not installed, reverting to $C{yellowl}HTTP::Tiny$C{end}\n";
     }
 }
 
@@ -187,7 +260,7 @@ if ( ( -e "/etc/csf/csf.disable" ) and ( $input{command} ne "--enable" ) and ( $
         "-u",      "--update",
         "-uf",
         "-f",      "--flush",
-        "--profile",
+        "-P",      "--profile",
         "-ap",     "--addport",
         "-rp",     "--removeport",
         "-lp",     "--listports",
@@ -283,7 +356,7 @@ elsif 	( $input{command} eq "--lfd" ) 													{ &dolfd }
 elsif 	( $input{command} eq "--rbl" ) 													{ &dorbls }
 elsif 	( $input{command} eq "--initup" ) 												{ &doinitup }
 elsif 	( $input{command} eq "--initdown" ) 											{ &doinitdown }
-elsif 	( $input{command} eq "--profile" ) 												{ &doprofile }
+elsif 	( ( $input{command} eq "--profile" ) 		or ( $input{command} eq "-P" ) ) 	{ &doprofile }
 elsif 	( $input{command} eq "--mregen" ) 												{ &domessengerv2 }
 elsif 	( $input{command} eq "--trace" ) 												{ &dotrace }
 elsif 	( ( $input{command} eq "--insiders" ) 		or ( $input{command} eq "-in" ) ) 	{ &doinsiders }
@@ -301,22 +374,24 @@ if ( $config{TESTING} )
 }
 
 # #
-#	Autoupdates
+#   Autoupdates
+#   
+#   Runs after every csf command; only prints when the cron job is
+#   created or removed.
 # #
 
 if ( $config{AUTO_UPDATES} )
 {
-    ConfigServer::Logger::loginfo( "Auto Updates Enabled" );
-    
     if ( ! -e "/etc/cron.d/csf_update" )
     {
-        &autoupdates
+        &autoupdates;
+        ConfigServer::Logger::loginfo( "Auto Updates Enabled" );
     }
 }
 elsif ( -e "/etc/cron.d/csf_update" )
 {
+    unlink "/etc/cron.d/csf_update";
     ConfigServer::Logger::loginfo( "Auto Updates Disabled" );
-    unlink "/etc/cron.d/csf_update"
 }
 
 # #
@@ -699,7 +774,15 @@ sub load_config
 
 sub process_input
 {
-    $input{command} = lc $ARGV[0];
+    # #
+    #   Short flags are case sensitive:     -p  ports
+    #                                       -P  profile
+    #   Long flags are not:                 --STATUS = --status
+    # #
+
+    my $command     = defined( $ARGV[0] ) ? $ARGV[0] : '';
+    $input{command} = ( $command =~ /^--/ ) ? lc( $command ) : $command;
+
     for ( my $x = 1;$x < @ARGV ;$x++ )
     {
         $input{argument} .= $ARGV[$x] . " ";
@@ -908,7 +991,7 @@ sub doinitup
                 }
             }
 
-            ConfigServer::Logger::logpart( "(restoring iptables) " );
+            ConfigServer::Logger::loginfo( "Restoring iptables" );
 
             open (my $IN, "<", "/var/lib/csf/csf.4.saved");
             flock ($IN, Fcntl::LOCK_SH( ));
@@ -932,7 +1015,7 @@ sub doinitup
         if ($config{IPV6}) {
             if ( -e "/var/lib/csf/csf.6.saved" )
             {
-                ConfigServer::Logger::logpart( "(restoring ip6tables) " );
+                ConfigServer::Logger::loginfo( "Restoring ip6tables" );
 
                 open (my $IN, "<", "/var/lib/csf/csf.6.saved");
                 flock ($IN, Fcntl::LOCK_SH( ));
@@ -6359,9 +6442,17 @@ sub doprofile {
             print "File [$profile1] not found in /var/lib/csf/backup/\n";
         }
     } 
-    else {
-        print "Incorrect syntax for command\n";
+    else
+    {
+        ConfigServer::Logger::loginfo( "Missing or invalid option; profile command includes the following options" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}list$C{end}" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}backup $C{greyd}\[ name \]$C{end}" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}restore $C{greyd}<backup>$C{end}" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}apply $C{greyd}<profile>$C{end}" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}keep $C{greyd}<number>$C{end}" );
+        ConfigServer::Logger::loglabel( "$C{fuchsial}csf $C{bluel}--profile $C{yellowl}diff $C{greyd}<first> [ second | current ]$C{end}" );
     }
+
     return;
 }
 
