@@ -819,6 +819,18 @@ my $config_loaded = 0;
 my $sys_syslog;
 
 # #
+#   Declare › Terminal › Line Open
+#   
+#   Set to 1 by logpart( ) when text was printed to the terminal
+#   without a newline.
+#   
+#   Next log* sub (loginfo / logwarn / logfail etc) finishes that line
+#   first, so the log starts on its own line.
+# #
+
+my $line_open = 0;
+
+# #
 #   Declare › Constants › Internal
 #   
 #   You should not need to tweak with these constant values unless
@@ -1287,16 +1299,26 @@ sub _msngr_log_path
 
 sub _log_prepare
 {
-    my ( %opts )		= @_;
-    my $level           = $opts{level}		|| 'INFO';      #  INFO, WARN, FAIL, PASS, DBUG
-    my $msg             = $opts{msg}		|| '';
-    my $color_prefix    = $opts{color}		|| '';
-    my $label      		= $opts{label}		|| 0;
+    my ( %opts )        = @_;
+    my $level           = $opts{level}      || 'INFO';      #  INFO, WARN, FAIL, PASS, DBUG
+    my $msg             = $opts{msg}        || '';
+    my $color_prefix    = $opts{color}      || '';
+    my $label           = $opts{label}      || 0;
 
     $msg =~ s/\n+$//;
 
-    my $tag 			= sprintf( "   %s %-5s%s", $color_prefix, $level, $C{end} );
-    my $txt 			= sprintf( "%s  %s%s", $C{greym}, $msg, $C{end} );
+    # #
+    #   Finish text left on the line by logpart( )
+    # #
+
+    if ( $line_open )
+    {
+        print "\n";
+        $line_open = 0;
+    }
+
+    my $tag     = sprintf( "   %s %-5s%s", $color_prefix, $level, $C{end} );
+    my $txt     = sprintf( "%s  %s%s", $C{greym}, $msg, $C{end} );
 
     # #
     #	label (no tag)
@@ -1313,6 +1335,33 @@ sub _log_prepare
     # #
 
     printf "%-44s %-65s\n", $tag, $txt;
+}
+
+# #
+#   Log › Part
+#   
+#   Print text to the terminal w/o ending the line. Use for progress
+#   text that is added to as stuff happens:
+#       (restoring iptables) (restoring ip6tables)
+#   
+#   Next log* sub (loginfo / logwarn etc) starts on a new line
+#   automatically.
+#   
+#   @usage                  logpart( "(restoring iptables) " );
+#   @returns                null
+# #
+
+sub logpart
+{
+    my ( $msg ) = @_;
+
+    return
+        if !defined( $msg ) or $msg eq '';
+
+    print $msg;
+    $line_open = ( $msg !~ /\n\z/ ) ? 1 : 0;
+
+    return;
 }
 
 # #
