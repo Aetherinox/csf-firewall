@@ -401,6 +401,16 @@
             the body div of tab contens
     */
 
+    .md-typeset .tabbed-set
+    {
+        border-radius: .1rem;
+        display: flex;
+        flex-flow: column wrap;
+        margin: 1em 0;
+        position: relative;
+        box-shadow: 0px 0px 20px 1px #0000003b
+    }
+
     .md-typeset .tabbed-content 
     {
         width: 100%;
@@ -410,6 +420,10 @@
         border-bottom: 1px solid #E8E8E8;
         border-left: 1px solid #E8E8E8;
         border-radius: 4px;
+        border-top-left-radius: 0px;
+        border-top-right-radius: 0px;
+        border-bottom-left-radius: 4px;
+        border-bottom-right-radius: 4px;
     }
 
     .tabbed-content code
@@ -1798,9 +1812,12 @@
 
     .md-typeset .tabbed-labels
     {
-        background-color: #3f4faa;
+        background-color: #1c1c1c;
         border-top-left-radius: 4px;
         border-top-right-radius: 4px;
+        border-left: 1px solid #FFFFFF1A;
+        border-top: 1px solid #FFFFFF1A;
+        border-right: 1px solid #FFFFFF1A;
     }
     
     /*
@@ -1851,6 +1868,16 @@
             the body div of tab contens
     */
 
+    .md-typeset .tabbed-set
+    {
+        border-radius: .1rem;
+        display: flex;
+        flex-flow: column wrap;
+        margin: 1em 0;
+        position: relative;
+        box-shadow: 0px 0px 20px 0px #00000038;
+    }
+
     .md-typeset .tabbed-content 
     {
         width: 100%;
@@ -1860,6 +1887,10 @@
         border-bottom: 1px solid rgb(64, 64, 64);
         border-left: 1px solid rgb(64, 64, 64);
         border-radius: 4px;
+        border-top-left-radius: 0px;
+        border-top-right-radius: 0px;
+        border-bottom-left-radius: 4px;
+        border-bottom-right-radius: 4px;
     }
 
     .tabbed-content code

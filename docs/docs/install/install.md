@@ -140,15 +140,25 @@ Decompress / unzip the downloaded archive file:
 
 Run the CSF installation script:
 
-=== ":aetherx-axd-command: Command"
+??? note "Install: Disable Terminal Colors"
+
+    The installation script uses ANSI colors by default. To disable colored output, set the `NO_COLOR` environment variable when running the installer.
+
+=== ":aetherx-axd-command: Install (Color Output)"
 
       ```bash
       sudo sh /tmp/csf/install.sh
       ```
 
+=== ":aetherx-axd-command: Install (No Color Output)"
+
+      ```bash
+      sudo NO_COLOR=1 sh install.sh
+      ```
+
 <br />
 
-Follow any instructions on-screen. If prompted for any additional information, enter it. Once the wizard completes, you can confirm if CSF is installed and functioning by accessing your server via SSH, and running the CSF version command:
+Once the install is finished, you can confirm if CSF is installed by running the command:
 
 === ":aetherx-axd-command: Command"
 
@@ -186,14 +196,13 @@ Confirm the status of `csf` by running:
 
 <br />
 
-
-??? warning "Testing Mode Disables LFD"
-
-    If you have not yet disabled testing mode in the `csf.conf`, lfd will be unable to start. Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
+If you received the expected output, you can skip the remaining steps on this page and continue to the [Next Steps](#next-steps) section. Detailed instructions on using CSF will be provided in the next chapter of this guide.
 
 <br />
 
-If you receive the expected response, you can skip the remaining steps on this page and continue to the [Next Steps](#next-steps) section. Detailed instructions on using CSF will be provided in the next chapter of this guide.
+???+ warning "Disable Testing Mode"
+
+    If you have not yet disabled **TESTING** mode in the `csf.conf`, lfd will not start. Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
 
 <br />
 <br />
@@ -417,7 +426,7 @@ Run the CSF installation script:
 
 <br />
 
-Follow any instructions on-screen. If prompted for any additional information, enter it. Once the wizard completes, you can confirm if CSF is installed and functioning by accessing your server via SSH, and running the CSF version command:
+Once the install is finished, you can confirm if CSF is installed by running the command:
 
 === ":aetherx-axd-command: Command"
 
@@ -456,13 +465,13 @@ Confirm the status of `csf` by running:
 <br />
 
 
-??? warning "Testing Mode Disables LFD"
+???+ warning "Disable Testing Mode"
 
-    If you have not yet disabled testing mode in the `csf.conf`, lfd will be unable to start. Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
+    If you have not yet disabled **TESTING** mode in the `csf.conf`, lfd will not start. Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
 
 <br />
 
-If you received the expected response, CSF has successfully installed. Next, log back into your WHM control panel at `https://domain.lan:2087` or `https://127.0.0.1:2087`. On the left-side WHM menu, navigate to:
+If you received the expected output, CSF has successfully installed. Next, log back into your WHM control panel at `https://domain.lan:2087` or `https://127.0.0.1:2087`. On the left-side WHM menu, navigate to:
 
   - WHM » Home » Plugins » `ConfigServer Security & Firewall` 
 
@@ -751,7 +760,7 @@ Follow any instructions on-screen. If prompted for any additional information, e
 <br />
 <br />
 
-### Install Module
+### Register Module Manually
 
 ??? note "Users on CSF v15.09 or newer"
 
@@ -846,11 +855,9 @@ You can now proceed to the [Next Steps](#next-steps) or skip the rest of this se
 
 <br />
 
-??? warning "Testing Mode Disables LFD"
+???+ warning "Disable Testing Mode"
 
-    If you have not yet disabled testing mode in the `/etc/csf/csf.conf`, lfd will not start. 
-    
-    Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
+    If you have not yet disabled **TESTING** mode in the `csf.conf`, lfd will not start. Performing this step is covered in the next [Configuration](../usage/configuration.md) chapter.
 
 <br />
 <br />
@@ -2481,7 +2488,7 @@ Open the file `/usr/local/vesta/src/react/src/components/MainNav/Panel/Panel.jsx
           </>)}
     ```
 
-=== ":aetherx-axs-file-pen: Change To"
+=== ":aetherx-axs-file-pen: Replace With"
 
     ``` jsx title="/usr/local/vesta/src/react/src/components/MainNav/Panel/Panel.jsx"
           {userName === 'admin' && (<>
@@ -2749,6 +2756,8 @@ While we'd love to have a much simplier solution, this is about as close to a so
     When the original developer of CSF announced their plans to stop support for CSF in August 2025, Cyberpanel made the decision to remove automatic integration for CSF from their suite.
 
     If you would like to see CSF re-added, [reach out to Cyberpanel](https://cyberpanel.net/contact-us) and let them know.
+
+    You can still install CSF with Cyberpanel integration fully functioning, but must do so manually. See the steps below.
 
 Installing CSF with Cyberpanel integration is fairly straight-forward, but with a few notes. We need to download their official installation script under the `root` user, and then run the installation script.
 
