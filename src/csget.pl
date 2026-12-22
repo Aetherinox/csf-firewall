@@ -129,6 +129,7 @@
 use strict;
 use warnings;
 use File::Basename;
+use POSIX ( );
 use lib '/usr/local/csf/lib';
 
 # #
@@ -280,7 +281,7 @@ our $app_name           = "CSF CSGET Perl Updater";
 our $app_desc           = "A perl script which allows for automated update checks for the official CSF servers.";
 our $app_repo           = "https://github.com/Aetherinox/csf-firewall";
 our $proc_name          = "ConfigServer Version Check";
-our $proc_path          = "/etc/cron.daily/" . basename( $0 ) . "";
+our $proc_path          = "/etc/cron.daily/" . File::Basename::basename( $0 ) . "";
 our $log_dir            = '/var/log/csf';
 our $log_file_debug     = "$log_dir/csget_debug.log";
 our $log_file_daemon    = "$log_dir/csget_daemon.log";
@@ -482,10 +483,10 @@ sub version_read
 {
     my ( $file ) = @_;
 
-    open my $fh, '<', $file or die "Cannot open $file: $!";
-    my $line = <$fh>;
-    close $fh;
-    chomp $line;
+    open( my $fh, '<', $file ) or die "Cannot open $file: $!";
+    my $line = readline( $fh );
+    close( $fh );
+    chomp( $line );
     $line =~ s/^\s+|\s+$//g;   # trim whitespace
 
     # Validate version format
@@ -546,7 +547,7 @@ sub exec_noshell
 sub fetch_csget_pids
 {
     my $self_pid    = $$;
-    my $parent_pid  = getppid();
+    my $parent_pid  = getppid( );
 
     # Get PIDs by script path and by $0 name
     my @pids_path   = map { chomp; $_ } `pgrep -f "$proc_path" 2>/dev/null`;
@@ -733,14 +734,14 @@ sub log_msg
 
     if ( !$FLAG_DEBUG )
     {
-        open my $dh, '>>', $log_file_daemon;
+        open( my $dh, '>>', $log_file_daemon );
         my $plain_msg   = $msg_plain;                   # redacted msg, ansi clrs removed
         my $clean_color = $color_prefix;
-        $clean_color    =~ s/\e\[[\d;]*m//g;            # remove ANSI codes from color prefix
-        $plain_msg      = $clean_color . $plain_msg;    # prepend clean color label
+        $clean_color    =~ s/\e\[[\d;]*m//g;            # remove ansi codes from clr prefix
+        $plain_msg      = $clean_color . $plain_msg;    # prepend clean clr label
 
         print $dh "$timestamp | [$level] $plain_msg\n";
-        close $dh;
+        close( $dh );
     }
 
     # #
@@ -749,9 +750,9 @@ sub log_msg
 
     if ( $FLAG_DEBUG )
     {
-        open my $fh, '>>', $log_file_debug;
+        open( my $fh, '>>', $log_file_debug );
         print $fh "$timestamp | [$level] $msg_colored\n";
-        close $fh;
+        close( $fh );
     }
 }
 
@@ -816,10 +817,10 @@ sub log_dbg
 
 if ( -e $config_file )
 {
-    open my $fh, '<', $config_file or die "Cannot open $config_file: $!";
-    while (<$fh>)
+    open( my $fh, '<', $config_file ) or die "Cannot open $config_file: $!";
+    while ( defined( $_ = readline( $fh ) ) )
     {
-        chomp;
+        chomp( $_ );
         s/#.*$//;              # remove comments
         next if /^\s*$/;       # skip empty lines
         if (/^\s*(\w+)\s*=\s*["']?([^"']+)["']?/)
@@ -827,7 +828,7 @@ if ( -e $config_file )
             $config_vals{$1} = $2;
         }
     }
-    close $fh;
+    close( $fh );
 }
 
 # #
@@ -929,18 +930,18 @@ foreach my $arg ( @ARGV )
     elsif ( $arg =~ /^--kill$|^-k$/ )
     {
 
-        my @pids = fetch_csget_pids();
+        my @pids = fetch_csget_pids( );
         if ( @pids )
         {
-            kill 9, @pids;
-            print "CSGet processes terminated: @pids\n";
+            kill( 9, @pids );
+            print( "CSGet processes terminated: @pids\n" );
         }
         else
         {
-            print "No CSGet processes found to kill.\n";
+            print( "No CSGet processes found to kill.\n" );
         }
     
-        exit 0;
+        exit( 0 );
     }
 
     # #
