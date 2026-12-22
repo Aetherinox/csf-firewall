@@ -4457,7 +4457,15 @@ sub printcmd
 
     my ( $childin, $childout );
     my $text;
-    my $pid     = IPC::Open3::open3( $childin, $childout, $childout, @cmd );
+    my $pid     = eval { IPC::Open3::open3( $childin, $childout, $childout, @cmd ) };
+
+    if ( !$pid )
+    {
+        my $err = $@ || 'unknown error';
+        $err    =~ s/ at \S+ line \d+\.?\s*\z//;
+        print ConfigServer::Sanitize::html_escape( "Unable to run $cmd[0]: $err\n" );
+        return '';
+    }
 
     while ( <$childout> )
     {
@@ -5427,6 +5435,12 @@ sub _csrf_init
     function csf_addtoken( u )
     {
         if ( !u || u.indexOf( 'action=' ) === -1 || /[?&]csf_token=/.test( u ) || !csf_local( u ) )
+            return u;
+
+        //  read only actions dont need a token; keep it out of url
+
+        var act = u.match( /[?&]action=([^&#]*)/ );
+        if ( act && csf_readonly[ decodeURIComponent( act[ 1 ] ) ] && !/[?&]fix=[^&#]/.test( u ) )
             return u;
 
         var hash    = '';
