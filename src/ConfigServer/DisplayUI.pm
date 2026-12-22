@@ -2744,9 +2744,15 @@ EOD
         {
             open (my $IN, "<", "/var/lib/csf/stats/iptables_log" ) or die "Unable to open file: $!";
             flock ( $IN, Fcntl::LOCK_SH( ) );
+
+            # #
+            #   Generate log list; skip blank lines
+            # #
+
             my @iptables = <$IN>;
             close ( $IN);
             chomp @iptables;
+            @iptables = grep { /\S/ } @iptables;
             @iptables = reverse @iptables;
     
             my $from;
