@@ -2758,14 +2758,15 @@ EOD
             my $from;
             my $to;
             my $divcnt = 0;
+            my $re_time = qr/(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\S*|\S+\s+\d+\s+\d+:\d+:\d+)/;
             my $expcnt = @iptables;
 
-            if ( $iptables[0] =~ /\|(\S+\s+\d+\s+\S+)/)
+            if ( $iptables[0] =~ /\|$re_time/)
             {
                 $from = ConfigServer::Sanitize::html_escape( $1 )
             }
     
-            if ( $iptables[-1] =~ /\|(\S+\s+\d+\s+\S+)/)
+            if ( $iptables[-1] =~ /\|$re_time/)
             {
                 $to = ConfigServer::Sanitize::html_escape( $1 )
             }
@@ -2812,7 +2813,7 @@ EOD
                     }
                 }
         
-                if ( $log =~ /^(\S+\s+\d+\s+\S+)/)
+                if ( $log =~ /^$re_time/)
                 {
                     $time = ConfigServer::Sanitize::html_escape( $1 )
                 }
