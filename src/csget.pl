@@ -1425,7 +1425,8 @@ foreach my $server ( @downloadservers )
                 && $version eq "/csf/version.txt"
             )
             {
-                $url .= "?channel=insiders&license=$config_vals{ SPONSOR_LICENSE }";
+                ( my $license = $config_vals{ SPONSOR_LICENSE } ) =~ s/([^A-Za-z0-9\-._~])/sprintf( '%%%02X', ord( $1 ) )/ge;
+                $url .= "?channel=insiders&license=$license";
                 log_dbg( "[PASS]: Using release channel [ $C{greenl}\"insiders\"$C{greym} ] from server [ $C{greenl}\"$url\"$C{greym} ]" );
             }
 
