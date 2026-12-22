@@ -33,7 +33,7 @@
 #   
 #   INSTALL:
 #       Save this file in the git repo:
-#           ./tests/CheckIP.t
+#           ./tests/module_checkip.t
 #   
 #       Run the USAGE commands below from the root of the git repo.
 #   
@@ -46,11 +46,11 @@
 #           sudo perl -I. -c ConfigServer/CheckIP.pm
 #   
 #       -   Run test suite:
-#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
-#                       sudo env CSF_SOURCE=installed prove --color -v tests/CheckIP.t
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/module_checkip.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/module_checkip.t
 #   
-#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/CheckIP.t
-#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/CheckIP.t
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/module_checkip.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/module_checkip.t
 #   
 #   
 #   MODULES:
@@ -4266,9 +4266,9 @@ SKIP:
 #   
 #   Skipped automatically if running under Devel::Cover.
 #
-#   @usage      sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
-#               sudo env CSF_SOURCE=source CSF_TEST_BENCH=0 prove -v tests/CheckIP.t
-#               sudo env CSF_SOURCE=source CSF_TEST_BENCH_FACTOR=2 prove -v tests/CheckIP.t
+#   @usage      sudo env CSF_SOURCE=source prove --color -v tests/module_checkip.t
+#               sudo env CSF_SOURCE=source CSF_TEST_BENCH=0 prove -v tests/module_checkip.t
+#               sudo env CSF_SOURCE=source CSF_TEST_BENCH_FACTOR=2 prove -v tests/module_checkip.t
 # #
 
 my $bench_enabled   = ( !defined( $ENV{CSF_TEST_BENCH} ) or $ENV{CSF_TEST_BENCH} ne '0' ) ? 1 : 0;

@@ -33,7 +33,7 @@
 #   
 #   INSTALL:
 #       Save this file in the git repo:
-#           ./tests/DebugLocal.t
+#           ./tests/module_debuglocal.t
 #   
 #       Run the USAGE commands below from the root of the git repo.
 #   
@@ -46,11 +46,11 @@
 #           sudo perl -I. -c ConfigServer/DebugLocal.pm
 #   
 #       -   Run test suite:
-#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/DebugLocal.t
-#                       sudo env CSF_SOURCE=installed prove --color -v tests/DebugLocal.t
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/module_debuglocal.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/module_debuglocal.t
 #   
-#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/DebugLocal.t
-#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/DebugLocal.t
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/module_debuglocal.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/module_debuglocal.t
 #   
 #   
 #   MODULES:
@@ -637,7 +637,7 @@ sub _run_debug_level
 
     # #
     #   @var        $test_root      /home/csf/development
-    #               $test_file      /home/csf/development/tests/DebugLocal.t
+    #               $test_file      /home/csf/development/tests/module_debuglocal.t
     # #
 
     my $test_root   = Cwd::abs_path( "$FindBin::Bin/.." );

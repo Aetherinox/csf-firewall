@@ -33,7 +33,7 @@
 #   
 #   INSTALL:
 #       Save this file in the git repo:
-#           ./tests/ApacheStatus.t
+#           ./tests/sub_apache_status.t
 #   
 #       Run the USAGE commands below from the root of the git repo.
 #   
@@ -46,11 +46,11 @@
 #           sudo perl -I. -c ConfigServer/ApacheStatus.pm
 #   
 #       -   Run test suite:
-#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/ApacheStatus.t
-#                       sudo env CSF_SOURCE=installed prove --color -v tests/ApacheStatus.t
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/sub_apache_status.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/sub_apache_status.t
 #   
-#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/ApacheStatus.t
-#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/ApacheStatus.t
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/sub_apache_status.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/sub_apache_status.t
 #   
 #   
 #   SUBS:
@@ -102,7 +102,7 @@ use Fcntl qw( :DEFAULT :flock );
 #   RUNTIME_FILE_ENV
 #       (Optional) Env var that forces a specific file path to test.
 #       Empty str when not used.
-#           Eg: sudo env CSF_LFD=/path/to/lfd prove --color -v tests/ApacheStatus.t
+#           Eg: sudo env CSF_LFD=/path/to/lfd prove --color -v tests/sub_apache_status.t
 #   
 #   RUNTIME_MODULE
 #       File being tested; path relative to the repo ./src dir.

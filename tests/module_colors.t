@@ -33,35 +33,38 @@
 #   
 #   INSTALL:
 #       Save this file in the git repo:
-#           ./tests/LineFilter.t
+#           ./tests/module_colors.t
 #   
 #       Run the USAGE commands below from the root of the git repo.
 #   
 #   
 #   USAGE:
 #       -   Load module directly:
-#           sudo perl -I. ConfigServer/LineFilter.pm
+#           sudo perl -I. ConfigServer/Colors.pm
 #   
 #       -   Check module for syntax errors:
-#           sudo perl -I. -c ConfigServer/LineFilter.pm
+#           sudo perl -I. -c ConfigServer/Colors.pm
 #   
 #       -   Run test suite:
-#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/LineFilter.t
-#                       sudo env CSF_SOURCE=installed prove --color -v tests/LineFilter.t
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/module_colors.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/module_colors.t
 #   
-#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/LineFilter.t
-#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/LineFilter.t
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/module_colors.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/module_colors.t
 #   
 #   
 #   MODULES:
-#       ConfigServer::LineFilter()
-#           /usr/local/csf/lib/ConfigServer/LineFilter.pm
+#       ConfigServer::Colors()
+#           /usr/local/csf/lib/ConfigServer/Colors.pm
 #   
 #   
 #   NOTES:
-#       Originally, LineFilter was a subroutine within csf.pl and lfd.pl.
-#       Migrated it to its own individual module to allow tests and
-#       remove duplicate code.
+#       Colors is the one terminal color table used by CSF / LFD perl
+#       code. Colors are only returned when the output is a terminal,
+#       and are turned off when NO_COLOR is set.
+#   
+#       Tests that need a real terminal are skipped when none is
+#       available ( eg: cron, CI ).
 # #
 
 # #
@@ -124,10 +127,10 @@ use constant
     TESTS_DEBUG_LEVEL => 0,
     RUNTIME_ENV       => "CSF_SOURCE",
     RUNTIME_FILE_ENV  => "",
-    RUNTIME_MODULE    => "ConfigServer/LineFilter.pm",
-    RUNTIME_INSTALLED => "/usr/local/csf/lib/ConfigServer/LineFilter.pm",
-    RUNTIME_PACKAGE   => "ConfigServer::LineFilter",
-    RUNTIME_TEST      => "LineFilter.t",
+    RUNTIME_MODULE    => "ConfigServer/Colors.pm",
+    RUNTIME_INSTALLED => "/usr/local/csf/lib/ConfigServer/Colors.pm",
+    RUNTIME_PACKAGE   => "ConfigServer::Colors",
+    RUNTIME_TEST      => "Color.t",
 };
 
 BEGIN
@@ -137,7 +140,7 @@ BEGIN
 }
 
 # #
-#   LineFilter.t › Modules › List
+#   Color.t › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -152,7 +155,7 @@ use lib "$FindBin::Bin/..";
 
 use constant TEST_MODULES => qw(
     Cwd
-    ConfigServer::LineFilter
+    ConfigServer::Colors
 );
 
 BEGIN
@@ -184,7 +187,7 @@ BEGIN
 }
 
 # #
-#   LineFilter.t › Modules › Load
+#   Color.t › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -240,17 +243,17 @@ BEGIN
 }
 
 # #
-#   LineFilter.t › Core › Manually Load Modules
+#   Color.t › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
 # #
 
-# use ConfigServer::Logger ( );
+# use ConfigServer::Colors ( );
 # use ConfigServer::Config;
 
 # #
-#   LineFilter.t › Core › Colors
+#   Color.t › Core › Colors
 #   
 #   Colors for test output. Same names / values as the table in
 #   ConfigServer::Colors; kept here so that the test output does not
@@ -310,7 +313,7 @@ my %C =
 );
 
 # #
-#   LineFilter.t › Helpers › Note Field
+#   Color.t › Helpers › Note Field
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
@@ -344,7 +347,7 @@ sub _note_field
 }
 
 # #
-#   LineFilter.t › Helpers › Parsed Field
+#   Color.t › Helpers › Parsed Field
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -377,7 +380,7 @@ sub _parsed_field
 }
 
 # #
-#   LineFilter.t › Helpers › Show Escapes
+#   Colors.t › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -405,7 +408,7 @@ sub _esc_show
 }
 
 # #
-#   LineFilter.t › Helpers › Run Sub
+#   Color.t › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -442,7 +445,32 @@ sub _runsub
 }
 
 # #
-#   LineFilter.t › Core › Module List
+#   Color.t › Helpers › Terminal Handle
+#   
+#   Find handle that is the terminal for tests that need colors on.
+#   prove will capture STDOUT, so we try STDERR and /dev/tty.
+#   
+#   @return     fh              glob|undef  Terminal handle; undef if none
+# #
+
+sub _tty_handle
+{
+    return \*STDERR
+        if -t STDERR;
+
+    if ( $^O ne 'MSWin32' and open( my $TTY, '>', '/dev/tty' ) )
+    {
+        return $TTY
+            if -t $TTY;
+
+        close( $TTY );
+    }
+
+    return;
+}
+
+# #
+#   Color.t › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -452,9 +480,9 @@ sub _runsub
 #       3.  RUNTIME_INSTALLED       when testing installed instance
 #       4.  ./src/RUNTIME_MODULE    when testing repo source
 #   
-#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/LineFilter.pm
-#               $path_full          /tmp/csf/src/ConfigServer/LineFilter.pm
-#               $module             ConfigServer/LineFilter.pm
+#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/Colors.pm
+#               $path_full          /tmp/csf/src/ConfigServer/Colors.pm
+#               $module             ConfigServer/Colors.pm
 # #
 
 print STDERR "\n";
@@ -509,7 +537,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   LineFilter.t › Module › API
+#   Color.t › Module › API
 #   
 #   Make sure module has all the subs and constants we need for
 #   tests.
@@ -517,11 +545,12 @@ for my $module ( @modules_csf )
 
 for my $sub_name (
     qw(
-        parse_advanced_rule
+        enabled
+        colors
     )
 )
 {
-    my $sub_ref             = ConfigServer::LineFilter->can( $sub_name );
+    my $sub_ref             = ConfigServer::Colors->can( $sub_name );
     my $sub_available       = defined( $sub_ref ) ? 'Yes' : 'No';
     my $sub_ref_type        = ref( $sub_ref ) ne '' ? ref( $sub_ref ) : 'None';
 
@@ -552,7 +581,7 @@ for my $constant_name (
     )
 )
 {
-    my $const_ref           = ConfigServer::LineFilter->can( $constant_name );
+    my $const_ref           = ConfigServer::Colors->can( $constant_name );
     my $const_available     = defined( $const_ref ) ? 'Yes' : 'No';
     my $const_ref_type      = ref( $const_ref ) ne '' ? ref( $const_ref ) : 'None';
 
@@ -574,349 +603,299 @@ for my $constant_name (
 }
 
 # #
-#   LineFilter.t › Tests › Proper Syntax
+#   Color.t › Tests › Color Names
 #   
-#   Valid inbound TCP rule parses the protocol, direction, dest port,
-#   and src ipv4 addr
-# #
-
-my ( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=443|s=192.0.2.10",
-);
-
-Test::More::is( $err, undef, "valid IP rule has no err" );
-Test::More::is( $rule->{protocol}, "-p tcp", "TCP protocol was parsed" );
-Test::More::is( $rule->{inout}, "in", "input direction was parsed" );
-Test::More::is( $rule->{dport}, "--dport 443", "dest port was parsed" );
-Test::More::is( $rule->{sip}, "-s 192.0.2.10", "src IPv4 addr was parsed" );
-
-# #
-#   LineFilter.t › Tests › UID owner without Dest IP (index 4)
+#   Every color name used by csf must be in the table.
+#   Missing name prints nothing and causes 'unitialized' warning in
+#   calls.
 #   
-#   Valid outbound TCP rule parses the UID owner at index 4, without
-#   needing a dest IP addr.
+#   Also check for old color names that were renamed; (or colors I 
+#   can't spell), they must NOT be in the table:
+#       reset       =>  end
+#       fucsia*     =>  fuchsia*
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||u=974",
+my @names_expected = qw(
+    end bold dim uline blink
+    white greyl greym greyd
+    redl redm redd
+    purplel purplem purpled
+    bluel bluem blued
+    fuchsial fuchsiam fuchsiad
+    orangel orangem oranged
+    yellowl yellowm yellowd
+    greenl greenm greend
+    navy olive peach cyan
+    bgEnd fgEnd
+    bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
+    bgBlueDark bgYellowDark
 );
 
-Test::More::is( $err, undef, "valid UID owner rule has no err" );
-Test::More::is( $rule->{uid}, "--uid-owner 974", "UID owner at index 4 was parsed" );
-Test::More::is( $rule->{dip}, undef, "UID owner rule has no dest IP" );
+my $colors_default = ConfigServer::Colors::colors( );
+Test::More::is( ref( $colors_default ), 'HASH', "colors() returns a hashref" );
+
+my @names_missing = grep { !exists( $colors_default->{$_} ) } @names_expected;
+Test::More::is_deeply( \@names_missing, [ ], "every expected color name exists" );
+
+note(
+    _note_field( 'Expected', scalar( @names_expected ) . " names" ) . "\n" .
+    _note_field( 'Actual', scalar( keys %{$colors_default} ) . " names" ) . "\n" .
+    _note_field( 'Missing', @names_missing ? join( ', ', @names_missing ) : 'none' ) . "\n" .
+    " \n\n"
+);
 
 # #
-#   LineFilter.t › Tests › GID owner (index 4)
+#   Apparently I can't spell 'fucsia', so this is needed.
+#   'reset' was also re-named to 'end'.
+# #
+
+for my $name_old ( qw( reset fucsial fucsiam fucsiad ) )
+{
+    Test::More::ok( !exists( $colors_default->{$name_old} ), "old color name [ $name_old ] was removed" );
+}
+
+# #
+#   Color.t › Tests › NO_COLOR
 #   
-#   Valid outbound TCP rule parses GID owner at index 4
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||g=974",
-);
-
-Test::More::is( $err, undef, "valid GID owner rule has no err" );
-Test::More::is( $rule->{gid}, "--gid-owner 974", "GID owner at index 4 was parsed" );
-
-# #
-#   LineFilter.t › Tests › UID owner priority
+#   Env var NO_COLOR set to any non empty value turns colors off,
+#   even if we do it in a terminal.
 #   
-#   Valid UID owner rule takes priority over invalid dest IP addr,
-#   ignores the unused IP field
+#   @ref    https://no-color.org
+#           https://github.com/Aetherinox/csf-firewall/issues/157
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22|d=not-an-ip|u=974",
-);
+{
+    local $ENV{NO_COLOR} = '1';
 
-Test::More::is( $err, undef, "owner rule ignores its unused invalid IP field" );
-Test::More::is( $rule->{uid}, "--uid-owner 974", "owner remains selected" );
-Test::More::is( $rule->{dip}, undef, "unused invalid dest IP was not selected" );
+    Test::More::is( ConfigServer::Colors::enabled( ), 0, "NO_COLOR=1 turns colors off ( STDOUT )" );
+    Test::More::is( ConfigServer::Colors::enabled( \*STDERR ), 0, "NO_COLOR=1 turns colors off ( STDERR )" );
+
+    my $colors_off  = ConfigServer::Colors::colors( );
+    my @names_set   = grep { $colors_off->{$_} ne '' } keys %{$colors_off};
+
+    Test::More::is_deeply( \@names_set, [ ], "NO_COLOR=1 makes every color an empty str" );
+    Test::More::is(
+        scalar( keys %{$colors_off} ),
+        scalar( keys %{$colors_default} ),
+        "NO_COLOR=1 keeps the same color names",
+    );
+
+    note(
+        _note_field( 'NO_COLOR', $ENV{NO_COLOR} ) . "\n" .
+        _note_field( 'bluel', _esc_show( $colors_off->{bluel} ) ) . "\n" .
+        _note_field( 'Non-empty', @names_set ? join( ', ', sort @names_set ) : 'none' ) . "\n" .
+        " \n\n"
+    );
+}
+
+{
+    local $ENV{NO_COLOR} = '';
+    my $expect = -t STDERR ? 1 : 0;
+
+    Test::More::is(
+        ConfigServer::Colors::enabled( \*STDERR ),
+        $expect,
+        "NO_COLOR='' ( empty ) does not turn colors off",
+    );
+}
 
 # #
-#   LineFilter.t › Tests › Bad Dest IP
+#   Color.t › Tests › Not Terminal
 #   
-#   Rule with an invalid dest IP addr is rejected, and returns the
-#   right error.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22|d=not-an-ip",
-);
-
-Test::More::is( $rule, undef, "invalid dest IP returns no parsed rule" );
-Test::More::is( $err, "dest ip", "invalid dest IP reports its field" );
-
-# #
-#   LineFilter.t › Tests › Bad UID
+#   Pipes and files should not be detected as a terminal; colors 
+#   should be off.
 #   
-#   Rule with an invalid UID owner is rejected, and the right error
-#   is returned.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||u=root;test",
-);
-
-Test::More::is( $rule, undef, "invalid UID owner returns no parsed rule" );
-Test::More::is( $err, "owner", "invalid UID owner reports its field" );
-
-# #
-#   LineFilter.t › Tests › Bad GID
+#   This functionality is for outputs such as cron mail and control
+#   web panel (CWP)
 #   
-#   Rule with an invalid GID owner is rejected, and returns the right
-#   error.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||g=root;test",
-);
-
-Test::More::is( $rule, undef, "invalid GID owner returns no parsed rule" );
-Test::More::is( $err, "owner", "invalid GID owner reports its field" );
-
-# #
-#   LineFilter.t › Tests › Port Out Of Range
+#   CWP's web interface shows a textfield which prints output that
+#   comes from CSF itself. Prior to the Colors package; output would
+#   also contain ansi colors codes; which is not what we want.
 #   
-#   Rule with an out of range dest port is rejected, and returns the
-#   right error.
+#   The env var NO_COLOR allows us to strip colors from output before
+#   being sent to the user.
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=70000|s=192.0.2.10",
-);
+{
+    local $ENV{NO_COLOR};
+    delete $ENV{NO_COLOR};
 
-Test::More::is( $rule, undef, "invalid port returns no parsed rule" );
-Test::More::is( $err, "port", "invalid port reports its field" );
+    pipe( my $PIPE_R, my $PIPE_W ) or die "Unable to create pipe: $!";
+    Test::More::is( ConfigServer::Colors::enabled( $PIPE_W ), 0, "pipe is not a terminal; colors off" );
+
+    my $colors_pipe = ConfigServer::Colors::colors( $PIPE_W );
+    my @names_set   = grep { $colors_pipe->{$_} ne '' } keys %{$colors_pipe};
+
+    Test::More::is_deeply( \@names_set, [ ], "pipe makes every color an empty str" );
+
+    close( $PIPE_R );
+    close( $PIPE_W );
+
+    open( my $FILE, '+>', undef ) or die "Unable to create temp file: $!";
+    Test::More::is( ConfigServer::Colors::enabled( $FILE ), 0, "file is not a terminal; colors off" );
+    close( $FILE );
+
+    my $stdout_tty = -t STDOUT ? 1 : 0;
+    Test::More::is( ConfigServer::Colors::enabled( ), $stdout_tty, "default handle is STDOUT" );
+
+    note(
+        _note_field( 'STDOUT tty', $stdout_tty ? 'Yes' : 'No' ) . "\n" .
+        _note_field( 'enabled( )', ConfigServer::Colors::enabled( ) ) . "\n" .
+        " \n\n"
+    );
+}
 
 # #
-#   LineFilter.t › Tests › Invalid Input
+#   Color.t › Tests › Terminal
 #   
-#   Undef, empty, and ref inputs rejected, returns correct error for
-#   each type.
+#   In terminal, colors are on and all values have escape codes.
+#   Skipped when no terminal is detected (cron/mail, cwp).
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule( undef );
+SKIP:
+{
+    local $ENV{NO_COLOR};
+    delete $ENV{NO_COLOR};
 
-Test::More::is( $rule, undef, "undef input returns no parsed rule" );
-Test::More::is( $err, "rule", "undef input reports the rule field" );
+    my $tty = _tty_handle( );
+    Test::More::skip( "no terminal available", 5 )
+        if !$tty;
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule( "" );
+    Test::More::is( ConfigServer::Colors::enabled( $tty ), 1, "terminal turns colors on" );
 
-Test::More::is( $rule, undef, "empty input returns no parsed rule" );
-Test::More::is( $err, "rule", "empty input reports the rule field" );
+    my $colors_on   = ConfigServer::Colors::colors( $tty );
+    my @names_bad   = grep { $colors_on->{$_} !~ /\A\e\[[0-9;]+m\z/ } keys %{$colors_on};
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule( [] );
+    Test::More::is_deeply( \@names_bad, [ ], "every color is an escape code on a terminal" );
+    Test::More::is( $colors_on->{end},      "\e[0m", "end is the reset code" );
+    Test::More::is( $colors_on->{bluel},    "\e[38;5;39m", "bluel has the expected code" );
+    Test::More::is( $colors_on->{bgInfo},   "\e[1;38;5;15;48;5;27m", "bgInfo has the expected code" );
 
-Test::More::is( $rule, undef, "ref input returns no parsed rule" );
-Test::More::is( $err, "rule", "ref input reports the rule field" );
+    note(
+        _note_field( 'end', _esc_show( $colors_on->{end} ) ) . "\n" .
+        _note_field( 'bluel', _esc_show( $colors_on->{bluel} ) ) . "\n" .
+        _note_field( 'bgInfo', _esc_show( $colors_on->{bgInfo} ) ) . "\n" .
+        _note_field( 'Bad', @names_bad ? join( ', ', sort @names_bad ) : 'none' ) . "\n" .
+        " \n\n"
+    );
+}
 
 # #
-#   LineFilter.t › Tests › Normalize / Uppercase / Line Endings
+#   Color.t › Tests › Return a Copy
 #   
-#   Uppercase rules normalized to lowercase, and remove trailing line
-#   endings without errors.
+#   Changing returned hash must NOT change the next call
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "TCP|IN|D=443|S=192.0.2.10\r\n",
-);
+{
+    my $first           = ConfigServer::Colors::colors( );
+    $first->{bluel}     = 'changed';
+    delete $first->{end};
 
-Test::More::is( $err, undef, "uppercase rule has no err" );
-Test::More::is(
-    $rule->{line},
-    "tcp|in|d=443|s=192.0.2.10",
-    "rule was lowercased and line endings were removed",
-);
+    my $second          = ConfigServer::Colors::colors( );
+    Test::More::isnt( $second->{bluel},         'changed', "changing a returned value does not change the table" );
+    Test::More::ok( exists( $second->{end} ),   "deleting a returned name does not change the table" );
+}
 
 # #
-#   LineFilter.t › Tests › Legacy Colon Separated Format
+#   Color.t › Tests › No Warnings
 #   
-#   Process legacy colon separated rules, which convert to pipe
-#   separated fields, and src ipv4 addr is parsed without errors.
+#   Colors subroutines enabled() and colors() run without warnings/
+#   errors, even with the handle being undef
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp:in:d=443:s=192.0.2.10",
-);
+{
+    my ( $res, $err, $warn ) = _runsub( sub { ConfigServer::Colors::colors( undef ) } );
+    Test::More::is( ref( $res ),    'HASH', "colors( undef ) returns a hashref" );
+    Test::More::is( $err, '',       "colors( undef ) has no err" );
+    Test::More::is( $warn, '',      "colors( undef ) has no warnings" );
 
-Test::More::is( $err, undef, "colon separated rule has no err" );
-Test::More::is(
-    $rule->{line},
-    "tcp|in|d=443|s=192.0.2.10",
-    "colon separated rule was converted to pipe separated fields",
-);
-Test::More::is( $rule->{sip}, "-s 192.0.2.10", "colon separated src IP was parsed" );
+    ( $res, $err, $warn ) = _runsub( sub { ConfigServer::Colors::enabled( undef ) } );
+    Test::More::like( $res,         qr/\A[01]\z/, "enabled( undef ) returns 0 or 1" );
+    Test::More::is( $warn, '',      "enabled( undef ) has no warnings" );
+}
 
 # #
-#   LineFilter.t › Tests › Parse UDP
+#   Color.t › Tests › No Dependencies
 #   
-#   Valid outbound UDP rule correctly parses protocol, direction, 
-#   dest port, and dest ipv4 without errors.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "udp|out|d=53|d=198.51.100.53",
-);
-
-Test::More::is( $err, undef, "valid UDP rule has no err" );
-Test::More::is( $rule->{protocol}, "-p udp", "UDP protocol was parsed" );
-Test::More::is( $rule->{inout}, "out", "output direction was parsed" );
-Test::More::is( $rule->{dport}, "--dport 53", "UDP dest port was parsed" );
-Test::More::is(
-    $rule->{dip},
-    "-d 198.51.100.53",
-    "UDP dest IPv4 addr was parsed",
-);
-
-# #
-#   LineFilter.t › Tests › Parse ICMP
+#   Colors should NOT load other ConfigServer modules. Logger loads
+#   DebugLocal, and both use Colors. 
 #   
-#   Valid inbound ICMP rule parses protocol, converts dest port field
-#   to ICMP type without errors.
+#   Avoid an endless loop. (Circular Module Dependencies)
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "icmp|in|d=8|s=192.0.2.10",
-);
+{
+    my @modules_other = grep { $_ ne RUNTIME_MODULE() } @modules_csf;
+    Test::More::is_deeply( \@modules_other, [ ], "Detect circular module dependencies; Colors loads no other ConfigServer modules" );
 
-Test::More::is( $err, undef, "valid ICMP rule has no err" );
-Test::More::is( $rule->{protocol}, "-p icmp", "ICMP protocol was parsed" );
-Test::More::is( $rule->{dport}, "--icmp-type 8", "ICMP type was parsed" );
+    note(
+        _note_field( 'Loaded', join( ', ', @modules_csf ) ) . "\n" .
+        " \n\n"
+    );
+}
 
 # #
-#   LineFilter.t › Tests › Parse Multiport
+#   Color.t › Tests › Callers Use Known Names
 #   
-#   Valid TCP multiport rule parses multiple dest ports, generates
-#   expected multiport expression.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=80,443|s=192.0.2.10",
-);
-
-Test::More::is( $err, undef, "valid multiport rule has no err" );
-Test::More::is(
-    $rule->{dport},
-    "-m multiport --dport 80,443",
-    "dest multiport expression was parsed",
-);
-
-# #
-#   LineFilter.t › Tests › Parse Src Ports
+#   Scan the entirety of CSF for $C{name}, make sure every name is
+#   in the color table. 
 #   
-#   Valid outbound TCP rule parses the src port range and dest ipv4
-#   addr without errors.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|s=1024:65535|d=198.51.100.20",
-);
-
-Test::More::is( $err, undef, "valid src port rule has no err" );
-Test::More::is(
-    $rule->{sport},
-    "--sport 1024:65535",
-    "src port range was parsed",
-);
-Test::More::is(
-    $rule->{dip},
-    "-d 198.51.100.20",
-    "dest IP following a src port was parsed",
-);
-
-# #
-#   LineFilter.t › Tests › Parse IPv6
+#   This ensures we catch typos, like when I can't spell 'fucsia'.
 #   
-#   Valid inbound TCP rule parses src ipv6 addr, identifies the
-#   addr family as ipv6 without errors.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=443|s=2001:db8::10",
-);
-
-Test::More::is( $err, undef, "valid ipv6 rule has no err" );
-Test::More::is( $rule->{iptype}, 6, "IPv6 addr reports addr family 6" );
-Test::More::is( $rule->{sip}, "-s 2001:db8::10", "src ipv6 addr was parsed" );
-
-# #
-#   LineFilter.t › Tests › Reject Invalid Src IP
+#   Also detects names that were renamed (eg: reset => end).
 #   
-#   Rule which has an invalid src IP is rejected, the right error
-#   is returned.
+#   Only files that load ConfigServer::Colors are checked; files
+#   with their own %C table (eg: these tests), are skipped.
 # #
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=443|s=not-an-ip",
-);
+{
+    my $base_dir    = $runtime eq "installed" ? "/usr/local/csf" : "$FindBin::Bin/../src";
+    my $lib_dir     = $runtime eq "installed" ? "/usr/local/csf/lib" : "$FindBin::Bin/../src";
+    my @files       = (
+        glob( "$lib_dir/ConfigServer/*.pm" ),
+        $runtime eq "installed"
+            ? ( glob( "$base_dir/bin/*.pl" ), "/etc/cron.daily/csget" )
+            : ( glob( "$base_dir/*.pl" ) ),
+    );
 
-Test::More::is( $rule, undef, "invalid src IP returns no parsed rule" );
-Test::More::is( $err, "src ip", "invalid src IP reports its field" );
+    my %names_unknown;
+    my $files_checked_i = 0;
 
-# #
-#   LineFilter.t › Tests › Reject Empty UID Fields
-#   
-#   Rule with an empty UID owner field is rejected, correct error is
-#   returned.
-# #
+    for my $file ( @files )
+    {
+        next
+            if !-f $file;
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||u=",
-);
+        open( my $IN, '<', $file ) or next;
+        my $text = do { local $/; <$IN> };
+        close( $IN );
 
-Test::More::is( $rule, undef, "empty UID owner returns no parsed rule" );
-Test::More::is( $err, "owner", "empty UID owner reports its field" );
+        next
+            if $text !~ /ConfigServer::Colors::colors/;
 
-# #
-#   LineFilter.t › Tests › Reject Empty GID Fields
-#   
-#   Rule with an empty GID owner field is rejected, correct error is
-#   returned.
-# #
+        $files_checked_i++;
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22||g=",
-);
+        while ( $text =~ /\$C\{\s*([A-Za-z0-9_]+)\s*\}/g )
+        {
+            my $name = $1;
+            ( my $short = $file ) =~ s{\A.*/}{};
 
-Test::More::is( $rule, undef, "empty GID owner returns no parsed rule" );
-Test::More::is( $err, "owner", "empty GID owner reports its field" );
+            $names_unknown{ "$short: $name" }++
+                if !exists( $colors_default->{$name} );
+        }
+    }
 
-# #
-#   LineFilter.t › Tests › Owner Validation before IP
-#   
-#   Owner validation takes priority over IP validation, reports the
-#   invalid owner when both fields are invalid.
-# #
+    Test::More::ok( $files_checked_i > 0, "found CSF files that use ConfigServer::Colors" );
+    Test::More::is_deeply( [ sort keys %names_unknown ], [ ], "every \$C{name} used in CSF exists in the table" );
 
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|out|d=22|d=not-an-ip|u=root;test",
-);
-
-Test::More::is( $rule, undef, "rule with invalid IP and owner was rejected" );
-Test::More::is(
-    $err,
-    "owner",
-    "invalid owner was reported before the unused invalid IP",
-);
+    note(
+        _note_field( 'Files', "$files_checked_i checked" ) . "\n" .
+        _note_field( 'Unknown', %names_unknown ? join( "\n", sort keys %names_unknown ) : 'none' ) . "\n" .
+        " \n\n"
+    );
+}
 
 # #
-#   LineFilter.t › Tests › Parse Independent Rules
-#   
-#   UID and GID values from previous processed rules are not carried
-#   over to the next rule.
-# #
-
-( $rule, $err ) = ConfigServer::LineFilter::parse_advanced_rule(
-    "tcp|in|d=443|s=192.0.2.10",
-);
-
-Test::More::is( $err, undef, "rule after owner tests has no err" );
-Test::More::is( $rule->{uid}, undef, "UID state did not leak from an earlier rule" );
-Test::More::is( $rule->{gid}, undef, "GID state did not leak from an earlier rule" );
-
-# #
-#   LineFilter.t › Core › Summary (Output)
+#   Color.t › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -936,7 +915,7 @@ Test::More::is( $rule->{gid}, undef, "GID state did not leak from an earlier rul
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   LineFilter.t › Core › Text Colors
+#   Color.t › Core › Text Colors
 #   
 #   Windows does not use the same terminal text colors as Linux, and
 #   on windows, these can screw up.

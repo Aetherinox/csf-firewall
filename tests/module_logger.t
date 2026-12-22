@@ -34,7 +34,7 @@
 #   
 #   INSTALL:
 #       Save this file in the git repo:
-#           ./tests/Logger.t
+#           ./tests/module_logger.t
 #   
 #       Run the USAGE commands below from the root of the git repo.
 #   
@@ -47,11 +47,11 @@
 #           sudo perl -I. -c ConfigServer/Logger.pm
 #   
 #       -   Run test suite:
-#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/Logger.t
-#                       sudo env CSF_SOURCE=installed prove --color -v tests/Logger.t
+#           Linux       sudo env CSF_SOURCE=source prove --color -v tests/module_logger.t
+#                       sudo env CSF_SOURCE=installed prove --color -v tests/module_logger.t
 #   
-#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/Logger.t
-#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/Logger.t
+#           Windows     CMD: set "CSF_SOURCE=source" && prove --color -v tests/module_logger.t
+#                       PS: $env:CSF_SOURCE = "source"; prove --color -v tests/module_logger.t
 #   
 #   
 #   MODULES:
