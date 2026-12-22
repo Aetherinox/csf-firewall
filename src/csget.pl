@@ -1679,14 +1679,25 @@ foreach my $server ( @downloadservers )
             my $file_ver_current    = "${version_file}";            # /etc/csf/version.txt
             my $file_ver_remote     = $versions{ $version };        # /var/lib/configserver/csf.txt
 
-            if ( -r $file_ver_current )
+            if ( $version ne "/csf/version.txt" )
+            {
+                # only csf has local version file to compare against
+            }
+            elsif ( $get_status != 0 )
+            {
+                log_dbg( "[WARN]: Skipping version compare; no valid version downloaded for [ $C{yellowl}\"$version\"$C{greym} ]" );
+            }
+            elsif ( -r $file_ver_current )
             {
                 log_dbg( "[INFO]: File [ $C{bluel}\"$file_ver_current\"$C{greym} ] is readable" );
 
-                my $ver_current     = version_read( $file_ver_current );
-                my $ver_remote      = version_read( $file_ver_remote );
+                my ( $ver_current, $ver_remote ) = eval { ( version_read( $file_ver_current ), version_read( $file_ver_remote ) ) };
 
-                if ( version_is_newer( $ver_remote, $ver_current ) )
+                if ( !defined( $ver_remote ) )
+                {
+                    log_dbg( "[FAIL]: Could not read versions to compare: [ $C{redl}\"$@\"$C{greym} ]" );
+                }
+                elsif ( version_is_newer( $ver_remote, $ver_current ) )
                 {
                     log_dbg( "[PASS]: Update available! Current Version [ $C{greenl}\"$ver_current\"$C{greym} ] | Newest Version [ $C{greenl}\"$ver_remote\"$C{greym} ]" );
                 }
