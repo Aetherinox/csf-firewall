@@ -498,6 +498,44 @@ sub version_read
 }
 
 # #
+#   Run › Command without Shell
+#   
+#   Run command w/o shell. Send stdout / stderr to files.
+#   The url (and license in it) is passed as a single arg; quotes or
+#   ';' in csf.conf values can't run shell cmds.
+#   
+#   @params     out         str         File for stdout
+#               err         str         File for stderr
+#               append      int         Append status
+#                                           1           append
+#                                           0           overwrite
+#               cmd         list        Cmd and args
+#   @return     raw         int         Raw status, same as system( )
+#                                           -1          fork failed
+# #
+
+sub exec_noshell
+{
+    my ( $out, $err, $append, @cmd ) = @_;
+
+    my $pid = fork( );
+    return -1
+        if !defined( $pid );
+
+    if ( $pid == 0 )
+    {
+        my $mode = $append ? '>>' : '>';
+        open( STDOUT, $mode, $out ) or POSIX::_exit( 127 );
+        open( STDERR, $mode, $err ) or POSIX::_exit( 127 );
+
+        exec { $cmd[ 0 ] } @cmd or POSIX::_exit( 127 );
+    }
+
+    waitpid( $pid, 0 );
+    return $?;
+}
+
+# #
 #   Get CSGet Process PIDs
 #   
 #   @usage          fetch_csget_pids()
@@ -1422,11 +1460,11 @@ foreach my $server ( @downloadservers )
                 #   GET prints to stdout; redirect stdout -> file, stderr -> .error
                 # #
             
-                my $cmdline = "$get_cmd '$url' > $versions{ $version } 2> $versions{ $version }.error";
-                log_dbg( "[INFO]: Download file using [ $C{bluel}\"$get_method\"$C{greym} ] with cmd [ $C{bluel}\"$cmdline\"$C{greym} ]" );
+                my @cmd     = ( split( ' ', $get_cmd ), $url );
+                log_dbg( "[INFO]: Download file using [ $C{bluel}\"$get_method\"$C{greym} ] with cmd [ $C{bluel}\"$get_cmd <url>\"$C{greym} ]" );
 
-                my $raw     = system( $cmdline );           # Raw return from system()
-                my $exit    = $raw >> 8;                    # Real exit code from raw return; shift right 8 bytes
+                my $raw     = exec_noshell( $versions{ $version }, "$versions{ $version }.error", 0, @cmd );
+                my $exit    = $raw == -1 ? 1 : $raw >> 8;   # Real exit code; -1 = fork failed
 
                 log_dbg( "[INFO]: Download with [ $C{bluel}\"$get_method\"$C{greym} ] returned raw response [ $C{bluel}\"$raw\"$C{greym} ]; exit = [ $C{bluel}\"$exit\"$C{greym} ]" );
 
@@ -1562,11 +1600,20 @@ foreach my $server ( @downloadservers )
             {
                 if ( $get_bin ne "" )
                 {
-                    open ( my $ERROR, ">", $versions{ $version }.".error" );
-                    log_daemon( "[FAIL]: [ \"$get_method\" ]: $server$version - $status_text ($get_status)", $ERROR );
-                    close ( $ERROR );
+                    my $err_msg = "[FAIL]: [ \"$get_method\" ]: $server$version - $status_text ($get_status)";
+                    if ( open( my $ERROR, ">>", $versions{ $version }.".error" ) )
+                    {
+                        print $ERROR secret_redact( $err_msg ) . "\n";
+                        close( $ERROR );
+                    }
 
-                    my $GETstatus = system( "$get_bin $server$version >> $versions{ $version }".".error" );
+                    log_daemon( $err_msg );
+
+                    # runs if curl/wget fail; used for logging only
+                    my $retry_raw   = exec_noshell( "$versions{ $version }.error", "$versions{ $version }.error", 1, split( ' ', $get_bin ), "$server$version" );
+                    my $retry_exit  = $retry_raw == -1 ? 1 : $retry_raw >> 8;
+
+                    log_dbg( "[INFO]: Fallback [ $C{bluel}\"GET\"$C{greym} ] for [ $C{bluel}\"$server$version\"$C{greym} ] exit = [ $C{bluel}\"$retry_exit\"$C{greym} ]" );
                 }
                 else
                 {
