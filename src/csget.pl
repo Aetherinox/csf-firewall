@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.20.2026
+#   @updated            12.21.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -1283,9 +1283,14 @@ elsif ( -e "/usr/bin/GET" )
 }
 else
 {
-    open( my $ERROR, ">", "/var/lib/configserver/error" );
-    log_daemon( "[FAIL]: No download tool found: curl, wget, or get", $ERROR );
-    close( $ERROR );
+    my $err_msg = "[FAIL]: No download tool found: curl, wget, or get";
+    if ( open( my $ERROR, ">", "/var/lib/configserver/error" ) )
+    {
+        print $ERROR secret_redact( $err_msg ) . "\n";
+        close( $ERROR );
+    }
+
+    log_daemon( $err_msg );
     exit 1;
 }
 
@@ -1619,9 +1624,14 @@ foreach my $server ( @downloadservers )
                 }
                 else
                 {
-                    open ( my $ERROR, ">", $versions{ $version }.".error" );
-                    log_daemon( "[FAIL]: [ $C{redl}\"$get_method\"$C{greym} ]: Failed to retrieve latest version from ConfigServer: $status_text ($get_status)", $ERROR );
-                    close ( $ERROR );
+                    my $err_msg = "[FAIL]: [ $C{redl}\"$get_method\"$C{greym} ]: Failed to retrieve latest version from ConfigServer: $status_text ($get_status)";
+                    if ( open( my $ERROR, ">>", $versions{ $version }.".error" ) )
+                    {
+                        print $ERROR secret_redact( $err_msg ) . "\n";
+                        close( $ERROR );
+                    }
+
+                    log_daemon( $err_msg );
                 }
             }
             else
