@@ -138,7 +138,7 @@ opt_usage( )
     printf "  ${bluel}${APP_NAME}${end}\n" 1>&2
     printf "  ${greym}${APP_DESC}${end}\n" 1>&2
     printf "  ${greyd}version:${end} ${greyd}$APP_VERSION${end}\n" 1>&2
-    printf "  ${magental}${app_file_this}${end} ${greyd}[ ${greym}--detect${greyd} | ${greym}--dryrun${greyd} | ${greym}--logs-local${greyd} | ${greym}--version${greyd} | ${greym}--help ${greyd}]${end}" 1>&2
+    printf "  ${magental}${app_file_this}${end} ${greyd}[ ${greym}--detect${greyd} | ${greym}--dryrun${greyd} | ${greym}--verbose${greyd} | ${greym}--logs-local${greyd} | ${greym}--version${greyd} | ${greym}--help ${greyd}]${end}" 1>&2
     echo
     echo
     printf '   %-5s %-40s\n' "${greyd}Syntax:${end}" "" 1>&2
@@ -153,7 +153,7 @@ opt_usage( )
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--dryrun${yellowd} ${end}" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--logs-local${yellowd} ${end}" 1>&2
     printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--version${yellowd} ${end}" 1>&2
-    printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--help${greyd} | ${greym}-h${greyd} | ${greym}/?${end}" 1>&2
+    printf '   %-5s %-30s %-40s\n' "    " "${greyd}${end}                  " "${magental}${app_file_this}${end} ${greym}--help${greyd} | ${greym}-h${greyd} | ${greym}?${greyd} | ${greym}/?${end}" 1>&2
     echo
     printf '   %-5s %-40s\n' "${greyd}Flags:${end}" "" 1>&2
     printf '   %-5s %-81s %-40s\n' "    " "${blued}-D${greyd},${blued}  --detect ${yellowd}${end}                   " "no install; shows installer script that will run. ${navy}<default> ${peach}${argDetect:-"disabled"} ${end}" 1>&2
@@ -183,6 +183,9 @@ while [ "$#" -gt 0 ]; do
     #   Accept words like 'yes', 'true', 'no' as values for each
     #   bool option.
     #   
+    #       true        1, true, TRUE, yes, YES, y, Y, on, ON
+    #       false       0, false, FALSE, no, NO, n, N, off, OFF
+    #   
     #   @eg     sudo sh install.sh --verbose                enable verbose
     #           sudo sh install.sh --verbose=yes            enable verbose
     #           sudo sh install.sh --verbose=false          disable verbose
@@ -191,7 +194,7 @@ while [ "$#" -gt 0 ]; do
 
     case "$1" in
         -x=*|--debug=*|--dev=*|\
-        -d=*|--dryrun=*|\
+        -d=*|--dryrun=*|--dry-run=*|\
         -V=*|--verbose=*|\
         -D=*|--detect=*|\
         -l=*|--legacy=*|\
@@ -200,11 +203,11 @@ while [ "$#" -gt 0 ]; do
             _arg_value="${1#*=}"
 
             case "${_arg_value}" in
-                1|true|TRUE|yes|YES|on|ON)
+                1|true|TRUE|yes|YES|y|Y|on|ON)
                     _arg_value="true"
                     ;;
 
-                0|false|FALSE|no|NO|off|OFF)
+                0|false|FALSE|no|NO|n|N|off|OFF)
                     _arg_value="false"
                     ;;
 
@@ -227,7 +230,7 @@ while [ "$#" -gt 0 ]; do
             argDebug="${_arg_value}"
             ;;
 
-        -d|--dryrun)
+        -d|--dryrun|--dry-run)
             argDryrun="${_arg_value}"
             ;;
 
@@ -261,7 +264,7 @@ while [ "$#" -gt 0 ]; do
             exit 0
             ;;
 
-        -h|--help|\?)
+        -h|--help|\?|/\?)
             opt_usage
             exit 0
             ;;
