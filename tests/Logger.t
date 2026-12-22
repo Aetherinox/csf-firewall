@@ -115,6 +115,42 @@ use utf8;
 # #
 #   Define › Constants
 #   
+#   TESTS_DEBUG_LEVEL
+#       Enables detailed STDERR outputs for tests.
+#       DEBUG constant accepts value from 0 to 5:
+#           0       Normal logs
+#           1       Normal debug logs
+#           2       Verbose debug logs
+#           3       Trace debug logs
+#           4       Prolix debug logs
+#           5       Specialized logs
+#   
+#   RUNTIME_ENV
+#       Env var used to select which CSF files are tested:
+#           source, src, local      Test files from the repo ./src dir
+#           installed, install      Test installed files ( RUNTIME_INSTALLED )
+#   
+#   RUNTIME_FILE_ENV
+#       (Optional) Env var that forces a specific file path to test.
+#       Empty str when not used.
+#           Eg: sudo env CSF_LFD=/path/to/lfd prove --color -v tests/ApacheStatus.t
+#   
+#   RUNTIME_MODULE
+#       File being tested; path relative to the repo ./src dir.
+#           Eg: ConfigServer/Colors.pm
+#               lfd.pl
+#   
+#   RUNTIME_INSTALLED
+#       Path of the file being tested on an installed server.
+#           Eg: /usr/local/csf/lib/ConfigServer/Colors.pm
+#               /usr/sbin/lfd
+#   
+#   RUNTIME_PACKAGE
+#       Perl package name used for fully qualified subroutine name.
+#   
+#   RUNTIME_TEST
+#       Perl file to run tests.
+#   
 #   TESTS_KEEP_LOGS
 #       Determines if logs will remain in the /var/log folder after
 #       tests are completed.
@@ -166,49 +202,27 @@ use utf8;
 #   TESTS_LOG_TARGET_NORMAL
 #       Target used for 'normal' messages.
 #       All 'normal' logs sent to:      /var/log/lfd.log
-#   
-#   TESTS_DEBUG_LEVEL
-#       Enables detailed STDERR outputs for tests.
-#       DEBUG constant accepts value from 0 to 5:
-#           0       Normal logs
-#           1       Normal debug logs
-#           2       Verbose debug logs
-#           3       Trace debug logs
-#           4       Prolix debug logs
-#           5       Specialized logs
-#   
-#   RUNTIME_ENV
-#       Env var used to select which CSF modules are tested:
-#           source, src, local      Test modules from the repo ./src dir
-#           installed, install      Test modules from /usr/local/csf/lib
-#   
-#   RUNTIME_MODULE
-#       Module path used for file Perl loaded from %INC.
-#   
-#   RUNTIME_PACKAGE
-#       Perl package name used for fully qualified subroutine name.
-#   
-#   RUNTIME_TEST
-#       Perl file to run tests.
 # #
 
 use constant
 {
-    TESTS_KEEP_LOGS             => 0,
-    TESTS_CONFIG_FAKE           => 1,
-    TESTS_CONFIG_FAKE_DEBUG     => 2,
-    TESTS_TAG                   => "TEST",
-    TESTS_LOG_STATUS_INFO       => "info",
-    TESTS_LOG_STATUS_WARN       => "warn",
-    TESTS_LOG_STATUS_OK         => "ok",
-    TESTS_LOG_TARGET_ALL        => "all",
-    TESTS_LOG_TARGET_ROOT       => "root",
-    TESTS_LOG_TARGET_NORMAL     => "normal",
-    TESTS_DEBUG_LEVEL           => 0,
-    RUNTIME_ENV                 => "CSF_SOURCE",
-    RUNTIME_MODULE              => "ConfigServer/Logger.pm",
-    RUNTIME_PACKAGE             => "ConfigServer::Logger",
-    RUNTIME_TEST                => "Logger.t"
+    TESTS_DEBUG_LEVEL       => 0,
+    RUNTIME_ENV             => "CSF_SOURCE",
+    RUNTIME_FILE_ENV        => "",
+    RUNTIME_MODULE          => "ConfigServer/Logger.pm",
+    RUNTIME_INSTALLED       => "/usr/local/csf/lib/ConfigServer/Logger.pm",
+    RUNTIME_PACKAGE         => "ConfigServer::Logger",
+    RUNTIME_TEST            => "Logger.t",
+    TESTS_KEEP_LOGS         => 0,
+    TESTS_CONFIG_FAKE       => 1,
+    TESTS_CONFIG_FAKE_DEBUG => 2,
+    TESTS_TAG               => "TEST",
+    TESTS_LOG_STATUS_INFO   => "info",
+    TESTS_LOG_STATUS_WARN   => "warn",
+    TESTS_LOG_STATUS_OK     => "ok",
+    TESTS_LOG_TARGET_ALL    => "all",
+    TESTS_LOG_TARGET_ROOT   => "root",
+    TESTS_LOG_TARGET_NORMAL => "normal",
 };
 
 BEGIN
@@ -245,7 +259,7 @@ use constant TEST_MODULES => qw(
 
 BEGIN
 {
-    my $runtime = $ENV{ +RUNTIME_ENV() } // "source";
+    my $runtime = defined( $ENV{ +RUNTIME_ENV() } ) ? $ENV{ +RUNTIME_ENV() } : "source";
     if ( $runtime =~ /\A(?:source|src|local)\z/ )
     {
         $runtime = "source";
@@ -354,7 +368,12 @@ use constant
 # use ConfigServer::Config;
 
 # #
-#   ApacheStatus.t › Core › Colors
+#   Logger.t › Core › Colors
+#   
+#   Colors for test output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the test output does not
+#   depend on the module being tested, and is not turned off when
+#   prove captures STDOUT.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -379,9 +398,9 @@ my %C =
     bluel           => "\e[38;5;39m",
     bluem           => "\e[38;5;33m",
     blued           => "\e[38;5;25m",
-    fucsial         => "\e[38;5;211m",
-    fucsiam         => "\e[38;5;205m",
-    fucsiad         => "\e[38;5;197m",
+    fuchsial        => "\e[38;5;211m",
+    fuchsiam        => "\e[38;5;205m",
+    fuchsiad        => "\e[38;5;197m",
     orangel         => "\e[38;5;214m",
     orangem         => "\e[38;5;208m",
     oranged         => "\e[38;5;166m",
@@ -397,13 +416,15 @@ my %C =
     cyan            => "\e[38;5;6m",
     bgEnd           => "\e[49m",
     fgEnd           => "\e[39m",
-    bgVerbose       => "\e[1;38;5;15;48;5;125m",     # white on purple
-    bgDebug         => "\e[1;38;5;15;48;5;237m",     # white on dark grey
-    bgInfo          => "\e[1;38;5;15;48;5;27m",      # white on blue
-    bgOk            => "\e[1;38;5;15;48;5;64m",      # white on green
-    bgWarn          => "\e[1;38;5;16;48;5;214m",     # black on orange/yellow
-    bgDanger        => "\e[1;38;5;15;48;5;202m",     # white on orange-red
-    bgError         => "\e[1;38;5;15;48;5;160m",     # white on red
+    bgVerbose       => "\e[1;38;5;15;48;5;125m",    # white on purple
+    bgDebug         => "\e[1;38;5;15;48;5;237m",    # white on dark grey
+    bgInfo          => "\e[1;38;5;15;48;5;27m",     # white on blue
+    bgOk            => "\e[1;38;5;15;48;5;64m",     # white on green
+    bgWarn          => "\e[1;38;5;16;48;5;214m",    # black on orange/yellow
+    bgDanger        => "\e[1;38;5;15;48;5;202m",    # white on orange-red
+    bgError         => "\e[1;38;5;15;48;5;160m",    # white on red
+    bgBlueDark      => "\e[1;38;5;15;48;5;25m",     # white on dark blue
+    bgYellowDark    => "\e[1;38;5;15;48;5;172m",    # white on dark yellow/orange
 );
 
 # #
@@ -443,11 +464,24 @@ sub _note_field
 # #
 #   Logger.t › Helpers › Parsed Field
 #   
-#   Return a parsed field as text for test notes.
+#   Return parsed field as text for test notes.
+#   
+#   Return "undef" if result is NOT a hash or the field is undef.
+#   
+#   Eg:         my $parsed = {
+#                   addr_zone_cidr  => '192.0.2.0/24',
+#                   family          => 'ipv4',
+#               };
+#   
+#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
+#               my $family   = _parsed_field( $parsed, 'family' );
+#   
+#               # $complete has "192.0.2.0/24"
+#               # $family has "ipv4"
 #   
 #   @params     parsed          hashref     Parsed result
 #               field           str         Field name
-#   @return     value           str         Field value or undef label
+#   @return     value           str         Field value or "undef"
 # #
 
 sub _parsed_field
@@ -458,6 +492,34 @@ sub _parsed_field
         if ref( $parsed ) ne 'HASH' or !defined( $parsed->{$field} );
 
     return "$parsed->{$field}";
+}
+
+# #
+#   Logger.t › Helpers › Show Escapes
+#   
+#   Make escape codes show up in test notes, so that a note does not
+#   change the color of the terminal.
+#   
+#   @usage      _esc_show( "\e[38;5;39m" )
+#                   >   \e[38;5;39m
+#   
+#   @params     val             scalar      Text with esc codes
+#   @return                     str         Text with esc shown as '\e'
+# #
+
+sub _esc_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    return "''"
+        if $val eq '';
+
+    ( my $out = $val ) =~ s/\e/\\e/g;
+
+    return $out;
 }
 
 # #
@@ -646,42 +708,53 @@ else
 {
     my $config      = ConfigServer::Config->loadconfig();
     my %config      = $config->config();
-    $debug_config   = $config{DEBUG} // 0;
+    $debug_config   = defined( $config{DEBUG} ) ? $config{DEBUG} : 0;
 }
 
 # #
 #   Logger.t › Core › Module List
 #   
-#   Print full list of all CSF modules and paths.
+#   Print file being tested, and full list of all CSF modules and paths.
 #   
-#   @vars       $path_loaded        /tmp/csf/tests/../ConfigServer/Secrets.pm
-#               $path_full          /tmp/csf/ConfigServer/Secrets.pm
-#               $module             ConfigServer/Secrets.pm
+#   File being tested are picked in order:
+#       1.  RUNTIME_FILE_ENV        env var path (when set)
+#       2.  %INC                    path perl loaded module from
+#       3.  RUNTIME_INSTALLED       when testing installed instance
+#       4.  ./src/RUNTIME_MODULE    when testing repo source
+#   
+#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/Logger.pm
+#               $path_full          /tmp/csf/src/ConfigServer/Logger.pm
+#               $module             ConfigServer/Logger.pm
 # #
 
 print STDERR "\n";
 print STDERR "\n";
 print STDERR "  ", $C{greyd}, '-' x 140, "\n";
 
-my $runtime             = $ENV{ +RUNTIME_ENV() } // "source";
-my $module_path         = $INC{ +RUNTIME_MODULE() };
-my $module_path_full    = defined( $module_path )
-                            ? Cwd::abs_path( $module_path )
-                            : undef;
+my $runtime             = defined( $ENV{ +RUNTIME_ENV() } ) ? $ENV{ +RUNTIME_ENV() } : "source";
+my $module_path_env     = RUNTIME_FILE_ENV() ne '' ? $ENV{ +RUNTIME_FILE_ENV() } : undef;
+my $module_path         = ( defined( $module_path_env ) and $module_path_env ne '' )
+                            ? $module_path_env
+                            : defined( $INC{ +RUNTIME_MODULE() } )
+                                ? $INC{ +RUNTIME_MODULE() }
+                                : $runtime eq "installed"
+                                    ? RUNTIME_INSTALLED()
+                                    : "$FindBin::Bin/../src/" . RUNTIME_MODULE();
+my $module_path_full    = -e $module_path ? Cwd::abs_path( $module_path ) : undef;
 
 $module_path_full = $module_path
-    if !defined( $module_path_full ) and defined( $module_path );
+    if !defined( $module_path_full ) and -e $module_path;
 
-$module_path_full = "not loaded"
+$module_path_full = "not found [ $module_path ]"
     if !defined( $module_path_full );
 
 diag(
-    "$C{fucsial} [Runtime] " .
+    "$C{fuchsial} [Runtime] " .
     "$C{yellowm}Running tests on $C{greenl} [ $runtime ] $C{yellowm} instance$C{end}"
 );
 
 diag(
-    "$C{fucsial} [Module Path] " .
+    "$C{fuchsial} [Module Path] " .
     "$C{bluem}$module_path_full$C{end}"
 );
 
@@ -699,7 +772,7 @@ for my $module ( @modules_csf )
         if !defined( $path_full );
 
     diag(
-        "$C{fucsial} [Module] " .
+        "$C{fuchsial} [Module] " .
         "$C{yellowm}$module$C{greyl} => " .
         "$C{bluem}$path_full$C{end}"
     );
@@ -4896,7 +4969,9 @@ SKIP:
         binmode( $MESSENGER_TEST_LOG, ":raw" );
         local $/;
 
-        $msngr_saved_record = <$MESSENGER_TEST_LOG> // "";
+        $msngr_saved_record = <$MESSENGER_TEST_LOG>;
+
+        $msngr_saved_record = "" if !defined( $msngr_saved_record );
 
         close( $MESSENGER_TEST_LOG );
     }
@@ -5342,7 +5417,9 @@ SKIP:
         flock( $MESSENGER_LOG_TEST, Fcntl::LOCK_SH() );
         local $/;
 
-        $msngr_log_data = <$MESSENGER_LOG_TEST> // "";
+        $msngr_log_data = <$MESSENGER_LOG_TEST>;
+
+        $msngr_log_data = "" if !defined( $msngr_log_data );
 
         close( $MESSENGER_LOG_TEST );
     }
@@ -5417,7 +5494,7 @@ SKIP:
 #   
 #   @note       Test::More() => note() prefixes each diagnostic
 #               printed line with a pound symbol (#).
-#   
+#                   
 #               Using print() avoids this prefix in the summary.
 #               Do not use print() for diagnostic output while tests
 #               are running because the output order can change, 
@@ -5455,8 +5532,6 @@ my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
     "$clr_green$runtime$clr_end\n" .
     "   $clr_grey" . "Instance Path:                " .
     "$clr_green$module_path_full$clr_end\n" .
-    "   $clr_grey" . "Keep Test Logs:               " .
-    "$clr_blue" . ( TESTS_KEEP_LOGS ? "$C{greenl}Yes" : "$C{redl}No" ) . "$clr_end\n" .
     "   $clr_grey" . "Debug Level:                  " .
     "$clr_green" . TESTS_DEBUG_LEVEL . "$clr_end\n\n" .
     "   $clr_grey" . "Module File:                  " .
@@ -5477,6 +5552,8 @@ note( $summary );
 # #
 
 my $out_retention = "$clr_orange" . "Log Retention$clr_end\n";
+$out_retention .= "   $clr_grey" . "Keep Test Logs:               " .
+    "$clr_blue" . ( TESTS_KEEP_LOGS ? "$C{greenl}Yes" : "$C{redl}No" ) . "$clr_end\n";
 if ( !TESTS_KEEP_LOGS )
 {
     my $normal_deleted      = !-e $tests_log_normal     || unlink( $tests_log_normal );

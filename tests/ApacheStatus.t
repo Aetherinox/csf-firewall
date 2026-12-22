@@ -1,4 +1,4 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 # #
 #   @app                ConfigServer Security & Firewall (CSF)
 #                       Login Failure Daemon (LFD)
@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.07.2026
+#   @updated            12.22.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -39,8 +39,11 @@
 #   
 #   
 #   USAGE:
-#       -   Check test for syntax errors:
-#           sudo perl -I. -c tests/ApacheStatus.t
+#       -   Load module directly:
+#           sudo perl -I. ConfigServer/ApacheStatus.pm
+#   
+#       -   Check module for syntax errors:
+#           sudo perl -I. -c ConfigServer/ApacheStatus.pm
 #   
 #       -   Run test suite:
 #           Linux       sudo env CSF_SOURCE=source prove --color -v tests/ApacheStatus.t
@@ -94,14 +97,22 @@ use Fcntl qw( :DEFAULT :flock );
 #   RUNTIME_ENV
 #       Env var used to select which CSF files are tested:
 #           source, src, local      Test files from the repo ./src dir
-#           installed, install      Test files from /usr/local/csf/lib
-#                                   and /usr/sbin/lfd
+#           installed, install      Test installed files ( RUNTIME_INSTALLED )
 #   
-#   RUNTIME_LFD_ENV
-#       Env var to force a specific lfd file path.
+#   RUNTIME_FILE_ENV
+#       (Optional) Env var that forces a specific file path to test.
+#       Empty str when not used.
+#           Eg: sudo env CSF_LFD=/path/to/lfd prove --color -v tests/ApacheStatus.t
 #   
 #   RUNTIME_MODULE
-#       Script file tested subs copied from.
+#       File being tested; path relative to the repo ./src dir.
+#           Eg: ConfigServer/Colors.pm
+#               lfd.pl
+#   
+#   RUNTIME_INSTALLED
+#       Path of the file being tested on an installed server.
+#           Eg: /usr/local/csf/lib/ConfigServer/Colors.pm
+#               /usr/sbin/lfd
 #   
 #   RUNTIME_PACKAGE
 #       Perl package name used for fully qualified subroutine name.
@@ -118,18 +129,19 @@ use Fcntl qw( :DEFAULT :flock );
 
 use constant
 {
-    TESTS_DEBUG_LEVEL           => 0,
-    RUNTIME_ENV                 => "CSF_SOURCE",
-    RUNTIME_LFD_ENV             => "CSF_LFD",
-    RUNTIME_MODULE              => "lfd.pl",
-    RUNTIME_PACKAGE             => "main",
-    RUNTIME_TEST                => "ApacheStatus.t",
-    RUNTIME_APACHE_HOST         => "http://127.0.0.1",
-    RUNTIME_APACHE_PARAM_AUTO   => "auto",
-    RUNTIME_APACHE_KEY_TEST     => "csftestkeypp93dd83xsk2dy",
-    RUNTIME_CPANEL_KEY_FILE     => "/var/cpanel/whm_server_status_key",
-    RUNTIME_PANEL_DEFAULT       => "cpanel",
-    PT_APACHESTATUS             => "http://127.0.0.1/whm-server-status",
+    TESTS_DEBUG_LEVEL         => 0,
+    RUNTIME_ENV               => "CSF_SOURCE",
+    RUNTIME_FILE_ENV          => "CSF_LFD",
+    RUNTIME_MODULE            => "lfd.pl",
+    RUNTIME_INSTALLED         => "/usr/sbin/lfd",
+    RUNTIME_PACKAGE           => "main",
+    RUNTIME_TEST              => "ApacheStatus.t",
+    RUNTIME_APACHE_HOST       => "http://127.0.0.1",
+    RUNTIME_APACHE_PARAM_AUTO => "auto",
+    RUNTIME_APACHE_KEY_TEST   => "csftestkeypp93dd83xsk2dy",
+    RUNTIME_CPANEL_KEY_FILE   => "/var/cpanel/whm_server_status_key",
+    RUNTIME_PANEL_DEFAULT     => "cpanel",
+    PT_APACHESTATUS           => "http://127.0.0.1/whm-server-status",
 };
 
 BEGIN
@@ -255,6 +267,11 @@ BEGIN
 # #
 #   ApacheStatus.t › Core › Colors
 #   
+#   Colors for test output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the test output does not
+#   depend on the module being tested, and is not turned off when
+#   prove captures STDOUT.
+#   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
 
@@ -278,9 +295,9 @@ my %C =
     bluel           => "\e[38;5;39m",
     bluem           => "\e[38;5;33m",
     blued           => "\e[38;5;25m",
-    fucsial         => "\e[38;5;211m",
-    fucsiam         => "\e[38;5;205m",
-    fucsiad         => "\e[38;5;197m",
+    fuchsial        => "\e[38;5;211m",
+    fuchsiam        => "\e[38;5;205m",
+    fuchsiad        => "\e[38;5;197m",
     orangel         => "\e[38;5;214m",
     orangem         => "\e[38;5;208m",
     oranged         => "\e[38;5;166m",
@@ -296,13 +313,15 @@ my %C =
     cyan            => "\e[38;5;6m",
     bgEnd           => "\e[49m",
     fgEnd           => "\e[39m",
-    bgVerbose       => "\e[1;38;5;15;48;5;125m",     # white on purple
-    bgDebug         => "\e[1;38;5;15;48;5;237m",     # white on dark grey
-    bgInfo          => "\e[1;38;5;15;48;5;27m",      # white on blue
-    bgOk            => "\e[1;38;5;15;48;5;64m",      # white on green
-    bgWarn          => "\e[1;38;5;16;48;5;214m",     # black on orange/yellow
-    bgDanger        => "\e[1;38;5;15;48;5;202m",     # white on orange-red
-    bgError         => "\e[1;38;5;15;48;5;160m",     # white on red
+    bgVerbose       => "\e[1;38;5;15;48;5;125m",    # white on purple
+    bgDebug         => "\e[1;38;5;15;48;5;237m",    # white on dark grey
+    bgInfo          => "\e[1;38;5;15;48;5;27m",     # white on blue
+    bgOk            => "\e[1;38;5;15;48;5;64m",     # white on green
+    bgWarn          => "\e[1;38;5;16;48;5;214m",    # black on orange/yellow
+    bgDanger        => "\e[1;38;5;15;48;5;202m",    # white on orange-red
+    bgError         => "\e[1;38;5;15;48;5;160m",    # white on red
+    bgBlueDark      => "\e[1;38;5;15;48;5;25m",     # white on dark blue
+    bgYellowDark    => "\e[1;38;5;15;48;5;172m",    # white on dark yellow/orange
 );
 
 # #
@@ -342,12 +361,12 @@ our @LOGS;
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$url_input" ) );
-#               note( _note_field( 'Result', "$url_res" ) . " \n\n" );
+#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
+#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
-#   @eg         ok 13 - status path is replaced by the key
-#                   Input:      http://127.0.0.1/whm-server-status
-#                   URL:        http://127.0.0.1/REDACTED
+#   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
+#                   Input:    550e8400-e29b-41d4-a716-446655440000
+#                   Result:   [REDACTED] 
 #   
 #   @params     name            scalar      Field name
 #               value           scalar      Field value
@@ -362,7 +381,7 @@ sub _note_field
     $value      =~ s/\r\n?/\n/g;
     $value      =~ s/\n\z//;
 
-    my $prefix  = sprintf( '         %-10s', "$name:" );
+    my $prefix  = sprintf( '         %-12s', "$name:" );
     my $indent  = ' ' x length( $prefix );
 
     $value      =~ s/\n/\n$indent/g;
@@ -373,11 +392,24 @@ sub _note_field
 # #
 #   ApacheStatus.t › Helpers › Parsed Field
 #   
-#   Return a parsed field as text for test notes.
+#   Return parsed field as text for test notes.
+#   
+#   Return "undef" if result is NOT a hash or the field is undef.
+#   
+#   Eg:         my $parsed = {
+#                   addr_zone_cidr  => '192.0.2.0/24',
+#                   family          => 'ipv4',
+#               };
+#   
+#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
+#               my $family   = _parsed_field( $parsed, 'family' );
+#   
+#               # $complete has "192.0.2.0/24"
+#               # $family has "ipv4"
 #   
 #   @params     parsed          hashref     Parsed result
 #               field           str         Field name
-#   @return     value           str         Field value or undef label
+#   @return     value           str         Field value or "undef"
 # #
 
 sub _parsed_field
@@ -388,6 +420,34 @@ sub _parsed_field
         if ref( $parsed ) ne 'HASH' or !defined( $parsed->{$field} );
 
     return "$parsed->{$field}";
+}
+
+# #
+#   ApacheStatus.t › Helpers › Show Escapes
+#   
+#   Make escape codes show up in test notes, so that a note does not
+#   change the color of the terminal.
+#   
+#   @usage      _esc_show( "\e[38;5;39m" )
+#                   >   \e[38;5;39m
+#   
+#   @params     val             scalar      Text with esc codes
+#   @return                     str         Text with esc shown as '\e'
+# #
+
+sub _esc_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    return "''"
+        if $val eq '';
+
+    ( my $out = $val ) =~ s/\e/\\e/g;
+
+    return $out;
 }
 
 # #
@@ -495,11 +555,17 @@ sub _status_url
 # #
 #   ApacheStatus.t › Core › Module List
 #   
-#   Print full list of all CSF modules and paths.
+#   Print file being tested, and full list of all CSF modules and paths.
 #   
-#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/URLGet.pm
-#               $path_full          /tmp/csf/src/ConfigServer/URLGet.pm
-#               $module             ConfigServer/URLGet.pm
+#   File being tested are picked in order:
+#       1.  RUNTIME_FILE_ENV        env var path (when set)
+#       2.  %INC                    path perl loaded module from
+#       3.  RUNTIME_INSTALLED       when testing installed instance
+#       4.  ./src/RUNTIME_MODULE    when testing repo source
+#   
+#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/ApacheStatus.pm
+#               $path_full          /tmp/csf/src/ConfigServer/ApacheStatus.pm
+#               $module             ConfigServer/ApacheStatus.pm
 # #
 
 print STDERR "\n";
@@ -507,7 +573,14 @@ print STDERR "\n";
 print STDERR "  ", $C{greyd}, '-' x 140, "\n";
 
 my $runtime             = defined( $ENV{ +RUNTIME_ENV() } ) ? $ENV{ +RUNTIME_ENV() } : "source";
-my $module_path         = $ENV{ +RUNTIME_LFD_ENV() } || ( $runtime eq "installed" ? "/usr/sbin/lfd" : "$FindBin::Bin/../src/" . RUNTIME_MODULE( ) );
+my $module_path_env     = RUNTIME_FILE_ENV() ne '' ? $ENV{ +RUNTIME_FILE_ENV() } : undef;
+my $module_path         = ( defined( $module_path_env ) and $module_path_env ne '' )
+                            ? $module_path_env
+                            : defined( $INC{ +RUNTIME_MODULE() } )
+                                ? $INC{ +RUNTIME_MODULE() }
+                                : $runtime eq "installed"
+                                    ? RUNTIME_INSTALLED()
+                                    : "$FindBin::Bin/../src/" . RUNTIME_MODULE();
 my $module_path_full    = -e $module_path ? Cwd::abs_path( $module_path ) : undef;
 
 $module_path_full = $module_path
@@ -517,12 +590,12 @@ $module_path_full = "not found [ $module_path ]"
     if !defined( $module_path_full );
 
 diag(
-    "$C{fucsial} [Runtime] " .
+    "$C{fuchsial} [Runtime] " .
     "$C{yellowm}Running tests on $C{greenl} [ $runtime ] $C{yellowm} instance$C{end}"
 );
 
 diag(
-    "$C{fucsial} [Module Path] " .
+    "$C{fuchsial} [Module Path] " .
     "$C{bluem}$module_path_full$C{end}"
 );
 
@@ -540,7 +613,7 @@ for my $module ( @modules_csf )
         if !defined( $path_full );
 
     diag(
-        "$C{fucsial} [Module] " .
+        "$C{fuchsial} [Module] " .
         "$C{yellowm}$module$C{greyl} => " .
         "$C{bluem}$path_full$C{end}"
     );
@@ -554,7 +627,7 @@ for my $module ( @modules_csf )
 # #
 
 Test::More::ok( -r $module_path, "lfd file is readable [ $module_path_full ]" )
-    or BAIL_OUT( "Cannot read lfd file [ $module_path ]; set " . RUNTIME_LFD_ENV() . "=/path/to/lfd" );
+    or BAIL_OUT( "Cannot read lfd file [ $module_path ]; set " . RUNTIME_FILE_ENV() . "=/path/to/lfd" );
 
 my $lfd_src = do
 {
@@ -898,7 +971,7 @@ SKIP:
     Test::More::skip( "live tests need cpanel and root; cannot read " . RUNTIME_CPANEL_KEY_FILE, $live_tests )
         if !-r RUNTIME_CPANEL_KEY_FILE;
 
-    diag( "$C{fucsial} [Live] $C{yellowm}Testing real key against $C{bluem}" . PT_APACHESTATUS . "$C{end}" );
+    diag( "$C{fuchsial} [Live] $C{yellowm}Testing real key against $C{bluem}" . PT_APACHESTATUS . "$C{end}" );
 
     local $WHM_KEY_FILE = RUNTIME_CPANEL_KEY_FILE;
     local $codename     = RUNTIME_PANEL_DEFAULT;
@@ -952,10 +1025,11 @@ SKIP:
 #                   
 #               Using print() avoids this prefix in the summary.
 #               Do not use print() for diagnostic output while tests
-#               are running because the output order can change,
+#               are running because the output order can change, 
 #               screwing up what prints show where.
 #   
 #   @vars       $tests_i        arrayref    Num tests completed
+#                                                       197
 # #
 
 my $tests_i = Test::More->builder->current_test;

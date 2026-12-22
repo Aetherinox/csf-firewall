@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.07.2026
+#   @updated            12.22.2026
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -85,11 +85,6 @@ use utf8;
 # #
 #   Declare › Constants
 #   
-#   TESTS_NETIP_BUGFAIL
-#       Fail when installed Net::IP contains the zero address bug.
-#           0   Report bug without failing
-#           1   Fail test when bug is present
-#   
 #   TESTS_DEBUG_LEVEL
 #       Enables detailed STDERR outputs for tests.
 #       DEBUG constant accepts value from 0 to 5:
@@ -101,28 +96,47 @@ use utf8;
 #           5       Specialized logs
 #   
 #   RUNTIME_ENV
-#       Env var used to select which CSF modules are tested:
-#           source, src, local      Test modules from the repo ./src dir
-#           installed, install      Test modules from /usr/local/csf/lib
+#       Env var used to select which CSF files are tested:
+#           source, src, local      Test files from the repo ./src dir
+#           installed, install      Test installed files ( RUNTIME_INSTALLED )
+#   
+#   RUNTIME_FILE_ENV
+#       (Optional) Env var that forces a specific file path to test.
+#       Empty str when not used.
+#           Eg: sudo env CSF_LFD=/path/to/lfd prove --color -v tests/ApacheStatus.t
 #   
 #   RUNTIME_MODULE
-#       Module path used for file Perl loaded from %INC.
+#       File being tested; path relative to the repo ./src dir.
+#           Eg: ConfigServer/Colors.pm
+#               lfd.pl
+#   
+#   RUNTIME_INSTALLED
+#       Path of the file being tested on an installed server.
+#           Eg: /usr/local/csf/lib/ConfigServer/Colors.pm
+#               /usr/sbin/lfd
 #   
 #   RUNTIME_PACKAGE
 #       Perl package name used for fully qualified subroutine name.
 #   
 #   RUNTIME_TEST
 #       Perl file to run tests.
+#   
+#   TESTS_NETIP_BUGFAIL
+#       Fail when installed Net::IP contains the zero address bug.
+#           0   Report bug without failing
+#           1   Fail test when bug is present
 # #
 
 use constant
 {
-    TESTS_NETIP_BUGFAIL => 0,
     TESTS_DEBUG_LEVEL   => 2,
     RUNTIME_ENV         => "CSF_SOURCE",
+    RUNTIME_FILE_ENV    => "",
     RUNTIME_MODULE      => "ConfigServer/CheckIP.pm",
+    RUNTIME_INSTALLED   => "/usr/local/csf/lib/ConfigServer/CheckIP.pm",
     RUNTIME_PACKAGE     => "ConfigServer::CheckIP",
-    RUNTIME_TEST        => "CheckIP.t"
+    RUNTIME_TEST        => "CheckIP.t",
+    TESTS_NETIP_BUGFAIL => 0,
 };
 
 BEGIN
@@ -155,7 +169,7 @@ use constant TEST_MODULES => qw(
 
 BEGIN
 {
-    my $runtime = $ENV{ +RUNTIME_ENV() } // "source";
+    my $runtime = defined( $ENV{ +RUNTIME_ENV() } ) ? $ENV{ +RUNTIME_ENV() } : "source";
     if ( $runtime =~ /\A(?:source|src|local)\z/ )
     {
         $runtime = "source";
@@ -249,7 +263,12 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   ApacheStatus.t › Core › Colors
+#   CheckIP.t › Core › Colors
+#   
+#   Colors for test output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the test output does not
+#   depend on the module being tested, and is not turned off when
+#   prove captures STDOUT.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -274,9 +293,9 @@ my %C =
     bluel           => "\e[38;5;39m",
     bluem           => "\e[38;5;33m",
     blued           => "\e[38;5;25m",
-    fucsial         => "\e[38;5;211m",
-    fucsiam         => "\e[38;5;205m",
-    fucsiad         => "\e[38;5;197m",
+    fuchsial        => "\e[38;5;211m",
+    fuchsiam        => "\e[38;5;205m",
+    fuchsiad        => "\e[38;5;197m",
     orangel         => "\e[38;5;214m",
     orangem         => "\e[38;5;208m",
     oranged         => "\e[38;5;166m",
@@ -292,13 +311,15 @@ my %C =
     cyan            => "\e[38;5;6m",
     bgEnd           => "\e[49m",
     fgEnd           => "\e[39m",
-    bgVerbose       => "\e[1;38;5;15;48;5;125m",     # white on purple
-    bgDebug         => "\e[1;38;5;15;48;5;237m",     # white on dark grey
-    bgInfo          => "\e[1;38;5;15;48;5;27m",      # white on blue
-    bgOk            => "\e[1;38;5;15;48;5;64m",      # white on green
-    bgWarn          => "\e[1;38;5;16;48;5;214m",     # black on orange/yellow
-    bgDanger        => "\e[1;38;5;15;48;5;202m",     # white on orange-red
-    bgError         => "\e[1;38;5;15;48;5;160m",     # white on red
+    bgVerbose       => "\e[1;38;5;15;48;5;125m",    # white on purple
+    bgDebug         => "\e[1;38;5;15;48;5;237m",    # white on dark grey
+    bgInfo          => "\e[1;38;5;15;48;5;27m",     # white on blue
+    bgOk            => "\e[1;38;5;15;48;5;64m",     # white on green
+    bgWarn          => "\e[1;38;5;16;48;5;214m",    # black on orange/yellow
+    bgDanger        => "\e[1;38;5;15;48;5;202m",    # white on orange-red
+    bgError         => "\e[1;38;5;15;48;5;160m",    # white on red
+    bgBlueDark      => "\e[1;38;5;15;48;5;25m",     # white on dark blue
+    bgYellowDark    => "\e[1;38;5;15;48;5;172m",    # white on dark yellow/orange
 );
 
 # #
@@ -338,11 +359,24 @@ sub _note_field
 # #
 #   CheckIP.t › Helpers › Parsed Field
 #   
-#   Return a parsed field as text for test notes.
+#   Return parsed field as text for test notes.
+#   
+#   Return "undef" if result is NOT a hash or the field is undef.
+#   
+#   Eg:         my $parsed = {
+#                   addr_zone_cidr  => '192.0.2.0/24',
+#                   family          => 'ipv4',
+#               };
+#   
+#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
+#               my $family   = _parsed_field( $parsed, 'family' );
+#   
+#               # $complete has "192.0.2.0/24"
+#               # $family has "ipv4"
 #   
 #   @params     parsed          hashref     Parsed result
 #               field           str         Field name
-#   @return     value           str         Field value or undef label
+#   @return     value           str         Field value or "undef"
 # #
 
 sub _parsed_field
@@ -353,6 +387,34 @@ sub _parsed_field
         if ref( $parsed ) ne 'HASH' or !defined( $parsed->{$field} );
 
     return "$parsed->{$field}";
+}
+
+# #
+#   CheckIP.t › Helpers › Show Escapes
+#   
+#   Make escape codes show up in test notes, so that a note does not
+#   change the color of the terminal.
+#   
+#   @usage      _esc_show( "\e[38;5;39m" )
+#                   >   \e[38;5;39m
+#   
+#   @params     val             scalar      Text with esc codes
+#   @return                     str         Text with esc shown as '\e'
+# #
+
+sub _esc_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    return "''"
+        if $val eq '';
+
+    ( my $out = $val ) =~ s/\e/\\e/g;
+
+    return $out;
 }
 
 # #
@@ -395,10 +457,16 @@ sub _runsub
 # #
 #   CheckIP.t › Core › Module List
 #   
-#   Print full list of all CSF modules and paths.
+#   Print file being tested, and full list of all CSF modules and paths.
 #   
-#   @vars       $path_loaded        /tmp/csf/tests/../ConfigServer/CheckIP.pm
-#               $path_full          /tmp/csf/ConfigServer/CheckIP.pm
+#   File being tested are picked in order:
+#       1.  RUNTIME_FILE_ENV        env var path (when set)
+#       2.  %INC                    path perl loaded module from
+#       3.  RUNTIME_INSTALLED       when testing installed instance
+#       4.  ./src/RUNTIME_MODULE    when testing repo source
+#   
+#   @vars       $path_loaded        /tmp/csf/tests/../src/ConfigServer/CheckIP.pm
+#               $path_full          /tmp/csf/src/ConfigServer/CheckIP.pm
 #               $module             ConfigServer/CheckIP.pm
 # #
 
@@ -406,25 +474,30 @@ print STDERR "\n";
 print STDERR "\n";
 print STDERR "  ", $C{greyd}, '-' x 140, "\n";
 
-my $runtime             = $ENV{ +RUNTIME_ENV() } // "source";
-my $module_path         = $INC{ +RUNTIME_MODULE() };
-my $module_path_full    = defined( $module_path )
-                            ? Cwd::abs_path( $module_path )
-                            : undef;
+my $runtime             = defined( $ENV{ +RUNTIME_ENV() } ) ? $ENV{ +RUNTIME_ENV() } : "source";
+my $module_path_env     = RUNTIME_FILE_ENV() ne '' ? $ENV{ +RUNTIME_FILE_ENV() } : undef;
+my $module_path         = ( defined( $module_path_env ) and $module_path_env ne '' )
+                            ? $module_path_env
+                            : defined( $INC{ +RUNTIME_MODULE() } )
+                                ? $INC{ +RUNTIME_MODULE() }
+                                : $runtime eq "installed"
+                                    ? RUNTIME_INSTALLED()
+                                    : "$FindBin::Bin/../src/" . RUNTIME_MODULE();
+my $module_path_full    = -e $module_path ? Cwd::abs_path( $module_path ) : undef;
 
 $module_path_full = $module_path
-    if !defined( $module_path_full ) and defined( $module_path );
+    if !defined( $module_path_full ) and -e $module_path;
 
-$module_path_full = "not loaded"
+$module_path_full = "not found [ $module_path ]"
     if !defined( $module_path_full );
 
 diag(
-    "$C{fucsial} [Runtime] " .
+    "$C{fuchsial} [Runtime] " .
     "$C{yellowm}Running tests on $C{greenl} [ $runtime ] $C{yellowm} instance$C{end}"
 );
 
 diag(
-    "$C{fucsial} [Module Path] " .
+    "$C{fuchsial} [Module Path] " .
     "$C{bluem}$module_path_full$C{end}"
 );
 
@@ -442,7 +515,7 @@ for my $module ( @modules_csf )
         if !defined( $path_full );
 
     diag(
-        "$C{fucsial} [Module] " .
+        "$C{fuchsial} [Module] " .
         "$C{yellowm}$module$C{greyl} => " .
         "$C{bluem}$path_full$C{end}"
     );
@@ -458,6 +531,7 @@ for my $module ( @modules_csf )
 for my $sub_name (
     qw(
         addr_bin_to_ip
+        addr_bin_to_int
         addr_hex_to_ip
         addr_int_to_ip
         addr_parse
@@ -492,6 +566,10 @@ for my $sub_name (
         " \n\n"
     );
 }
+
+# #
+#   Might be blank if this package does not have exported consts.
+# #
 
 for my $constant_name (
     qw(
@@ -948,6 +1026,366 @@ for my $test ( @list_int_to_ip )
         _note_field(
             'Converted IP',
             "Expect:    $ip_expect_text\nActual:    $ip_actual_text",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
+#   CheckIP.t › Tests › addr_bin_to_int()
+#
+#   Convert 32 or 128 bit binary addr to a decimal str.
+#
+#   Replaces Net::IP->intip( ) inside addr_parse( ). Must return the
+#   exact decimal value, including addrs larger than a native int
+#   (ipv6) and "0" for an all zero addr.
+# #
+
+my $sub_bin_to_int = ConfigServer::CheckIP->can( 'addr_bin_to_int' );
+
+# #
+#   $label, $binip, $int_expect
+# #
+
+my @list_bin_to_int =
+(
+    [ 'IPv4 zero',              $bin_ipv4_zero,             '0' ],
+    [ 'IPv4 one',               $bin_ipv4_one,              '1' ],
+    [ 'IPv4 public',            $bin_ipv4_public,           '134744072' ],
+    [ 'IPv4 private',           $bin_ipv4_private,          '167772161' ],
+    [ 'IPv4 loopback',          $bin_ipv4_loopback,         '2130706433' ],
+    [ 'IPv4 test network',      $bin_ipv4_test,             '3221225985' ],
+    [ 'IPv4 maximum',           $bin_ipv4_max,              '4294967295' ],
+    [ 'IPv6 zero',              $bin_ipv6_zero,             '0' ],
+    [ 'IPv6 one',               $bin_ipv6_one,              '1' ],
+    [ 'IPv6 documentation',     $bin_ipv6_doc,              '42540766411282592856903984951653826561' ],
+    [ 'IPv6 mapped IPv4',       $bin_ipv6_mapped,           '281473902969345' ],
+    [ 'IPv6 maximum',           $bin_ipv6_max,              '340282366920938463463374607431768211455' ],
+    [ 'Undefined binary',       undef,                      undef ],
+    [ 'Binary arrayref',        [],                         undef ],
+    [ 'Empty binary',           '',                         undef ],
+    [ 'Short binary',           '0' x ( $ipv4_bits - 1 ),   undef ],
+    [ 'Between v4 and v6',      '0' x ( $ipv4_bits + 1 ),   undef ],
+    [ 'Long binary',            '0' x ( $ipv6_bits + 1 ),   undef ],
+    [ 'Binary prefix',          '0b' . $bin_ipv4_test,      undef ],
+    [ 'Invalid binary char',    ( '0' x ( $ipv4_bits - 1 ) ) . '2', undef ],
+);
+
+for my $test ( @list_bin_to_int )
+{
+    my ( $label, $binip, $int_expect ) = @{$test};
+
+    my ( $int_actual, $int_err ) = defined( $sub_bin_to_int )
+        ? _runsub( sub { $sub_bin_to_int->( $binip ) } )
+        : ( undef, 'addr_bin_to_int() not found' );
+
+    my $binip_text = !defined( $binip )
+        ? 'undef'
+        : ref( $binip )
+            ? ref( $binip )
+            : length( $binip ) > 64
+                ? substr( $binip, 0, 22 ) . '...' . substr( $binip, -22 )
+                : $binip eq ''
+                    ? '<empty>'
+                    : $binip;
+
+    my $int_expect_text = defined( $int_expect ) ? $int_expect : 'undef';
+    my $int_actual_text = defined( $int_actual ) ? "$int_actual" : 'undef';
+
+    is( $int_actual_text, $int_expect_text, "$label: addr_bin_to_int() expects '$int_expect_text'" );
+    is( $int_err, '', "$label: addr_bin_to_int() does not die" );
+
+    note(
+        _note_field( 'Sub', 'addr_bin_to_int( )' ) . "\n" .
+        _note_field( 'Test', $label ) . "\n" .
+        _note_field( 'Binary IP', $binip_text ) . "\n" .
+        _note_field(
+            'Decimal IP',
+            "Expect:    $int_expect_text\nActual:    $int_actual_text",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
+#   CheckIP.t › Tests › Net::IP Reference Match
+#
+#   @since      CSF 16.03
+#               addr_bin_to_ip( ) and addr_parse( )->{intip} no longer
+#               call Net::IP->new( ) / Net::IP->intip( ). Make sure the
+#               output is still the same as Net::IP gives for the same
+#               addr.
+#
+#   Reference values come from Net::IP, the code that 16.02 used:
+#       addr_bin_to_ip( )       Net::IP->new( ip_bintoip( $bin ) )->short( )
+#       addr_bin_to_int( )      Net::IP::ip_bintoint( $bin )
+#       addr_parse( )->intip    Net::IP->new( $ip )->intip( )
+#
+#   Net::IP 1.26 may return undef for an all zero addr (see the
+#   Net::IP All Zero Bug test); reference treats that as "0".
+#
+#   Addr list:
+#       -   Edge cases (zero, max, loopback, mapped)
+#       -   Every IPv6 zero / non-zero group pattern (256). Covers
+#           every place '::' can go, including ties between two
+#           zero runs of the same length.
+#       -   IPv6 groups with leading zeros (0001, 0010, 00ff, ...)
+#       -   Pseudo random IPv4 and IPv6 addrs. Uses its own number
+#           generator so the list is the same on every platform.
+# #
+
+my @ref_bins;
+
+# #
+#   Reference › Edge cases
+# #
+
+push( @ref_bins,
+    $bin_ipv4_zero, $bin_ipv4_one, $bin_ipv4_public, $bin_ipv4_private,
+    $bin_ipv4_loopback, $bin_ipv4_test, $bin_ipv4_max,
+    $bin_ipv6_zero, $bin_ipv6_one, $bin_ipv6_doc, $bin_ipv6_mapped, $bin_ipv6_max,
+    ( '0' x 80 ) . ( '1' x 16 ) . ( '0' x 32 ),                 # ::ffff:0.0.0.0
+    ( '0' x 80 ) . ( '1' x 16 ) . $bin_ipv4_loopback,           # ::ffff:127.0.0.1
+    ( '0' x 96 ) . $bin_ipv4_test,                              # ::192.0.2.1
+    '1111111010' . ( '0' x 117 ) . '1',                         # fe80::1
+);
+
+# #
+#   Reference › Pseudo random generator
+#
+#   Linear congruential generator, same output on every platform
+#   and perl version.
+# #
+
+my $ref_seed = 1603;
+my $ref_next = sub
+{
+    my ( $max ) = @_;
+    $ref_seed = ( $ref_seed * 1103515245 + 12345 ) % 2147483648;
+    return $ref_seed % $max;
+};
+
+# #
+#   Reference › Every IPv6 zero group pattern
+#
+#   Bit set = non-zero group, bit clear = 0000 group.
+# #
+
+for my $mask ( 0 .. 255 )
+{
+    push( @ref_bins, join( '', map
+    {
+        ( $mask >> $_ ) & 1
+            ? sprintf( '%016b', 1 + $ref_next->( 65535 ) )
+            : '0' x 16
+    } 0 .. 7 ) );
+}
+
+# #
+#   Reference › IPv6 groups with leading zeros
+# #
+
+my @ref_groups = ( 0x1, 0x10, 0xff, 0x100, 0xfff, 0x1000 );
+for ( 1 .. 64 )
+{
+    push( @ref_bins, join( '', map { sprintf( '%016b', $ref_groups[ $ref_next->( scalar( @ref_groups ) ) ] ) } 0 .. 7 ) );
+}
+
+# #
+#   Reference › Pseudo random IPv4 and IPv6 addrs
+# #
+
+for ( 1 .. 200 )
+{
+    push( @ref_bins, join( '', map { sprintf( '%08b', $ref_next->( 256 ) ) } 1 .. 4 ) );
+    push( @ref_bins, join( '', map { sprintf( '%08b', $ref_next->( 256 ) ) } 1 .. 16 ) );
+}
+
+# #
+#   Reference › Net::IP output
+# #
+
+my $ref_netip_ip = sub
+{
+    my ( $binip, $family ) = @_;
+
+    my $ip      = Net::IP::ip_bintoip( $binip, $family );
+    my $netip   = defined( $ip ) ? Net::IP->new( $ip, $family ) : undef;
+
+    return
+        if !defined( $netip );
+
+    return $family == $ipv6_family ? lc( $netip->short( ) ) : $netip->short( );
+};
+
+my $ref_netip_int = sub
+{
+    my ( $int ) = @_;
+
+    return defined( $int ) && "$int" ne '' ? "$int" : '0';
+};
+
+# #
+#   Reference › Compare
+#
+#   $check, $sub label, mismatches, total
+# #
+
+my %ref_count;
+my %ref_diff;
+
+for my $binip ( @ref_bins )
+{
+    my $family      = length( $binip ) == $ipv4_bits ? $ipv4_family : $ipv6_family;
+    my $label       = $family == $ipv4_family ? 'IPv4' : 'IPv6';
+    my $hexip       = unpack( 'H*', pack( 'B*', $binip ) );
+    my $ip_expect   = $ref_netip_ip->( $binip, $family );
+    my $int_expect  = $ref_netip_int->( Net::IP::ip_bintoint( $binip ) );
+
+    my %checks =
+    (
+        "addr_bin_to_ip( )" => [
+            $ip_expect,
+            scalar( ConfigServer::CheckIP::addr_bin_to_ip( $binip ) ),
+        ],
+        "addr_hex_to_ip( )" => [
+            $ip_expect,
+            scalar( ConfigServer::CheckIP::addr_hex_to_ip( $hexip ) ),
+        ],
+        "addr_bin_to_int( )" => [
+            $int_expect,
+            defined( $sub_bin_to_int ) ? scalar( $sub_bin_to_int->( $binip ) ) : undef,
+        ],
+    );
+
+    # #
+    #   addr_parse( ) on the text addr: intip must match Net::IP->intip( )
+    # #
+
+    if ( defined( $ip_expect ) )
+    {
+        my $netip       = Net::IP->new( $ip_expect, $family );
+        my $parsed      = ConfigServer::CheckIP::addr_parse( $ip_expect );
+
+        $checks{ "addr_parse( )->intip" } = [
+            $ref_netip_int->( defined( $netip ) ? $netip->intip( ) : undef ),
+            defined( $parsed ) ? $parsed->{intip} : undef,
+        ];
+    }
+
+    for my $check ( sort keys %checks )
+    {
+        my ( $expect, $actual ) = @{ $checks{$check} };
+
+        my $key = "$check $label";
+        $ref_count{$key}++;
+
+        my $expect_text = defined( $expect ) ? "$expect" : 'undef';
+        my $actual_text = defined( $actual ) ? "$actual" : 'undef';
+
+        push( @{ $ref_diff{$key} }, "$binip\n    Expect:    $expect_text\n    Actual:    $actual_text" )
+            if $expect_text ne $actual_text;
+    }
+}
+
+for my $key ( sort keys %ref_count )
+{
+    my $diffs = $ref_diff{$key} || [ ];
+    my $total = $ref_count{$key};
+
+    is( scalar( @{$diffs} ), 0, "$key matches Net::IP for $total addrs" );
+
+    note(
+        _note_field( 'Check', $key ) . "\n" .
+        _note_field( 'Reference', "Net::IP $Net::IP::VERSION" ) . "\n" .
+        _note_field( 'Addrs', $total ) . "\n" .
+        _note_field(
+            'Mismatches',
+            "Expect:    0\nActual:    " . scalar( @{$diffs} ),
+        ) . "\n" .
+        ( @{$diffs} ? _note_field( 'First', join( "\n", @{$diffs}[ 0 .. ( $#{$diffs} < 4 ? $#{$diffs} : 4 ) ] ) ) . "\n" : '' ) .
+        " \n\n"
+    );
+}
+
+# #
+#   CheckIP.t › Tests › Mixed Family Call Order
+#
+#   @since      CSF 16.03
+#               The ipv4 / ipv6 address regexes are compiled once
+#               when the module loads. Before, a regex built inline
+#               from a variable was compiled again each time the
+#               family changed between calls.
+#
+#   Results must not depend on call order. Run each input once with
+#   all ipv4 first, then all ipv6, and again with ipv4 / ipv6 taking
+#   turns. Both runs must return the same result for every input.
+#
+#   Includes invalid input, so a regex that stops rejecting bad
+#   addrs after a family change also gets caught.
+# #
+
+my @list_order_v4 =
+(
+    '192.0.2.1', '8.8.8.8/24', '127.0.0.1', '10.0.0.1', '0.0.0.0',
+    '255.255.255.255', '192.0.2.256', '192.0.2', ' 192.0.2.1', '192.0.2.1x',
+    'c0000201', '134744072',
+);
+
+my @list_order_v6 =
+(
+    '2001:db8::1', '2001:db8::1/64', '::1', '::ffff:192.0.2.1', '::',
+    'fe80::1%eth0', '2001:db8::g', '2001::db8::1', '::ffff:192.0.2', 'invalid',
+    '20010db8000000000000000000000001', '2001:0DB8:0000::0001',
+);
+
+my $order_result = sub
+{
+    my ( $input ) = @_;
+
+    my $parsed      = ConfigServer::CheckIP::addr_parse( $input, { allow_zone_id => 1 } );
+    my $fast        = ConfigServer::CheckIP::_checkip_fast_parse( $input, { } );
+    my $check_val   = $input;
+    my $check_res   = ConfigServer::CheckIP::checkip( \$check_val, { allow_zone_id => 1 } );
+    my $cc_val      = $input;
+    my $cc_res      = ConfigServer::CheckIP::cccheckip( \$cc_val );
+    my $norm        = ConfigServer::CheckIP::addr_normalize( $input );
+
+    return join( ' | ',
+        'parse='    . ( defined( $parsed ) ? join( ',', map { _parsed_field( $parsed, $_ ) } qw( address addr_full addr_zone_cidr intip addr_first addr_last ) ) : 'undef' ),
+        'fast='     . ( defined( $fast ) ? "$fast->{family} $fast->{addr_zone_cidr}" : 'undef' ),
+        'checkip='  . "$check_res $check_val",
+        'cccheckip='. "$cc_res $cc_val",
+        'normalize='. ( defined( $norm ) ? $norm : 'undef' ),
+    );
+};
+
+my %order_grouped;
+$order_grouped{$_} = $order_result->( $_ )
+    for ( @list_order_v4, @list_order_v6 );
+
+my %order_mixed;
+for my $i ( 0 .. ( $#list_order_v4 > $#list_order_v6 ? $#list_order_v4 : $#list_order_v6 ) )
+{
+    for my $input ( $list_order_v4[$i], $list_order_v6[$i] )
+    {
+        next
+            if !defined( $input );
+
+        $order_mixed{$input} = $order_result->( $input );
+    }
+}
+
+for my $input ( @list_order_v4, @list_order_v6 )
+{
+    is( $order_mixed{$input}, $order_grouped{$input}, "Mixed family call order: '$input' gives same result" );
+
+    note(
+        _note_field( 'Test', 'Mixed family call order' ) . "\n" .
+        _note_field( 'Input', $input ) . "\n" .
+        _note_field(
+            'Result',
+            "Grouped:   $order_grouped{$input}\nMixed:     $order_mixed{$input}",
         ) . "\n" .
         " \n\n"
     );
@@ -3487,12 +3925,12 @@ for my $test ( @list_check_format_scalarref )
 #   
 #   Test skips if no zone files available. To generate new zone files,
 #   open /etc/csf/csf.conf and set:
-#       CC_SRC = "2"
-#       CC_DENY = "cn,ru,kp,AS4134"
-#       LF_IPSET = "1"
+#       CC_SRC      = "2"
+#       CC_DENY     = "cn,ru,kp,AS4134"
+#       LF_IPSET    = "1"
 #   
 #   To build IPv6 zones:
-#       IPV6 = "1"
+#       IPV6        = "1"
 #       CC6_LOOKUPS = "1"
 #   
 #   Open two terminals, in one terminal, run:
@@ -3538,7 +3976,7 @@ SKIP:
     );
 
     # #
-    #   Test 1. Compare cccheckip() results with/without using _checkip_fast_parse():
+    #   Test 1: Compare cccheckip() results with/without using _checkip_fast_parse():
     #               New:    Call _checkip_fast_parse() first, then call
     #                           addr_parse() as fallback.
     #               Old:    Call addr_parse() only.
@@ -3660,7 +4098,7 @@ SKIP:
     );
 
     # #
-    #   Test 2.  Compare _checkip_fast_parse() and addr_parse():
+    #   Test 2: Compare _checkip_fast_parse() and addr_parse():
     #               New:    Call _checkip_fast_parse(), which calls _checkip_rejected(). (No fallback)
     #               Old:    Call addr_parse(), then call _checkip_rejected() itself.
     # #
@@ -3798,6 +4236,237 @@ SKIP:
 }
 
 # #
+#   CheckIP.t › Benchmarks
+#   
+#   CSF release v16.02 attempted to address a bug in the CheckIP module
+#   which ended up causing a severe bottleneck in lfd considerably with
+#   the addr_parse() sub. The 16.02 update was creating Net::IP objects
+#   and calling Net::IP->intip() for every socket.
+#   
+#   These benchmark tests attempt to catch any significant performance
+#   bottlenecks in the future.
+#   
+#   Benchmark times depend on the machine, so results will vary. These
+#   tests compare the result to a baseline timed in the same run.
+#   Limits are about x3 the cost measured in CSF v16.03. Regular noise
+#   should not trigger a fail, but actual problems should.
+#   
+#   2 kinds of checks:
+#       1.  Budget      Cost of each func (baseline units)
+#                       must stay under the limit.
+#       2.  Net::IP     addr_parse( ) and addr_normalize( ) must stay at
+#                       least 8x faster than the 16.02 code path
+#                       (Net::IP->new( ) + Net::IP->intip( )), measured
+#                       on the same machine.
+#   
+#   ENV:
+#       CSF_TEST_BENCH=0                Skip benchmarks
+#       CSF_TEST_BENCH_FACTOR=2         Multiply every limit (slow or
+#                                       busy test machines)
+#   
+#   Skipped automatically if running under Devel::Cover.
+#
+#   @usage      sudo env CSF_SOURCE=source prove --color -v tests/CheckIP.t
+#               sudo env CSF_SOURCE=source CSF_TEST_BENCH=0 prove -v tests/CheckIP.t
+#               sudo env CSF_SOURCE=source CSF_TEST_BENCH_FACTOR=2 prove -v tests/CheckIP.t
+# #
+
+my $bench_enabled   = ( !defined( $ENV{CSF_TEST_BENCH} ) or $ENV{CSF_TEST_BENCH} ne '0' ) ? 1 : 0;
+my $bench_factor    = ( defined( $ENV{CSF_TEST_BENCH_FACTOR} ) and
+                        $ENV{CSF_TEST_BENCH_FACTOR} =~ /\A[0-9]+(?:\.[0-9]+)?\z/ and
+                        $ENV{CSF_TEST_BENCH_FACTOR} > 0 )
+                        ? $ENV{CSF_TEST_BENCH_FACTOR}
+                        : 1;
+
+# #
+#   Benchmarks › Timer
+#   
+#   Times two pieces of code with alternating rounds. Ensures a busy
+#   machine slows both the same. Return fastest call time of each
+#   in microseconds (us).
+#   
+#   @params     code            coderef     Code to time
+#               code_ref        coderef     Code to compare against
+#   @return     us              num         Microseconds (us) per call (code)
+#               ref_us          num         Microseconds per call (code_ref)
+# #
+
+my $bench_pair = sub
+{
+    my ( $code, $code_ref ) = @_;
+
+    my @runs;
+    for my $run_code ( $code, $code_ref )
+    {
+        $run_code->( ) for 1 .. 20;
+
+        # #
+        #   Size each round to ~10 ms
+        # #
+
+        my $calls   = 20;
+        my $start   = Time::HiRes::time( );
+        $run_code->( ) for 1 .. $calls;
+        my $elapsed = Time::HiRes::time( ) - $start;
+
+        $calls = int( $calls * 0.01 / ( $elapsed > 0 ? $elapsed : 1e-6 ) );
+        $calls = 20
+            if $calls < 20;
+
+        push( @runs, { code => $run_code, calls => $calls, best => undef } );
+    }
+
+    for ( 1 .. 9 )
+    {
+        for my $run ( @runs )
+        {
+            my $round_start = Time::HiRes::time( );
+            $run->{code}->( ) for 1 .. $run->{calls};
+            my $per_call    = ( Time::HiRes::time( ) - $round_start ) / $run->{calls};
+
+            $run->{best} = $per_call
+                if !defined( $run->{best} ) or $per_call < $run->{best};
+        }
+    }
+
+    return ( $runs[ 0 ]{best} * 1e6, $runs[ 1 ]{best} * 1e6 );
+};
+
+SKIP:
+{
+    if ( !$bench_enabled or $INC{'Devel/Cover.pm'} )
+    {
+        skip( 'Benchmarks disabled (CSF_TEST_BENCH=0 or Devel::Cover)', 16 );
+        last SKIP;
+    }
+
+    # #
+    #   Benchmarks › Baseline
+    #   
+    #   Every limit below is multiple of this cost, that way limits
+    #   follow the speed of the machine
+    # #
+
+    my $bench_base = sub { join( ':', map { sprintf( '%04x', $_ ) } 0 .. 7 ) };
+
+    # #
+    #   Benchmarks › Budget
+    #   
+    #   Cost from CSF 16.03 shown in comments (baseline units).
+    # #
+
+    # $label, $limit (baseline units), $code
+    my @list_bench_budget =
+    (
+        [ 'addr_parse( ) IPv4',                     50,     sub { ConfigServer::CheckIP::addr_parse( '192.0.2.200' ) } ],                           # ~17
+        [ 'addr_parse( ) IPv6',                     130,    sub { ConfigServer::CheckIP::addr_parse( '2001:db8::1' ) } ],                           # ~44
+        [ 'addr_parse( ) IPv6 ending in zeros',     130,    sub { ConfigServer::CheckIP::addr_parse( '2001:db8::' ) } ],                            # ~44
+        [ 'addr_parse( ) IPv4 /24',                 115,    sub { ConfigServer::CheckIP::addr_parse( '192.0.2.0/24' ) } ],                          # ~38
+        [ 'addr_parse( ) IPv6 /64',                 250,    sub { ConfigServer::CheckIP::addr_parse( '2001:db8::/64' ) } ],                         # ~85
+        [ 'addr_normalize( ) IPv4',                 55,     sub { ConfigServer::CheckIP::addr_normalize( '192.0.2.200' ) } ],                       # ~18
+        [ 'addr_normalize( ) IPv6',                 140,    sub { ConfigServer::CheckIP::addr_normalize( '2001:db8::1' ) } ],                       # ~46
+        [ 'addr_hex_to_ip( ) IPv4',                 6,      sub { ConfigServer::CheckIP::addr_hex_to_ip( 'c00002c8' ) } ],                          # ~1.6
+        [ 'addr_hex_to_ip( ) IPv6',                 30,     sub { ConfigServer::CheckIP::addr_hex_to_ip( '20010db8000000000000000000000001' ) } ],  # ~9
+        [ 'addr_bin_to_int( ) IPv6',                15,     sub { ConfigServer::CheckIP::addr_bin_to_int( $bin_ipv6_doc ) } ],                      # ~5
+        [ 'checkip( ) IPv4 then IPv6',              90,     sub { ConfigServer::CheckIP::checkip( '192.0.2.200' ); ConfigServer::CheckIP::checkip( '2001:db8::1' ) } ], # ~30
+        [ 'cccheckip( ) public IPv4',               30,     sub { ConfigServer::CheckIP::cccheckip( '8.8.8.8' ) } ],                                # ~10
+    );
+
+    for my $test ( @list_bench_budget )
+    {
+        my ( $label, $limit, $code ) = @{$test};
+
+        my $limit_used              = $limit * $bench_factor;
+        my ( $us, $base_us )        = $bench_pair->( $code, $bench_base );
+        my $units                   = $base_us > 0 ? $us / $base_us : 0;
+
+        cmp_ok(
+            sprintf( '%.1f', $units ),
+            '<=',
+            $limit_used,
+            "Benchmark $label: cost within $limit_used baseline units",
+        );
+
+        note(
+            _note_field( 'Benchmark', $label ) . "\n" .
+            _note_field(
+                'Per Call',
+                sprintf( "Function:  %.2f us\nBaseline:  %.2f us", $us, $base_us ),
+            ) . "\n" .
+            _note_field( 'Factor', $bench_factor ) . "\n" .
+            _note_field(
+                'Cost',
+                sprintf( "Limit:     %s units\nActual:    %.1f units", $limit_used, $units ),
+            ) . "\n" .
+            " \n\n"
+        );
+    }
+
+    # #
+    #   Benchmarks › Net::IP (16.02 code path)
+    #   
+    #   16.02 called Net::IP->new( ) + Net::IP->intip( ) inside
+    #   addr_parse( ). Time that same work here and make sure our
+    #   functions stay at least 8x faster.
+    # #
+
+    my $bench_min_speedup = 8 / $bench_factor;
+
+    # $label, $code, $ref_code
+    my @list_bench_netip =
+    (
+        [
+            'addr_parse( ) IPv4',
+            sub { ConfigServer::CheckIP::addr_parse( '192.0.2.200' ) },
+            sub { Net::IP->new( '192.0.2.200', $ipv4_family )->intip( ) },
+        ],
+        [
+            'addr_parse( ) IPv6',
+            sub { ConfigServer::CheckIP::addr_parse( '2001:db8::1' ) },
+            sub { Net::IP->new( '2001:db8::1', $ipv6_family )->intip( ) },
+        ],
+        [
+            'addr_parse( ) IPv6 ending in zeros',
+            sub { ConfigServer::CheckIP::addr_parse( '2001:db8::' ) },
+            sub { Net::IP->new( '2001:db8::', $ipv6_family )->intip( ) },
+        ],
+        [
+            'addr_normalize( ) IPv6',
+            sub { ConfigServer::CheckIP::addr_normalize( '2001:db8::1' ) },
+            sub { Net::IP->new( '2001:db8::1', $ipv6_family )->intip( ) },
+        ],
+    );
+
+    for my $test ( @list_bench_netip )
+    {
+        my ( $label, $code, $code_ref ) = @{$test};
+
+        my ( $us, $ref_us )     = $bench_pair->( $code, $code_ref );
+        my $speedup             = $us > 0 ? $ref_us / $us : 0;
+
+        cmp_ok(
+            sprintf( '%.1f', $speedup ),
+            '>=',
+            $bench_min_speedup,
+            "Benchmark $label: at least ${bench_min_speedup}x faster than Net::IP->new( ) + intip( )",
+        );
+
+        note(
+            _note_field( 'Benchmark', "$label vs Net::IP" ) . "\n" .
+            _note_field(
+                'Per Call',
+                sprintf( "CheckIP:   %.2f us\nNet::IP:   %.2f us", $us, $ref_us ),
+            ) . "\n" .
+            _note_field(
+                'Speedup',
+                sprintf( "Minimum:   %sx\nActual:    %.1fx", $bench_min_speedup, $speedup ),
+            ) . "\n" .
+            " \n\n"
+        );
+    }
+}
+
+# #
 #   CheckIP.t › Tests › addr_parse() › Net::IP All Zero Bug
 #   
 #   Show installed Net::IP module version and if the test system's
@@ -3817,7 +4486,7 @@ SKIP:
 #           my $intip   = $netip->intip( );             # return 0
 #   
 #   Report if Net::IP bug found, but don't fail, since addr_parse()
-#   already addresses the bug on our own.
+#   does not use Net::IP->intip( ). It calls addr_bin_to_int( ).
 #   
 #   @patch      https://sources.debian.org/patches/libnet-ip-perl/1.26-4/Net-IP-1.26-rt60439.patch/
 #   @ref:       https://sources.debian.org/patches/libnet-ip-perl/1.26-4/
@@ -3919,8 +4588,8 @@ if ( @netip_zero_bug )
         "    Net::IP->intip() returns undef for an all zero IPv4 or IPv6\n" .
         "    address. The correct integer value for both addresses is 0.\n\n" .
         "Bug Status:\n" .
-        "    " . RUNTIME_MODULE() . "::addr_parse() contains its own workaround\n" .
-        "    and should still return 0 for these addresses.\n\n" .
+        "    " . RUNTIME_MODULE() . "::addr_parse() does not use Net::IP->intip().\n" .
+        "    It calls addr_bin_to_int(), which returns 0 for these addresses.\n\n" .
         "Manually Fix Net::IP:\n" .
         "    Apply the Net::IP RT #60439 patch or install a system package\n" .
         "    that includes the corrected intip() implementation.\n\n" .
