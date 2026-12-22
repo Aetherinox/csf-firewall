@@ -52,6 +52,7 @@ use lib '/usr/local/csf/lib';
 use Carp;
 use Net::IP qw( );
 use ConfigServer::Config;
+use ConfigServer::Colors ( );
 use Math::BigInt qw( );
 
 # #
@@ -75,42 +76,10 @@ my $ipv4address = ConfigServer::Config->ipv4address;
 my $ipv6address = ConfigServer::Config->ipv6address;
 
 # #
-#   Declare › Colors
-#   
-#   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
+#	Declare › Colors
 # #
 
-my %C =
-(
-    reset               => "\e[0m",
-    bold                => "\e[1m",
-    dim                 => "\e[2m",
-    white               => "\e[97m",
-    greyl               => "\e[38;5;245m",
-    greym               => "\e[90m",
-    greyd               => "\e[38;5;236m",
-    redl                => "\e[38;5;210m",
-    redm   		        => "\e[38;5;203m",
-    redd                => "\e[31m",
-    purplel             => "\e[38;5;177m",
-    purplem  	        => "\e[38;5;201m",
-    purpled             => "\e[38;5;90m",
-    bluel               => "\e[38;5;75m",
-    bluem               => "\e[38;5;33m",
-    blued               => "\e[38;5;25m",
-    fucsial             => "\e[38;5;198m",
-    fucsiam             => "\e[38;5;197m",
-    fucsiad             => "\e[38;5;161m",
-    orangel   	        => "\e[38;5;214m",
-    orangem   	        => "\e[38;5;208m",
-    oranged   	        => "\e[38;5;166m",
-    yellowl   	        => "\e[38;5;229m",
-    yellowm   	        => "\e[38;5;226m",
-    yellowd   	        => "\e[38;5;220m",
-    greenl              => "\e[38;5;120m",
-    greenm		        => "\e[32m",
-    greend   	        => "\e[38;5;22m"
-);
+my %C = %{ ConfigServer::Colors::colors( ) };
 
 # #
 #   Declare › Constants › IP Addr
@@ -1948,7 +1917,7 @@ sub tests_checkip
 
     my @failures;
 
-    print $C{greym}, "# # ", $C{reset}, "\n";
+    print $C{greym}, "# # ", $C{end}, "\n";
 
     # #
     #   Process › sub checkip()
@@ -1988,15 +1957,15 @@ sub tests_checkip
 
         printf "%s%s%s%s%-24s%s%s%-8d%s%s%-35s%s%s%s%s\n",
             $C{greym},      $prefix,
-            $C{reset},
+            $C{end},
             $C{greyl},      $ip,
-            $C{reset},
+            $C{end},
             $color,         $check_res,
-            $C{reset},
+            $C{end},
             $color,         $result,
-            $C{reset},
+            $C{end},
             $test_color,    $test_status,
-            $C{reset};
+            $C{end};
 
         push( @failures, qq{checkip("$ip") returned $check_res, expected $expected} )
             if $test_status eq "FAIL";
@@ -2004,7 +1973,7 @@ sub tests_checkip
         $first = 0;
     }
 
-    print $C{greym}, "#   ", $C{reset}, "\n";
+    print $C{greym}, "#   ", $C{end}, "\n";
 
     # #
     #   Process › sub cccheckip()
@@ -2038,15 +2007,15 @@ sub tests_checkip
 
         printf "%s%s%s%s%-24s%s%s%-8d%s%s%-35s%s%s%s%s\n",
             $C{greym},      $prefix,
-            $C{reset},
+            $C{end},
             $C{greyl},      $ip,
-            $C{reset},
+            $C{end},
             $color,         $cccheckip,
-            $C{reset},
+            $C{end},
             $color,         $result,
-            $C{reset},
+            $C{end},
             $test_color,    $test_status,
-            $C{reset};
+            $C{end};
 
         push( @failures, qq{cccheckip("$ip") returned $cccheckip, expected $expected} )
             if $test_status eq "FAIL";
@@ -2054,7 +2023,7 @@ sub tests_checkip
         $first = 0;
     }
 
-    print $C{greym}, "#   ", $C{reset}, "\n";
+    print $C{greym}, "#   ", $C{end}, "\n";
 
     if ( @failures )
     {
@@ -2069,38 +2038,38 @@ sub tests_checkip
     my $benchmark_elapsed   = Time::HiRes::tv_interval( $bench_start );
     printf "%s%-15s%s %s%s%s\n",
         $C{greym},      "# \@usage",
-        $C{reset},
+        $C{end},
         $C{orangem},    "perl -I$include -M$package -e \"$package\::$sub_name( )\"",
-        $C{reset};
-    print $C{greym}, "# # ", $C{reset}, "\n";
+        $C{end};
+    print $C{greym}, "# # ", $C{end}, "\n";
 
     print "\n\n";
 
     printf "     %s%-10s%s %s%s%s\n",
         $C{greym},      "OS:",
-        $C{reset},
+        $C{end},
         $C{orangem},    "$^O",
-        $C{reset};
+        $C{end};
 
     printf "     %s%-10s%s %s%s%s\n",
         $C{greym},      "Sub:",
-        $C{reset},
+        $C{end},
         $C{orangem},    "$sub_name()",
-        $C{reset};
+        $C{end};
 
     printf "     %s%-10s%s %s%s%s\n",
         $C{greym},      "Command:",
-        $C{reset},
+        $C{end},
         $C{orangem},    "perl -I$include -M$package -e \"$package\::$sub_name( )\"",
-        $C{reset};
+        $C{end};
 
     printf "     %s%-10s%s %s%.4f seconds%s ( %s%.2f ms%s )\n",
         $C{greym},      "Elapsed:",
-        $C{reset},
+        $C{end},
         $C{greenm},     $benchmark_elapsed,
-        $C{reset},
+        $C{end},
         $C{greenm},     $benchmark_elapsed * 1000,
-        $C{reset};
+        $C{end};
 
     print "\n\n";
 }

@@ -39,6 +39,7 @@ use ConfigServer::Config;
 use ConfigServer::Slurp ( );
 use ConfigServer::Logger ( );
 use ConfigServer::Packages ( );
+use ConfigServer::Colors ( );
 
 use Exporter qw(import);
 our $VERSION     = 1.00;
@@ -52,10 +53,10 @@ my $slurpreg    = ConfigServer::Slurp->slurpreg;
 my $cleanreg    = ConfigServer::Slurp->cleanreg;
 
 # #
-#   Mapped Colors
+#	Declare › Colors
 # #
 
-my %C = %{ ConfigServer::Logger::colors( ) };
+my %C = %{ ConfigServer::Colors::colors( ) };
 
 # #
 #   Cloudflare › Error

@@ -77,6 +77,7 @@ use ConfigServer::GetEthDev ( );
 use ConfigServer::Packages ( );
 use ConfigServer::Sendmail ( );
 use ConfigServer::Logger ( );
+use ConfigServer::Colors ( );
 use ConfigServer::Secrets ( );
 use ConfigServer::LookUpIP ( );
 use ConfigServer::LineFilter ( );
@@ -135,16 +136,16 @@ our
 );
 
 # #
-#   Declare › Mapped Colors
+#	Declare › Colors
 # #
 
-my %C = %{ ConfigServer::Logger::colors( ) };
+my %C = %{ ConfigServer::Colors::colors( ) };
 
 # #
 #   Declare › Version
 #   
 #   read from /etc/csf/version.txt
-#       Eg: 16.02
+#       Eg: 16.05
 # #
 
 $version    = version( );

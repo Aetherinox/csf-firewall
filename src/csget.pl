@@ -153,7 +153,7 @@ use constant SSL_ENABLED => 1;
 
 # #
 #   GET (lwp-request) has no cli flag for SSL verification;
-#   it reads this environment variable. Set here so every GET call
+#   it reads this env var. Set here so every GET call
 #   this script makes inherits it.
 # #
 
@@ -161,56 +161,31 @@ $ENV{PERL_LWP_SSL_VERIFY_HOSTNAME} = SSL_ENABLED ? 1 : 0;
 
 # #
 #   Declare › Colors
-#   
-#   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
 
-my %C =
-(
-    end             => "\e[0m",
-    bold            => "\e[1m",
-    dim             => "\e[2m",
-    uline           => "\e[4m",
-    blink           => "\e[5m",
-    white           => "\e[38;5;255m",
-    greyl           => "\e[38;5;251m",
-    greym           => "\e[38;5;245m",
-    greyd           => "\e[38;5;242m",
-    redl            => "\e[38;5;210m",
-    redm            => "\e[38;5;203m",
-    redd            => "\e[38;5;196m",
-    purplel         => "\e[38;5;177m",
-    purplem         => "\e[38;5;201m",
-    purpled         => "\e[38;5;90m",
-    bluel           => "\e[38;5;39m",
-    bluem           => "\e[38;5;33m",
-    blued           => "\e[38;5;25m",
-    fucsial         => "\e[38;5;211m",
-    fucsiam         => "\e[38;5;205m",
-    fucsiad         => "\e[38;5;197m",
-    orangel         => "\e[38;5;214m",
-    orangem         => "\e[38;5;208m",
-    oranged         => "\e[38;5;166m",
-    yellowl         => "\e[38;5;226m",
-    yellowm         => "\e[38;5;220m",
-    yellowd         => "\e[38;5;214m",
-    greenl          => "\e[38;5;47m",
-    greenm          => "\e[38;5;78m",
-    greend          => "\e[38;5;71m",
-    navy            => "\e[38;5;62m",
-    olive           => "\e[38;5;144m",
-    peach           => "\e[38;5;204m",
-    cyan            => "\e[38;5;6m",
-    bgEnd           => "\e[49m",
-    fgEnd           => "\e[39m",
-    bgVerbose       => "\e[1;38;5;15;48;5;125m",     # white on purple
-    bgDebug         => "\e[1;38;5;15;48;5;237m",     # white on dark grey
-    bgInfo          => "\e[1;38;5;15;48;5;27m",      # white on blue
-    bgOk            => "\e[1;38;5;15;48;5;64m",      # white on green
-    bgWarn          => "\e[1;38;5;16;48;5;214m",     # black on orange/yellow
-    bgDanger        => "\e[1;38;5;15;48;5;202m",     # white on orange-red
-    bgError         => "\e[1;38;5;15;48;5;160m",     # white on red
-);
+my %C = eval
+{
+    require ConfigServer::Colors;
+    %{ ConfigServer::Colors::colors( ) };
+};
+
+if ( !%C )
+{
+    %C = map { $_ => '' } qw(
+        end bold dim uline blink
+        white greyl greym greyd
+        redl redm redd
+        purplel purplem purpled
+        bluel bluem blued
+        fuchsial fuchsiam fuchsiad
+        orangel orangem oranged
+        yellowl yellowm yellowd
+        greenl greenm greend
+        navy olive peach cyan
+        bgEnd fgEnd
+        bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
+    );
+}
 
 # #
 #   Declare › Colors › Debug
@@ -224,7 +199,7 @@ sub colors_debug
         redl redm redd
         purplel purplem purpled
         bluel bluem blued
-        fucsial fucsiam fucsiad
+        fuchsial fuchsiam fuchsiad
         orangel orangem oranged
         yellowl yellowm yellowd
         greenl greenm greend
@@ -974,16 +949,16 @@ foreach my $arg ( @ARGV )
         {
             print "   $C{greenl}No CSGet processes found.$C{end}\n";
             print "   $C{greyd}No CSGet process are currently running. To start CSGet, ensure the file is in:$C{end}\n";
-            print "   $C{fucsial}    $proc_path$C{end}\n\n";
+            print "   $C{fuchsial}    $proc_path$C{end}\n\n";
 
             print "   $C{greyd}To run CSGet once, execute the command$C{end}\n";
-            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path $C{yellowl}--nodaemon$C{end}\n\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fuchsial}$proc_path $C{yellowl}--nodaemon$C{end}\n\n";
 
             print "   $C{greyd}To start CSGet cron, execute the command$C{end}\n";
-            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path$C{end}\n\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fuchsial}$proc_path$C{end}\n\n";
 
             print "   $C{greyd}For a list of command flags and descriptions, execute:$C{end}\n";
-            print "   $C{bluel}    \$ $C{greend} sudo $C{fucsial}$proc_path $C{yellowl}--help$C{end}\n\n";
+            print "   $C{bluel}    \$ $C{greend} sudo $C{fuchsial}$proc_path $C{yellowl}--help$C{end}\n\n";
         }
 
         print "\n";
@@ -1059,7 +1034,7 @@ foreach my $arg ( @ARGV )
         print "\n";
         print "   $C{yellowl}$C{bold}${app_name}$C{end}\n";
         print "   $C{greyl}$C{bold}${app_desc}$C{end}\n";
-        print "   $C{fucsiad}${app_repo}$C{end}\n\n";
+        print "   $C{fuchsiad}${app_repo}$C{end}\n\n";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Process Name", "$C{greenl}${proc_name}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Process Path", "$C{greenl}${proc_path}$C{end}";
         printf "   %-*s %s\n", $col_width_left, "$C{greym}Server URL", "$C{greenl}${diagUrl}$C{end}";
@@ -1137,19 +1112,19 @@ foreach my $arg ( @ARGV )
         print "   $C{greyd}$app_repo$C{end}\n\n";
 
         printf STDERR "   %-5s %-40s\n", "$C{greyd}Syntax:$C{end}", "";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Command$C{end}                         ", "  $C{fucsial}$proc_path$C{greyd} [ $C{greym}--option $C{greyd}\[ $C{yellowd}arg$C{greyd} ]$C{greyd} ]$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Options$C{end}                         ", "  $C{fucsial}$proc_path$C{greyd} [ $C{greym}-h$C{greyd} | $C{greym}--help$C{greyd} ]$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Command$C{end}                         ", "  $C{fuchsial}$proc_path$C{greyd} [ $C{greym}--option $C{greyd}\[ $C{yellowd}arg$C{greyd} ]$C{greyd} ]$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Options$C{end}                         ", "  $C{fuchsial}$proc_path$C{greyd} [ $C{greym}-h$C{greyd} | $C{greym}--help$C{greyd} ]$C{end}";
         printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}-A$C{end}                          ", "     $C{white}required";
         printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}-A...$C{end}                       ", "     $C{white}required; multiple can be specified";
         printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\[ -A ]$C{end}                     ", "     $C{white}optional";
         printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\[ -A... ]$C{end}                  ", "     $C{white}optional; multiple can be specified";
         printf STDERR "   %-5s %-30s %-40s\n", "    ", "    $C{greym}\{ -A | -B }$C{end}                ", "     $C{white}one or the other; do not use both";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Examples$C{end}                        ", "  $C{fucsial}$proc_path$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--nodaemon$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--debug$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--nodaemon $C{yellowl}--response$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--diag$C{end}";
-        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fucsial}$proc_path$C{end} $C{yellowl}--list$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}Examples$C{end}                        ", "  $C{fuchsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fuchsial}$proc_path$C{end} $C{yellowl}--nodaemon$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fuchsial}$proc_path$C{end} $C{yellowl}--debug$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fuchsial}$proc_path$C{end} $C{yellowl}--nodaemon $C{yellowl}--response$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fuchsial}$proc_path$C{end} $C{yellowl}--diag$C{end}";
+        printf STDERR "   %-5s %-30s %-40s\n", "    ", "$C{greyd}$C{end}                                ", "  $C{fuchsial}$proc_path$C{end} $C{yellowl}--list$C{end}";
         print STDERR "\n";
         printf STDERR "   %-5s %-40s\n", "$C{greyd}Options:$C{end}", "";
         printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-r$C{greyd},$C{bluel}  --response $C{yellowd}$C{end}                   ", "Run in foreground and show logs. Useful with bash scripts.$C{end}";
@@ -1165,12 +1140,12 @@ foreach my $arg ( @ARGV )
         printf STDERR "   %-5s %-81s %-40s\n", "    ", "$C{bluel}-h$C{greyd},$C{bluel}  --help $C{yellowd}$C{end}                       ", "Show this help menu.$C{end}";
         print STDERR "\n";
         printf STDERR "   %-5s %-40s\n", "$C{greyd}Tips:$C{end}", "";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run CSGet once$C{end}                      ", "$C{bluel}  \$ $C{greend}sudo $C{fucsial}$proc_path $C{yellowl}--nodaemon$C{end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Start CSGet cron$C{end}                    ", "$C{bluel}  \$ $C{greend}sudo $C{fucsial}$proc_path$C{end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (normal)$C{end}             ", "$C{bluel}  \$ $C{greend}sudo perl $C{fucsial}$proc_path$C{end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+w warnings)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-w $C{fucsial}$proc_path$C{end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d debugger)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d $C{fucsial}$proc_path$C{end}";
-        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d:Trace)$C{end}           ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d:Trace $C{fucsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run CSGet once$C{end}                      ", "$C{bluel}  \$ $C{greend}sudo $C{fuchsial}$proc_path $C{yellowl}--nodaemon$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Start CSGet cron$C{end}                    ", "$C{bluel}  \$ $C{greend}sudo $C{fuchsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (normal)$C{end}             ", "$C{bluel}  \$ $C{greend}sudo perl $C{fuchsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+w warnings)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-w $C{fuchsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d debugger)$C{end}        ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d $C{fuchsial}$proc_path$C{end}";
+        printf STDERR "   %-5s %-10s %-40s\n", "    ", "$C{bluel}Run using perl (+d:Trace)$C{end}           ", "$C{bluel}  \$ $C{greend}sudo perl $C{yellowl}-d:Trace $C{fuchsial}$proc_path$C{end}";
         print "\n\n";
 
         exit 0;

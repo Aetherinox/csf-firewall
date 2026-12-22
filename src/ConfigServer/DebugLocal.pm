@@ -578,6 +578,7 @@ use warnings;
 use Encode ();
 use Fcntl ();
 use utf8 ();
+use ConfigServer::Colors ();
 
 # #
 #	Declare › Export
@@ -592,43 +593,13 @@ use utf8 ();
 #	Declare › Version
 # #
 
-our $VERSION = 15.11;
+our $VERSION = '16.04';
 
 # #
 #	Declare › Colors
 # #
 
-my %C =
-(
-    reset               => "\e[0m",
-    bold                => "\e[1m",
-    dim                 => "\e[2m",
-    white               => "\e[37m",
-    greyl               => "\e[38;5;245m",
-    greym               => "\e[90m",
-    greyd               => "\e[38;5;236m",
-    redl                => "\e[38;5;210m",
-    redm                => "\e[38;5;203m",
-    redd                => "\e[31m",
-    purplel             => "\e[38;5;177m",
-    purplem             => "\e[38;5;201m",
-    purpled             => "\e[38;5;90m",
-    bluel               => "\e[38;5;75m",
-    bluem               => "\e[38;5;33m",
-    blued               => "\e[38;5;25m",
-    fucsial             => "\e[38;5;198m",
-    fucsiam             => "\e[38;5;197m",
-    fucsiad             => "\e[38;5;161m",
-    orangel             => "\e[38;5;214m",
-    orangem             => "\e[38;5;208m",
-    oranged             => "\e[38;5;166m",
-    yellowl             => "\e[38;5;229m",
-    yellowm             => "\e[38;5;226m",
-    yellowd             => "\e[38;5;220m",
-    greenl              => "\e[38;5;120m",
-    greenm              => "\e[32m",
-    greend              => "\e[38;5;22m"
-);
+my %C = %{ ConfigServer::Colors::colors( \*STDERR ) };
 
 # #
 #   Declare › Constants › Debug
@@ -776,11 +747,11 @@ my %STATUS_MAP =
 
 my %STATUS_CLR =
 (
-    ok      => "\e[38;5;46m",
-    fail    => "\e[38;5;196m",
-    warn    => "\e[38;5;208m",
-    abort   => "\e[38;5;198m",
-    info    => "\e[38;5;33m",
+    ok      => $C{greenl},
+    fail    => $C{redd},
+    warn    => $C{orangem},
+    abort   => $C{fuchsiad},
+    info    => $C{bluem},
 );
 
 # #
@@ -1040,10 +1011,10 @@ sub log
                                 : 1
     );
 
-    my $header  =   $C{bluem}       . "[$level]"    . $C{reset} .
-                    $C{yellowm}     . $caller_short . $C{reset} .
-                    $C{greyl}       . ":"           . $C{reset} .
-                    $C{fucsial}     . $line_number  . $C{reset};
+    my $header  =   $C{bluem}       . "[$level]"    . $C{end} .
+                    $C{yellowm}     . $caller_short . $C{end} .
+                    $C{greyl}       . ":"           . $C{end} .
+                    $C{fuchsial}     . $line_number  . $C{end};
 
     # #
     #   Type 1: Single Line Message
@@ -1152,7 +1123,7 @@ sub log
             $msg_clr .= $char;
         }
 
-        $msg    = $msg_clr . $C{reset};
+        $msg    = $msg_clr . $C{end};
         $msg    = Encode::encode_utf8( $msg )
                     if utf8::is_utf8( $msg );
 
@@ -1163,12 +1134,12 @@ sub log
         my $out =
             $header .
             ' ' .
-            $C{reset} .
+            $C{end} .
             $header_padding .
             $STATUS_CLR{ lc( $status ) } .
             $status_label .
-            $C{reset} .
-            $C{greyl} . ' => ' . $C{reset} .
+            $C{end} .
+            $C{greyl} . ' => ' . $C{end} .
             $msg .
             "\n";
 
@@ -1198,8 +1169,8 @@ sub log
         $header_padding .
         $STATUS_CLR{ lc( $status ) } .
         $status_label .
-        $C{reset} .
-        $C{greyl} . ' => ' . $C{reset} .
+        $C{end} .
+        $C{greyl} . ' => ' . $C{end} .
         "GROUP" .
         "\n{\n";
 
@@ -1299,7 +1270,7 @@ sub log
             "    %-28s%s%s\n",
             $label,
             $display,
-            $C{reset},
+            $C{end},
         );
     }
 
@@ -1322,14 +1293,14 @@ sub log
             "    " .
             $C{greyl} .
             "CONSTANTS:" .
-            $C{reset} .
+            $C{end} .
             "\n";
 
         $out .=
             "    " .
-            $C{fucsial} .
+            $C{fuchsial} .
             "{" .
-            $C{reset} .
+            $C{end} .
             "\n";
 
         for my $const ( @consts )
@@ -1340,15 +1311,15 @@ sub log
                 "        %-24s%s%s\n",
                 "$name:",
                 $display,
-                $C{reset},
+                $C{end},
             );
         }
 
         $out .=
             "    " .
-            $C{fucsial} .
+            $C{fuchsial} .
             "}" .
-            $C{reset} .
+            $C{end} .
             "\n";
     }
 
@@ -1356,7 +1327,7 @@ sub log
     #   Final cleanup
     # #
 
-    $out .= $C{reset} . "}\n\n";
+    $out .= $C{end} . "}\n\n";
     $out = _text_terminal_clean( $out, 1, 1 );
 
     # #
