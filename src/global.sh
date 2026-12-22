@@ -197,6 +197,20 @@ LOG_TAG_RUN="RUN"
 LOG_TAG_STATUS_OK="OK"
 
 # #
+#   Global › Declare › Log Tag Width
+#   
+#   LOG_TAG_WIDTH       Visible width of the status tag column
+#                       ( eg: '    INFO          ' ) for info / warn / etc.
+#   LOG_LABEL_WIDTH     Visible width of the empty column for label( )
+#   
+#   Counted without color codes, so columns line up with or without
+#   colors.
+# #
+
+LOG_TAG_WIDTH=17
+LOG_LABEL_WIDTH=16
+
+# #
 #   Global › Declare › Colors
 #   
 #   Use the color table at:
@@ -250,6 +264,39 @@ bgDanger="${esc}[1;38;5;15;48;5;202m"
 bgError="${esc}[1;38;5;15;48;5;160m"
 
 # #
+#   Global › Declare › Colors › Off
+#   
+#   Add support for env var 'NO_COLOR'.
+#   
+#   No clrs shown when stdout is not going to terminal (cron mail,
+#   pipe, control panels such as cwp), or if NO_COLOR is set.
+#   
+#   Keep 'esc'; used to strip clr codes from text.
+#   
+#   _log_lead       Reset clrs and return to start of line before
+#                   each log line. Only used in terminal.
+#   
+#   @ref    https://no-color.org
+# #
+
+_log_lead="${esc}[0m$(printf '\r')"
+
+if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ]; then
+    for _clr in \
+        end bold dim uline blink strike white black greyl greym greyd \
+        redl redm redd bluel bluem blued fucsial fucsiam fucsiad \
+        magental magentad orangel orangem oranged yellowl yellowm \
+        yellowd greenl greenm greend navy olive peach cyan bgEnd fgEnd \
+        bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
+    do
+        eval "${_clr}=''"
+    done
+
+    unset _clr
+    _log_lead=""
+fi
+
+# #
 #   Global › Logging › Destination
 #   
 #   Out of box, all installer logs are stored in a specific location
@@ -295,10 +342,24 @@ INSTALL_WEBMIN_FAILED="0"
 #                                           0       message printed and logged, or skipped
 # #
 
+_log_line( )
+{
+    # #
+    #   $1  tag color       ${bgInfo}
+    #   $2  tag text        ${LOG_TAG_INFO}
+    #   $3  message
+    # #
+
+    _ll_pad=$(( LOG_TAG_WIDTH - ${#2} - 5 ))
+    [ "${_ll_pad}" -lt 0 ] && _ll_pad=0
+
+    printf "%s   %s %s %s%${_ll_pad}s %s\n" "${_log_lead}" "${1}" "${2}" "${end}" "" "${greym} ${3} ${end}"
+}
+
 debug( )
 {
     if [ "${argDebug:-false}" = "true" ] || [ "${argDryrun:-false}" = "true" ]; then
-        printf '\033[0m\r%-42s %-65s\n' "   ${bgDebug} ${LOG_TAG_DEBUG} ${end}" "${greym} $1 ${end}"
+        _log_line "${bgDebug}" "${LOG_TAG_DEBUG}" "$1"
         installer_log_write "${LOG_TAG_DEBUG}" "$1"
     fi
 }
@@ -320,38 +381,38 @@ debug( )
 verbose( )
 {
     if [ "${argVerbose:-false}" = "true" ]; then
-        printf '\033[0m\r%-42s %-65s\n' "   ${bgVerbose} ${LOG_TAG_VERBOSE} ${end}" "${greym} $1 ${end}"
+        _log_line "${bgVerbose}" "${LOG_TAG_VERBOSE}" "$1"
         installer_log_write "${LOG_TAG_VERBOSE}" "$1"
     fi
 }
 
 info( )
 {
-    printf '\033[0m\r%-41s %-65s\n' "   ${bgInfo} ${LOG_TAG_INFO} ${end}" "${greym} $1 ${end}"
+    _log_line "${bgInfo}" "${LOG_TAG_INFO}" "$1"
     installer_log_write "${LOG_TAG_INFO}" "$1"
 }
 
 ok( )
 {
-    printf '\033[0m\r%-41s %-65s\n' "   ${bgOk} ${LOG_TAG_PASS} ${end}" "${greym} $1 ${end}"
+    _log_line "${bgOk}" "${LOG_TAG_PASS}" "$1"
     installer_log_write "${LOG_TAG_PASS}" "$1"
 }
 
 warn( )
 {
-    printf '\033[0m\r%-42s %-65s\n' "   ${bgWarn} ${LOG_TAG_WARN} ${end}" "${greym} $1 ${end}"
+    _log_line "${bgWarn}" "${LOG_TAG_WARN}" "$1"
     installer_log_write "${LOG_TAG_WARN}" "$1"
 }
 
 danger( )
 {
-    printf '\033[0m\r%-42s %-65s\n' "   ${bgDanger} ${LOG_TAG_DANGER} ${end}" "${greym} $1 ${end}"
+    _log_line "${bgDanger}" "${LOG_TAG_DANGER}" "$1"
     installer_log_write "${LOG_TAG_DANGER}" "$1"
 }
 
 error( )
 {
-    printf '\033[0m\r%-42s %-65s\n' "   ${bgError} ${LOG_TAG_ERROR} ${end}" "${greym} $1 ${end}"
+    _log_line "${bgError}" "${LOG_TAG_ERROR}" "$1"
     installer_log_write "${LOG_TAG_ERROR}" "$1"
 }
 
@@ -388,7 +449,7 @@ label( )
             ;;
     esac
 
-    printf '\033[0m\r%-31s %-65s\n' "   ${greyd}        ${end}" "${greyd} ${1:-} ${end}"
+    printf "%s%${LOG_LABEL_WIDTH}s %s\n" "${_log_lead}" "" "${greyd} ${1:-} ${end}"
 
     if [ "$_label_log" = "true" ]; then
         installer_log_write "" "${1:-}" 4
