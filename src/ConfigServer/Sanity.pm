@@ -78,6 +78,11 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
 
     for my $line ( @data )
     {
+        $line =~ s/\r\z//;
+
+        next
+            if $line !~ /\S/;
+
         my ( $name, $value, $def )  = split /=/, $line, 3;
         $sanity_cur{$name}          = $value;
         $sanity_def{$name}          = $def;
