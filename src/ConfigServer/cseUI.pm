@@ -9,7 +9,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            12.23.2026
+#   @file               cseUI.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -31,6 +32,7 @@ use strict;
 use Fcntl qw(:DEFAULT :flock);
 use File::Find;
 use File::Copy;
+use File::Path ( );
 use IPC::Open3;
 use ConfigServer::Config;
 
@@ -747,7 +749,7 @@ sub mycopy {
     my $status = "";
     if (-d $file) {
         my $err = (split(/\//,$dest))[-1];
-        mkpath ($dest) or $status = "Copy Failed Making New Dir [$err] - $!<br>\n";
+        File::Path::mkpath( $dest ) or $status = "Copy Failed Making New Dir [$err] - $!<br>\n";
     } elsif (-f $file) {
         my $err = (split(/\//,$file))[-1];
         copy ($file,$dest) or $status = "Copy Failed [$err] - $!<br>\n";
@@ -797,7 +799,7 @@ sub cnewf {
 sub del {
     my $status = 0;
     if (-d "$webpath$FORM{p}/$FORM{f}") {
-        rmtree("$webpath$FORM{p}/$FORM{f}", 0, 0) or $status = $!;
+        File::Path::rmtree( "$webpath$FORM{p}/$FORM{f}", 0, 0 ) or $status = $!;
     } else {
         unlink ("$webpath$FORM{p}/$FORM{f}") or $status = $!;
     }
