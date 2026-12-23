@@ -108,6 +108,9 @@ sub sanity
     my ( $ident, $value ) = @_;
 
     my $insane  = 0;
+    my $range;
+    $ident      = ''
+        if !defined $ident;
     $ident      =~ s/\s//g;
     $value      = ''
         if !defined $value;
@@ -118,27 +121,25 @@ sub sanity
         $insane = 1;
         foreach my $check ( split( /\|/, $sanity_cur{$ident} ) )
         {
-            if ($check =~ /-/)
+            my ( $from, $to ) = $check =~ /\A(\d+)-(\d+)\z/;
+
+            if ( defined $from )
             {
-                my ( $from, $to ) = split( /\-/, $check );
-                if ( ( $value >= $from ) and ( $value <= $to ) )
+                if ( $value =~ /\A\d+\z/ and $value >= $from and $value <= $to )
                 {
                     $insane = 0
                 }
             }
-            else
+            elsif ( $value eq $check )
             {
-                if ( $value eq $check )
-                {
-                    $insane = 0
-                }
+                $insane = 0
             }
         }
-    
-        $sanity_cur{$ident} =~ s/\|/ or /g;
+
+        ( $range = $sanity_cur{$ident} ) =~ s/\|/ or /g;
     }
 
-    return ( $insane, $sanity_cur{$ident}, $sanity_def{$ident} );
+    return ( $insane, $range, $sanity_def{$ident} );
 }
 
 1;
