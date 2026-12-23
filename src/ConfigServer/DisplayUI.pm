@@ -448,6 +448,38 @@ sub main
         print "</div>\n";
         &renderBtnReturn;
     }
+        elsif ( $FORM{action} eq "toggle_autoupdates" )
+    {
+        my $new_val = ( defined( $FORM{val} ) and $FORM{val} eq "1" ) ? "1" : "0";
+
+        sysopen( my $IN, "/etc/csf/csf.conf", Fcntl::O_RDWR() | Fcntl::O_CREAT() ) or die "Unable to open file: $!";
+        flock( $IN, Fcntl::LOCK_SH() );
+        my @confdata = <$IN>;
+        close( $IN );
+        chomp @confdata;
+
+        sysopen( my $OUT, "/etc/csf/csf.conf", Fcntl::O_WRONLY() | Fcntl::O_CREAT() ) or die "Unable to open file: $!";
+        flock( $OUT, Fcntl::LOCK_EX() );
+        seek( $OUT, 0, 0 );
+        truncate( $OUT, 0 );
+        foreach my $line ( @confdata )
+        {
+            if ( $line =~ /^AUTO_UPDATES\s*=/ )
+            {
+                print $OUT "AUTO_UPDATES = \"$new_val\"\n";
+            }
+            else
+            {
+                print $OUT "$line\n";
+            }
+        }
+        close( $OUT );
+
+        my $state_label = $new_val eq "1" ? "Enabled (1)" : "Disabled (0)";
+        print "<div class='bs-callout bs-callout-info'><b>AUTO_UPDATES</b> has been set to <b>$state_label</b> in <code>/etc/csf/csf.conf</code>. You must restart <b>lfd</b> for this change to take effect.</div>\n";
+        print "<div class='text-center'><form action='$script' method='post'><input type='hidden' name='action' value='lfdrestart'><input type='submit' class='btn btn-warning' value='Restart lfd'></form></div><br>\n";
+        &renderBtnReturn;
+    }
     elsif ( $FORM{action} eq "license_portal" )
     {
         print ConfigServer::License::portal_html(
@@ -3932,6 +3964,18 @@ EOF
                 print "You are running the latest version of csf. An Upgrade button will appear here if a new version becomes available. New version checking is performed automatically by a daily cron job (csget)</td></tr>\n";
             }
         }
+
+                my $au_enabled = ( $config{AUTO_UPDATES} ) ? 1 : 0;
+        my $au_status  = $au_enabled ? "<span style='color:#429654;'><b>Enabled</b></span>" : "<span style='color:#d9534f;'><b>Disabled</b></span>";
+        my $au_next    = $au_enabled ? "0" : "1";
+        my $au_btn     = $au_enabled ? "Disable" : "Enable";
+
+        print "<tr><td>"
+            . "<a href='$script?action=toggle_autoupdates&val=$au_next' class='btn btn-default' style='width: 200px;'>$au_btn Auto Updates</a>"
+            . "</td><td style='width:100%'>"
+            . "<b>Auto Updates: $au_status</b> <code>(AUTO_UPDATES = \"$config{AUTO_UPDATES}\")</code>"
+            . "<br><span style='color:#C18E47;'>&#9888; <b>Major release note:</b> Please review the <a href='https://$config{DOWNLOADSERVER}/csf/changelog.txt' target='_blank'>Changelog</a> before upgrading.</span>"
+            . "</td></tr>\n";
     
         if ( !$config{INTERWORX} and ( -e "/etc/apf" or -e "/usr/local/bfd" ) )
         {
