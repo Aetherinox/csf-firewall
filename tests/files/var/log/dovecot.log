@@ -1,0 +1,409 @@
+# #
+#   Files › Log › Dovecot
+#   
+#   List of Dovecot log lines that can be found in both old and newer
+#   versions of the app.
+#   
+#   Used to test regex rules in ConfigServer/RegexMain.pm
+#   
+#   Lines above each log line are the expected result:
+#       FAILED      app     ip      user        Failed login
+#       LOGIN       app     ip      user        Successful login
+#       IGNORE                                  Do not count
+#   
+#   Each line is tested by tests/module_regexmain.t.
+#   To add one, write the expected result above it.
+#   
+#   Show only the log lines:
+#       grep -v "^#" tests/files/var/log/dovecot.txt | grep .
+# #
+
+# #
+#   Dovecot › Failed Logins
+#   
+#   IMAP, POP3, and SMTP through Postfix
+# #
+
+# FAILED    imapd     203.0.113.10    csfuser
+Oct 19 14:16:51 host dovecot: imap-login: Aborted login (1 authentication attempts): user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1
+
+# FAILED    pop3d     203.0.113.10    csfuser
+Oct 19 14:16:55 host dovecot: pop3-login: Aborted login (1 authentication attempts): user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# FAILED    imapd     80.187.101.33    martin@configserver.dev
+@400000004c91b044077a9e94 imap-login: Info: Aborted login (auth failed, 1 attempts): user=<martin@configserver.dev>, method=CRAM-MD5, rip=80.187.101.33, lip=80.254.129.240, TLS
+
+# FAILED    imapd     49.176.98.87    username.csfuser
+Jun 13 16:30:54 platypus dovecot: imap-login: Disconnected (auth failed, 2 attempts): user=<username.csfuser>, method=PLAIN, rip=49.176.98.87, lip=113.212.99.194, TLS
+
+# FAILED    imapd     59.167.242.100
+Jun 14 00:48:21 platypus dovecot: imap-login: Disconnected (auth failed, 1 attempts): method=PLAIN, rip=59.167.242.100, lip=113.212.99.194, TLS: Disconnected
+
+# FAILED    pop3d     193.95.245.163    info
+Jun 23 00:52:43 vhost1-ua dovecot: pop3-login: Disconnected: Inactivity (auth failed, 1 attempts): user=<info>, method=PLAIN, rip=193.95.245.163, lip=176.214.13.210
+
+# FAILED    imapd     192.0.2.241    test
+Jun 12 19:07:29 hostname dovecot[241]: imap-login: Login aborted: Connection closed (auth failed, 3 attempts in 16 secs) (auth_failed): user=<test>, method=PLAIN, rip=192.0.2.241, lip=203.0.113.104, TLS, session=<9ZHq02g3J8S60fan>
+
+# FAILED    pop3d     192.51.100.13    test
+Jul 02 13:49:31 hostname dovecot[442]: pop3-login: Aborted login (auth failed, 1 attempts in 17 secs): user=<test>, method=PLAIN, rip=192.51.100.13, lip=203.0.113.17, session=<YADINsQCDs5BH8Pg>
+
+# FAILED    pop3d     1.2.3.4    ivo
+Jan 13 20:51:05 valhalla dovecot: pop3-login: Disconnected: Inactivity (auth failed, 1 attempts in 178 secs): user=<ivo>, method=PLAIN, rip=1.2.3.4, lip=1.1.2.2, session=<6brQWt/vCADDhP/+>
+
+# FAILED    pop3d     1.2.3.4    ivo
+Jan 14 15:54:30 valhalla dovecot: pop3-login: Disconnected (auth failed, 1 attempts in 2 secs): user=<ivo>, method=PLAIN, rip=1.2.3.4, lip=1.1.2.2, TLS: Disconnected, session=<q454Xu/vMwBZApgg>
+
+# FAILED    pop3d     212.9.180.3    grace
+Jan 29 09:33:58 pop3-login: Info: Aborted login (auth failed, 1 attempts in 2 secs): user=<grace>, method=PLAIN, rip=212.9.180.3
+
+# FAILED    pop3d     1.2.3.4    carl.matx@sxxxxxxx.net
+Jan 29 09:34:17 pop3-login: Info: Aborted login (auth failed, 1 attempts in 62 secs): user=<carl.matx@sxxxxxxx.net>, method=PLAIN, rip=1.2.3.4, TLS
+
+# FAILED    pop3d     117.218.51.80    suzanne
+Jan 29 09:38:03 pop3-login: Info: Disconnected: Inactivity (auth failed, 1 attempts in 178 secs): user=<suzanne>, method=PLAIN, rip=117.218.51.80
+
+# FAILED    imapd     192.0.2.4    rtomes@acenet.com.au
+Jul 17 09:21:22 mailproxy dovecot: imap-login: Disconnected (proxy dest auth failed): user=<rtomes@acenet.com.au>, method=PLAIN, rip=192.0.2.4, lip=192.168.1.2, session=<NTI4FiZxcQCSud4G>
+
+# FAILED    imapd     192.0.2.2    test
+Jul 26 11:12:19 hostname dovecot: imap-login: Disconnected: Too many invalid commands (auth failed, 1 attempts in 17 secs): user=<test>, method=PLAIN, rip=192.0.2.2, lip=192.168.1.1, TLS, session=<g3ZKeDECFqlWWMbU>
+
+# FAILED    imapd     192.0.2.3    administrator@example.com
+Aug 28 06:38:51 s166-62-100-187 dovecot: imap-login: Disconnected (auth failed, 1 attempts in 9 secs): user=<administrator@example.com>, method=PLAIN, rip=192.0.2.3, lip=192.168.1.2, TLS: Disconnected, TLSv1.2 with cipher ECDHE-RSA-AES256-GCM-SHA384 (256/256 bits)
+
+# FAILED    imapd     192.0.2.4    test@example.com
+Aug 28 06:38:52 s166-62-100-187 dovecot: imap-login: Disconnected: Connection closed: read(size=1003) failed: Connection reset by peer (auth failed, 1 attempts in 0 secs): user=<test@example.com>, rip=192.0.2.4, lip=127.0.0.19, session=<Lsz0Oo7WXti3b7xe>
+
+# FAILED    imapd     192.0.2.110    info@example.com
+Aug 30 00:11:05 imap-login: Info: Login aborted: Connection closed (auth failed, 3 attempts in 16 secs) (auth_failed): user=<info@example.com>, method=PLAIN, rip=192.0.2.110, lip=0.0.0.0, TLS, session=<CvN+E95Uf4e7eEnj>
+
+# FAILED    imapd     192.0.2.50    eric
+Aug 30 09:51:49 host dovecot[2623853]: imap-login: Login aborted: Inactivity (auth failed, 3 attempts in 177 secs) (auth_failed): user=<eric>, method=PLAIN, rip=192.0.2.50, lip=193.24.208.184, TLS, session=<SESSION2>
+
+# FAILED    smtpauth  192.0.2.60
+Aug 30 08:42:49 host postfix/submission/smtpd[3497874]: warning: unknown[192.0.2.60]: SASL LOGIN authentication failed: (reason unavailable), sasl_username=eric
+
+# FAILED    imapd     1.2.3.4    info
+Dec 23 10:00:00 host dovecot[123]: imap-login: Login aborted: Aborted login by logging out (auth failed, 1 attempts in 2 secs): user=<info>, method=PLAIN, rip=1.2.3.4, lip=1.2.3.9, TLS, session=<xxxx>
+
+# FAILED    imapd     1.2.3.4    info
+Dec 23 10:00:00 host dovecot[123]: imap-login: Disconnected: Aborted login by logging out (auth failed, 1 attempts in 2 secs): user=<info>, method=PLAIN, rip=1.2.3.4, lip=1.2.3.9, TLS, session=<xxxx>
+
+# FAILED    imapd     1.2.3.4    user
+Dec 23 10:00:00 host dovecot[123]: imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 7 secs): user=<user>, method=PLAIN, rip=1.2.3.4, lip=1.2.3.9, TLS: Connection closed, session=<xxxx>
+
+# FAILED    imapd     203.0.113.10    csfuser@example.com
+2026-12-23T10:00:00.123456+01:00 host dovecot[123]: imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser@example.com>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    imapd     2001:db8::10    csfuser@example.com
+Dec 23 10:00:00 host dovecot[123]: imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser@example.com>, method=PLAIN, rip=2001:db8::10, lip=2001:db8::1, TLS, session=<abc>
+
+# FAILED    pop3d     203.0.113.10
+Dec 23 10:00:00 host dovecot[123]: pop3-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    imapd     203.0.113.10    csfuser
+Dec 23 10:00:00 host dovecot: imap-login: Aborted login: user=<csfuser>, method=PLAIN, rip=::ffff:203.0.113.10, lip=::ffff:192.0.2.1
+
+# FAILED    pop3d     203.0.113.10    csfuser
+Dec 23 10:00:00 host dovecot: pop3-login: Aborted login: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# FAILED    imapd     203.0.113.10    csfuser
+2026-12-23 10:00:00 imap-login: Info: Disconnected (auth failed, 1 attempts in 2 secs): user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    imapd     203.0.113.10    foo
+Jun 20 07:17:00 imap-login: Info: Disconnected: Inactivity (auth failed, 1 attempts in 174 secs): user=<foo>, orig=<foo>, method=PLAIN, proto=imap, rip=203.0.113.10, lip=192.0.2.1, session=<abc>
+
+# FAILED    imapd     203.0.113.10    csfuser smith
+Dec 23 10:00:00 host dovecot[123]: imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser smith>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    imapd     203.0.113.10    x
+Dec 23 10:00:00 host dovecot[123]: imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<x>, method=PLAIN, rip=198.51.100.99, lip=192.0.2.1>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# #
+#   Dovecot › Failed Logins, Submission & ManageSieve
+#   
+#   Sending mail, and mail filters
+# #
+
+# FAILED    imapd     192.0.2.241    user@domain
+Jun 13 16:35:56 mx dovecot[241]: managesieve-login: Login aborted: Logged out (auth failed, 1 attempts in 10 secs) (auth_failed): user=<user@domain>, method=PLAIN, rip=192.0.2.241, lip=203.0.113.104, TLS, session=<Dp8j1Ho3suQYdo+k>
+
+# FAILED    smtpauth  192.0.2.133    user1
+Aug 29 03:17:18 server dovecot: submission-login: Client has quit the connection (auth failed, 1 attempts in 2 secs): user=<user1>, method=LOGIN, rip=192.0.2.133, lip=0.0.0.0
+
+# FAILED    smtpauth  192.0.2.169    user4
+Aug 29 03:53:52 server dovecot: submission-login: Remote closed connection (auth failed, 1 attempts in 2 secs): user=<user4>, method=PLAIN, rip=192.0.2.169, lip=0.0.0.0
+
+# FAILED    imapd     192.0.2.100    myself
+Aug 29 15:33:53 server dovecot: managesieve-login: Disconnected: Too many invalid commands. (auth failed, 1 attempts in 2 secs): user=<myself>, method=PLAIN, rip=192.0.2.100, lip=0.0.0.0, TLS, TLSv1.3 with cipher TLS_CHACHA20_POLY1305_SHA256 (256/256 bits)
+
+# FAILED    smtpauth  2001:db8::10    csfuser
+Dec 23 10:00:00 host dovecot[123]: submission-login: Login aborted: Connection closed (auth failed, 3 attempts in 9 secs) (auth_failed): user=<csfuser>, method=PLAIN, rip=2001:db8::10, lip=2001:db8::1, TLS, session=<abc>
+
+# FAILED    smtpauth  203.0.113.10    csfuser
+2026-12-23T10:00:00.123456+01:00 host dovecot[123]: submission-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser>, method=LOGIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    smtpauth  203.0.113.10    csfuser
+Dec 23 10:00:00 submission-login: Info: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser>, method=LOGIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# FAILED    imapd     203.0.113.10    csfuser
+Dec 23 10:00:00 managesieve-login: Info: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS, session=<abc>
+
+# #
+#   Dovecot › Login w/o Encryption
+#   
+#   Dovecot refused login before it checked the password
+# #
+
+# IGNORE
+Oct 19 14:16:53 host dovecot: imap-login: Aborted login (tried to use disabled plaintext authentication): method=PLAIN, rip=203.0.113.10, lip=192.0.2.1
+
+# IGNORE
+Oct 19 14:16:53 host dovecot: pop3-login: Aborted login (tried to use disabled plaintext authentication): rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# IGNORE
+Dec 12 11:19:11 dunnart dovecot: pop3-login: Aborted login (tried to use disabled plaintext auth): rip=190.210.136.21, lip=113.212.99.193
+
+# IGNORE
+Dec 12 11:19:11 dunnart dovecot: pop3-login: Aborted login (tried to use disallowed plaintext auth): rip=190.210.136.21, lip=113.212.99.193, session=<LgDINsQCkttVIMPg>
+
+# IGNORE
+Jul 26 11:11:21 hostname dovecot: imap-login: Disconnected: Too many invalid commands (tried to use disallowed plaintext auth): user=<test>, rip=192.0.2.1, lip=192.168.1.1, session=<S5dIdTFCDKUWWMbU>
+
+# IGNORE
+Aug 31 16:06:05 s166-62-100-187 dovecot: imap-login: Disconnected: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: (reason: some unknown reason) (tried to use disallowed test auth): user=<>, rip=192.0.2.111
+
+# #
+#   Dovecot › Successful Logins
+#   
+#   Must never count as failed.
+# #
+
+# LOGIN     imapd     203.0.113.10    csfuser
+Oct 18 14:23:37 host dovecot: imap-login: Login: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# LOGIN     pop3d     203.0.113.10    csfuser
+Oct 18 17:54:03 host dovecot: pop3-login: Login: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# LOGIN     imapd     203.0.113.10    csfuser
+Dec 23 10:00:00 host dovecot: imap-login: Logged in: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, mpid=123, TLS, session=<abc>
+
+# #
+#   Dovecot › No Failed Login
+#   
+#   Connections w/o a passwd (port scans, monitoring, mail apps that
+#   lose connection), and successful logins that CSF does not count.
+# #
+
+# IGNORE
+Oct 19 14:17:22 host dovecot: imap-login: Aborted login (0 authentication attempts): rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# IGNORE
+Jan 29 09:38:46 pop3-login: Info: Disconnected (no auth attempts in 10 secs): user=<>, rip=176.61.137.100, TLS handshaking: SSL_accept() failed: error:140760FC:SSL routines:SSL23_GET_CLIENT_HELLO:unknown protocol
+
+# IGNORE
+Jun 13 20:48:11 platypus dovecot: pop3-login: Disconnected (no auth attempts): rip=121.44.24.254, lip=113.212.99.194, TLS: Disconnected
+
+# IGNORE
+Jun 13 21:48:06 platypus dovecot: pop3-login: Disconnected: Inactivity (no auth attempts): rip=180.200.180.81, lip=113.212.99.194, TLS
+
+# IGNORE
+Jun 13 20:20:21 platypus dovecot: imap-login: Disconnected (no auth attempts): rip=180.189.168.166, lip=113.212.99.194, TLS handshaking: Disconnected
+
+# IGNORE
+Jul 02 13:49:32 hostname dovecot[442]: pop3-login: Disconnected (no auth attempts in 58 secs): user=<>, rip=192.51.100.13, lip=203.0.113.17, session=<LgDINsQCkttVIMPg>
+
+# IGNORE
+Aug 29 01:49:33 server dovecot[459]: imap-login: Disconnected: Connection closed: read(size=1026) failed: Connection reset by peer (no auth attempts in 0 secs): user=<>, rip=192.0.2.5, lip=127.0.0.1, TLS handshaking: read(size=1026) failed: Connection reset by peer
+
+# IGNORE
+Aug 29 01:49:33 server dovecot[459]: imap-login: Disconnected: Connection closed: SSL_accept() failed: error:1408F10B:SSL routines:ssl3_get_record:wrong version number (no auth attempts in 0 secs): user=<>, rip=192.0.2.5, lip=127.0.0.1, TLS handshaking: SSL_accept() failed: error:1408F10B:SSL routines:ssl3_get_record:wrong version number
+
+# IGNORE
+Aug 29 01:49:33 server dovecot[459]: managesieve-login: Disconnected: Too many invalid commands. (no auth attempts in 0 secs): user=<>, rip=192.0.2.5, lip=127.0.0.1
+
+# IGNORE
+Aug 29 01:49:33 server dovecot[459]: managesieve-login: Disconnected: Connection closed: read(size=1007) failed: Connection reset by peer (no auth attempts in 1 secs): user=<>, rip=192.0.2.5, lip=127.0.0.1
+
+# IGNORE
+Aug 29 01:49:33 server dovecot[472]: imap-login: Disconnected: Connection closed: SSL_accept() failed: error:14209102:SSL routines:tls_early_post_process_client_hello:unsupported protocol (no auth attempts in 0 secs): user=<>, rip=192.0.2.5, lip=127.0.0.1, TLS handshaking: SSL_accept() failed: error:14209102:SSL routines:tls_early_post_process_client_hello:unsupported protocol
+
+# IGNORE
+Aug 31 16:06:06 s166-62-100-187 dovecot: imap-login: Disconnected: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: test no match
+
+# IGNORE
+Aug 22 12:09:41 server dovecot: imap-login: Login aborted: Connection closed: read(size=653) failed: Connection reset by peer (no auth attempts in 1 secs) (no_auth_attempts): user=<>, rip=192.0.2.6, lip=192.0.2.1, TLS: read(size=653) failed: Connection reset by peer, session=<qMLsbvY8PLSkXGoP>
+
+# IGNORE
+Aug 29 16:06:58 s166-62-100-187 dovecot: imap-login: Disconnected (disconnected before auth was ready, waited 0 secs): user=<>, rip=192.0.2.5, lip=192.168.1.2, TLS handshaking: SSL_accept() syscall failed: Connection reset by peer
+
+# IGNORE
+Aug 31 16:15:10 s166-62-100-187 dovecot: imap-login: Disconnected (client didn't finish SASL auth, waited 2 secs): user=<>, method=PLAIN, rip=192.0.2.6, lip=192.168.1.2, TLS: SSL_read() syscall failed: Connection reset by peer, TLSv1.2 with cipher DHE-RSA-AES256-GCM-SHA384 (256/256 bits)
+
+# IGNORE
+Aug 31 16:21:53 s166-62-100-187 dovecot: imap-login: Disconnected (no auth attempts in 4 secs): user=<>, rip=192.0.2.7, lip=192.168.1.2, TLS handshaking: SSL_accept() syscall failed: Connection reset by peer
+
+# IGNORE
+Aug 22 12:09:41 server dovecot: imap-login: Login aborted: Connection closed: SSL_accept() failed: error:0A0000EB:SSL routines::no application protocol (disconnected during TLS handshake) (tls_handshake_not_finished): user=<>, rip=192.0.2.7, lip=192.0.2.1, TLS handshaking: SSL_accept() failed: error:0A0000EB:SSL routines::no application protocol, session=<J5HwbvY8QrSkXGoP>
+
+# IGNORE
+Aug 22 12:09:41 server dovecot: imap-login: Login aborted: Connection closed: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher (disconnected during TLS handshake) (tls_handshake_not_finished): user=<>, rip=192.0.2.7, lip=192.0.2.1, TLS handshaking: SSL_accept() failed: error:0A0000C1:SSL routines::no shared cipher, session=<Q23ybvY8RLSkXGoP>
+
+# IGNORE
+Sep  7 11:44:44 imap-login: Info: Aborted login (no auth attempts in 0 secs): user=<>, rip=192.168.1.2, lip=192.168.1.2, TLS, session=<Omf7xmPLWMXAqAFs>
+
+# IGNORE
+Dec 23 10:00:00 host dovecot[123]: submission-login: Login: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, mpid=123, TLS, session=<abc>
+
+# IGNORE
+Dec 23 10:00:00 host dovecot[123]: managesieve-login: Login: user=<csfuser>, method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, mpid=123, TLS, session=<abc>
+
+# IGNORE
+Dec 23 10:00:00 host dovecot[123]: submission-login: Disconnected: Connection closed (no auth attempts in 0 secs): user=<>, rip=203.0.113.10, lip=192.0.2.1, session=<abc>
+
+# #
+#   Dovecot › No Login Tried (Old Dovecot 1.x)
+#   
+#   Old versions don't write a reason in ( )
+# #
+
+# IGNORE
+Oct 19 14:14:38 host dovecot: imap-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1, TLS handshake
+
+# IGNORE
+Oct 19 14:14:38 host dovecot: imap-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# IGNORE
+Oct 19 14:14:49 host dovecot: imap-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1
+
+# IGNORE
+Oct 19 14:18:15 host dovecot: imap-login: Disconnected: method=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX..., rip=203.0.113.10, lip=203.0.113.10, TLS
+
+# IGNORE
+Oct 19 14:18:15 host dovecot: imap-login: Disconnected: method=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX..., rip=203.0.113.10, lip=203.0.113.10
+
+# IGNORE
+Oct 19 14:15:29 host dovecot: pop3-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1
+
+# IGNORE
+Oct 19 14:15:29 host dovecot: pop3-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1, TLS handshake
+
+# IGNORE
+Oct 19 14:15:29 host dovecot: pop3-login: Disconnected: rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# IGNORE
+Oct 21 19:58:22 host dovecot: pop3-login: Disconnected: method=PLAIN, rip=203.0.113.10, lip=192.0.2.1, TLS
+
+# #
+#   Dovecot › Same Failure, Logged Again
+#   
+#   Written by the auth service. The login line above already counts
+#   the same failure; counting both would block users too early.
+# #
+
+# IGNORE
+@400000004c91b044077a9e94 dovecot-auth: pam_unix(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=web rhost=176.61.140.224
+
+# IGNORE
+@400000004c91b044077a9e94 dovecot-auth: pam_unix(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=rhost=1.2.3.4 rhost=192.0.43.10
+
+# IGNORE
+@400000004c91b044077a9e94 dovecot-auth: pam_unix(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=root rhost=176.61.140.225  user=root
+
+# IGNORE
+Jul 02 13:49:32 hostname dovecot[442]: dovecot: auth(default): pam(account@MYSERVERNAME.com,200.76.17.206): pam_authenticate() failed: User not known to the underlying authentication module: 2 Time(s)
+
+# IGNORE
+2013-08-11 03:56:40 auth-worker(default): Info: pam(username,1.2.3.4): pam_authenticate() failed: Authentication failure (password mismatch?)
+
+# IGNORE
+Jan 29 05:32:50 mail dovecot: auth-worker(304): pam(username,1.2.3.4): pam_authenticate() failed: Authentication failure (password mismatch?)
+
+# IGNORE
+Jan 29 18:55:55 mail dovecot: auth-worker(12182): pam(user,192.0.2.4): pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# IGNORE
+Jan 29 05:13:40 mail dovecot: auth-worker(31326): pam(username,1.2.3.4): unknown user
+
+# IGNORE
+Jan 29 05:13:50 mail dovecot: auth: passwd-file(username,1.2.3.4): unknown user
+
+# IGNORE
+Jan 29 13:54:06 auth-worker(22401): Info: sql(admin@example.de,192.0.2.5,<n4JLdHNVngZGpV2j>): unknown user
+
+# IGNORE
+Jun 11 13:57:17 main dovecot: auth: ldap(user@server.org,192.168.178.25,<LZmGp6mZaMrAqLIZ>): unknown user (SHA1 of given password: f638ff)
+
+# IGNORE
+Jun 11 13:57:17 main dovecot: auth: sql(admin@example.ru,192.168.144.226,<6rXunFtu493AqJDi>): Password mismatch
+
+# IGNORE
+Jun 11 13:57:17 main dovecot: auth: ldap(user@server.org,192.168.178.25,<LZmGp6mZaMrAqLIZ>): Password mismatch (for LDAP bind) (SHA1 of given password: f638ff)
+
+# IGNORE
+Jun 12 11:48:12 auth-worker(80180): Info: conn unix:auth-worker (uid=143): auth-worker<13247>: sql(support,192.0.2.6): unknown user
+
+# IGNORE
+Jun 12 23:06:05 auth-worker(57065): Info: conn unix:auth-worker (uid=143): auth-worker<225622>: sql(user@domain.com,192.0.2.7,<Yx7+W8+Io>): Password mismatch
+
+# IGNORE
+Jun 15 11:28:21 hostname dovecot: auth-worker(5787): conn unix:auth-worker (pid=27359,uid=97): auth-worker<55>: pam(webapps,192.0.2.7): unknown user
+
+# IGNORE
+Jun 15 13:57:41 hostname dovecot: auth-worker(3270): conn unix:auth-worker (pid=27359,uid=97): auth-worker<128>: pam(webapps,192.0.2.7): pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# IGNORE
+Jan 29 14:38:51 example.com dovecot[24941]: auth-worker(30165): pam(user@example.com,192.0.2.6,<PNHQq8pZhqIKAQGd>): pam_authenticate() failed: Permission denied
+
+# IGNORE
+Apr 19 05:22:20 vm5 auth: pam_unix(dovecot:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=informix rhost=80.255.3.104
+
+# IGNORE
+Mar 23 06:10:52 auth: Info: ldap(dog,52.37.139.121,): invalid credentials
+
+# IGNORE
+Aug 30 00:10:57 auth(info@example.com,192.0.2.110,sasl:login)<CvN+E95Uf4e7eEnj>: Info: sql: Password mismatch (given password: XxxxXXxx123)
+
+# IGNORE
+Aug 30 09:48:53 host dovecot[2623853]: auth-worker(eric,192.0.2.50)<566595><SESSION2>: request [3]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# IGNORE
+Aug 30 09:48:53 host auth[566595]: pam_unix(dovecot-mail:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=eric rhost=192.0.2.50
+
+# IGNORE
+Aug 30 09:49:01 host dovecot[2623853]: auth-worker(eric,192.0.2.50)<566595><SESSION2>: request [4]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# IGNORE
+Aug 30 09:49:01 host auth[566595]: pam_unix(dovecot-mail:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=eric rhost=192.0.2.50
+
+# IGNORE
+Aug 30 09:49:08 host dovecot[2623853]: auth-worker(eric,192.0.2.50)<566595><SESSION2>: request [5]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# IGNORE
+Aug 30 09:49:08 host auth[566595]: pam_unix(dovecot-mail:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=eric rhost=192.0.2.50
+
+# IGNORE
+Aug 30 08:42:47 host auth[3499329]: pam_unix(dovecot-mail:auth): authentication failure; logname= uid=0 euid=0 tty=dovecot ruser=eric rhost=192.0.2.60
+
+# IGNORE
+Aug 30 08:42:47 host dovecot[2623853]: auth-worker(eric,192.0.2.60)<3499329>: request [1]: pam: pam_authenticate() failed: Authentication failure (Password mismatch?)
+
+# #
+#   Dovecot › Other Lines
+#   
+#   Lines associated with Dovecot that are not related to
+#   logins / auth.
+# #
+
+# IGNORE
+Oct 21 03:33:37 host dovecot: IMAP(csfuser): Disconnected for inactivity
+
+# IGNORE
+Oct 21 01:20:28 host dovecot: IMAP(csfuser): Connection closed
+
+# IGNORE
+Oct 18 17:54:07 host dovecot: POP3(csfuser): Disconnected: Logged out top=0/0, retr=1/10014, del=1/8, size=55676
+
+# IGNORE
+Oct 19 05:55:18 host dovecot: auth(default): Time just moved backwards by 2 seconds. I'll sleep now until we're back in present. http://wiki.dovecot.org/TimeMovedBackwards

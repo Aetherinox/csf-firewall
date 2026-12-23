@@ -1,0 +1,91 @@
+Dec 22 00:48:13 configserver lfd[ 836421 ] [ lfd::getlogfile():4366 ] [ info ]: /var/log/syslog rotated. Reopening log file
+Dec 22 00:48:14 configserver lfd[ 836421 ] [ lfd::openlogfile():4426 ] [ info ]: Watching /var/log/syslog...
+Dec 22 00:48:16 configserver lfd[ 836421 ] [ lfd::getlogfile():4366 ] [ info ]: /var/log/auth.log rotated. Reopening log file
+Dec 22 00:48:17 configserver lfd[ 836421 ] [ lfd::openlogfile():4426 ] [ info ]: Watching /var/log/auth.log...
+Dec 22 00:48:45 configserver lfd[ 836421 ] [ lfd::shutdown():10517 ] [ info ]: [SHUTDOWN] Main Process: TERM
+Dec 22 00:48:45 configserver lfd[ 836421 ] [ lfd::shutdown():10525 ] [ ok ]: [SHUTDOWN] Closed out /var/run/lfd.pid
+Dec 22 00:48:46 configserver lfd[ 842713 ] [ lfd::global:257 ] [ info ]: [STARTUP] LF_DAEMON enabled; starting LFD service
+Dec 22 00:48:46 configserver lfd[ 842728 ] [ lfd::global:472 ] [ info ]: [STARTUP] Registering Process ID (PID) 842728
+Dec 22 00:48:47 configserver lfd[ 842728 ] [ lfd::global:576 ] [ info ]: [STARTUP] Fetching hostname configserver [ configserver ] ( 127.0.0.1 )
+Dec 22 00:48:48 configserver lfd[ 842728 ] [ lfd::global:789 ] [ ok ]: [STARTUP] Daemon started on configserver - v16.04 (demo)
+Dec 22 00:48:49 configserver lfd[ 842728 ] [ lfd::global:825 ] [ info ]: [STARTUP] SSH Tracking [Enabled]
+Dec 22 00:48:50 configserver lfd[ 842728 ] [ lfd::global:826 ] [ info ]: [STARTUP] Webmin Tracking [Enabled]
+Dec 22 00:48:51 configserver lfd[ 842728 ] [ lfd::global:827 ] [ info ]: [STARTUP] SU Tracking [Enabled]
+Dec 22 00:48:52 configserver lfd[ 842728 ] [ lfd::global:828 ] [ info ]: [STARTUP] SUDO Tracking [Disabled]
+Dec 22 00:48:53 configserver lfd[ 842728 ] [ lfd::global:829 ] [ info ]: [STARTUP] Console Tracking [Enabled]
+Dec 22 00:48:54 configserver lfd[ 842728 ] [ lfd::global:830 ] [ info ]: [STARTUP] POP3 Authentication Watch [Disabled]
+Dec 22 00:48:55 configserver lfd[ 842728 ] [ lfd::global:831 ] [ info ]: [STARTUP] IMAP Authentication Watch [Disabled]
+Dec 22 00:48:56 configserver lfd[ 842728 ] [ lfd::global:916 ] [ info ]: Restricting syslog/rsyslog socket access to group [demo-loggroup]...
+Dec 22 00:48:57 configserver lfd[ 842728 ] [ lfd::global:943 ] [ info ]: [STARTUP] Blocklists: Scanning
+Dec 22 00:48:58 configserver lfd[ 842728 ] [ lfd::global:989 ] [ info ]: (csf.blocklists): 0 entries
+Dec 22 00:48:59 configserver lfd[ 842728 ] [ lfd::global:1044 ] [ info ]: (cxs.blocklists): Skipping
+Dec 22 00:49:00 configserver lfd[ 842728 ] [ lfd::global:1070 ] [ info ]: [STARTUP] csf.ignore: Scanning
+Dec 22 00:49:01 configserver lfd[ 842728 ] [ lfd::global:1132 ] [ info ]: (csf.ignore): 0 entries
+Dec 22 00:49:02 configserver lfd[ 842728 ] [ lfd::global:1176 ] [ info ]: [STARTUP] csf.rignore: Scanning
+Dec 22 00:49:03 configserver lfd[ 842728 ] [ lfd::global:1233 ] [ info ]: [STARTUP] Ignore Allow [Disabled]
+Dec 22 00:49:04 configserver lfd[ 842728 ] [ lfd::global:1637 ] [ info ]: [STARTUP] CSF maintenance tracking [Enabled] (300 seconds)
+Dec 22 00:49:05 configserver lfd[ 842728 ] [ lfd::global:1656 ] [ info ]: [STARTUP] IPv6 [Enabled]
+Dec 22 00:49:06 configserver lfd[ 842728 ] [ lfd::global:1675 ] [ info ]: [STARTUP] LOAD Tracking [Enabled]
+Dec 22 00:49:07 configserver lfd[ 842728 ] [ lfd::global:1695 ] [ info ]: [STARTUP] Cloudflare Integration [Disabled]
+Dec 22 00:49:08 configserver lfd[ 842728 ] [ lfd::global:2233 ] [ info ]: [STARTUP] Integrity Tracking [Enabled]
+Dec 22 00:49:09 configserver lfd[ 842728 ] [ lfd::global:2260 ] [ info ]: [STARTUP] Exploit Tracking [Enabled]
+Dec 22 00:49:10 configserver lfd[ 842728 ] [ lfd::global:2332 ] [ info ]: [STARTUP] Directory Watch (Core) [Enabled (300 seconds)]
+Dec 22 00:49:11 configserver lfd[ 842728 ] [ lfd::global:2400 ] [ info ]: [STARTUP] Directory Watch (File) [Disabled]
+Dec 22 00:49:12 configserver lfd[ 842728 ] [ lfd::global:2599 ] [ info ]: [STARTUP] Temp to Perm Block Tracking [Enabled]
+Dec 22 00:49:13 configserver lfd[ 842728 ] [ lfd::global:2739 ] [ info ]: [STARTUP] Port Scan Tracking [Enabled (300)]
+Dec 22 00:49:14 configserver lfd[ 842728 ] [ lfd::global:2823 ] [ info ]: [STARTUP] Connection Tracking [Enabled]
+Dec 22 00:49:15 configserver lfd[ 842728 ] [ lfd::global:2857 ] [ info ]: [STARTUP] Process Tracking [Enabled (60)]
+Dec 22 00:49:16 configserver lfd[ 842728 ] [ lfd::global:2946 ] [ info ]: [STARTUP] Account Tracking [Enabled]
+Dec 22 00:49:17 configserver lfd[ 842728 ] [ lfd::global:3030 ] [ info ]: [STARTUP] Port Knocking Tracking [Disabled]
+Dec 22 00:49:18 configserver lfd[ 842728 ] [ lfd::global:3120 ] [ info ]: [STARTUP] PID binding: parent + children | PID=842728
+Dec 22 00:49:19 configserver lfd[ 842728 ] [ lfd::openlogfile():4426 ] [ info ]: Watching /var/log/customlog...
+Dec 22 00:49:20 configserver lfd[ 842728 ] [ lfd::openlogfile():4426 ] [ info ]: Watching /var/log/secure...
+Dec 22 00:49:21 configserver lfd[ 842728 ] [ lfd::openlogfile():4426 ] [ info ]: Watching /var/log/apache2/error.log...
+Dec 22 00:49:22 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:60582 PPID:60566 User:demo-user Uptime:3308105 secs EXE:/usr/lib/openssh/sshd-session CMD:sshd-session: [REDACTED]
+Dec 22 00:49:23 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:80626 PPID:80610 User:demo-user Uptime:3304976 secs EXE:/usr/lib/openssh/sshd-session CMD:sshd-session: [REDACTED]
+Dec 22 00:49:24 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:263067 PPID:263051 User:demo-admin Uptime:3285320 secs EXE:/usr/lib/openssh/sshd-session CMD:sshd-session: [REDACTED]
+Dec 22 00:49:25 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:325643 PPID:325617 User:demo-web Uptime:3274136 secs EXE:/usr/lib/openssh/sshd-session CMD:sshd-session: [REDACTED]
+Dec 22 00:49:26 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:495591 PPID:495591 User:demo-web Uptime:135524 secs EXE:/usr/bin/php8.5 CMD:php8.5 /home/demo-web/htdocs/example.invalid/demo-work/bot.php
+Dec 22 00:49:27 configserver lfd[ 842741 ] [ lfd::processtracking():6652 ] [ info ]: *Suspicious Process* PID:2951152 PPID:2951152 User:demo-user Uptime:1391531 secs EXE:/usr/bin/python3.13 CMD:python3 run.py
+Dec 22 00:49:28 configserver lfd[ 842741 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-user Kill:0 Process Count:27
+Dec 22 00:49:29 configserver lfd[ 842741 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-admin Kill:0 Process Count:62
+Dec 22 00:49:30 configserver lfd[ 842741 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-web Kill:0 Process Count:124
+Dec 22 00:49:31 configserver lfd[ 842741 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-service Kill:0 Process Count:13
+Dec 22 00:49:32 configserver lfd[ 842741 ] [ lfd::processtracking():6787 ] [ info ]: *User Processing* PID:3786691 Kill:0 User:demo-admin Time:3469895 EXE:/usr/bin/bash CMD:-bash
+Dec 22 00:54:25 configserver lfd[ 844560 ] [ lfd::dirwatch():9836 ] [ info ]: Directory Watching terminated after 40 seconds
+Dec 22 00:55:12 configserver lfd[ 844560 ] [ lfd::dirwatch():9934 ] [ info ]: LF_DIRWATCH taking 40 seconds, temporarily throttled to run every 900 seconds
+Dec 22 01:05:31 configserver lfd[ 842728 ] [ lfd::global:3268 ] [ info ]: Forks Survived Cleanup: [0]
+Dec 22 01:10:26 configserver lfd[ 847456 ] [ lfd::dirwatch():9836 ] [ info ]: Directory Watching terminated after 100 seconds
+Dec 22 01:11:03 configserver lfd[ 847456 ] [ lfd::dirwatch():9934 ] [ info ]: LF_DIRWATCH taking 100 seconds, temporarily throttled to run every 2700 seconds
+Dec 22 01:24:31 configserver lfd[ 842728 ] [ lfd::global:3268 ] [ info ]: Forks Survived Cleanup: [0]
+Dec 22 01:41:47 configserver lfd[ 842728 ] [ lfd::global:3268 ] [ info ]: Forks Survived Cleanup: [1]
+Dec 22 02:02:15 configserver lfd[ 852193 ] [ lfd::portscan():7124 ] [ info ]: *Port Scan* Detected repeated connection attempts from 192.0.2.45
+Dec 22 02:08:42 configserver lfd[ 853024 ] [ lfd::sshalert():5312 ] [ info ]: *SSH Login* Successful authentication for demo-user from 198.51.100.24
+Dec 22 02:14:09 configserver lfd[ 854107 ] [ lfd::sshalert():5368 ] [ info ]: *SSH Login Failed* Authentication failure for demo-admin from 203.0.113.42
+Dec 22 02:20:33 configserver lfd[ 855291 ] [ lfd::sualert():6894 ] [ info ]: *SU login* from account demo-admin(uid=[REDACTED]) to account demo-service(uid=[REDACTED]): Successful login
+Dec 22 02:26:51 configserver lfd[ 856402 ] [ lfd::processtracking():6774 ] [ info ]: *User Processing* PID:862335 Kill:0 User:demo-admin VM:911(MB) EXE:/usr/bin/php8.1 CMD:php8.1 backup-worker.php
+Dec 22 02:32:17 configserver lfd[ 857613 ] [ lfd::processtracking():6787 ] [ info ]: *User Processing* PID:859666 Kill:0 User:demo-mail Time:1860 EXE:/usr/lib/postfix/sbin/pickup CMD:pickup -l -t unix -u -c
+Dec 22 02:38:44 configserver lfd[ 858724 ] [ lfd::dirwatch():9836 ] [ info ]: Directory Watch completed successfully in 12 seconds
+Dec 22 02:44:09 configserver lfd[ 859835 ] [ lfd::loadalert():7210 ] [ info ]: *High Load Average* Current load: 8.42 Threshold: 6.00
+Dec 22 02:50:26 configserver lfd[ 860946 ] [ lfd::connectiontracking():7451 ] [ info ]: *Connection Tracking* User:demo-web Active Connections:184
+Dec 22 02:56:53 configserver lfd[ 862057 ] [ lfd::accounttracking():8120 ] [ info ]: *Account Tracking* New account detected: demo-operator
+Dec 22 03:02:18 configserver lfd[ 863168 ] [ lfd::integritytracking():8315 ] [ info ]: *File Integrity* Changed file detected: /home/demo-web/public_html/config-demo.php
+Dec 22 03:08:45 configserver lfd[ 864279 ] [ lfd::sualert():6894 ] [ info ]: *SU login* from account demo-user(uid=[REDACTED]) to account demo-admin(uid=[REDACTED]): Successful login
+Dec 22 03:14:12 configserver lfd[ 865380 ] [ lfd::processtracking():6774 ] [ info ]: *User Processing* PID:866112 Kill:0 User:demo-web VM:914(MB) EXE:/usr/sbin/php-fpm8.2 CMD:php-fpm: pool www.example.invalid
+Dec 22 03:20:39 configserver lfd[ 866491 ] [ lfd::smtpalert():9021 ] [ info ]: *SMTP Activity* Outbound mail queue contains 18 messages
+Dec 22 03:26:04 configserver lfd[ 867502 ] [ lfd::blocklist():10442 ] [ info ]: [BLOCKLIST] Updated demo blocklist with 12 entries
+Dec 22 03:32:31 configserver lfd[ 868613 ] [ lfd::portscan():7124 ] [ info ]: *Port Scan* Scan tracking completed for 203.0.113.77
+Dec 22 03:38:58 configserver lfd[ 869724 ] [ lfd::tempblock():9217 ] [ info ]: *Temporary Block* Address 198.51.100.67 added to temporary deny list
+Dec 22 03:45:25 configserver lfd[ 870835 ] [ lfd::global:3268 ] [ info ]: Forks Survived Cleanup: [0]
+Dec 22 03:51:52 configserver lfd[ 871946 ] [ lfd::csfalert():9340 ] [ info ]: *CSF Update* Firewall configuration reload completed
+Dec 22 04:02:19 configserver lfd[ 873057 ] [ lfd::accounttracking():8120 ] [ info ]: *Account Tracking* Account demo-operator modified
+Dec 22 04:18:46 configserver lfd[ 874168 ] [ lfd::dirwatch():9836 ] [ info ]: Directory Watch detected a new directory: /home/demo-web/cache-demo
+Dec 22 04:35:13 configserver lfd[ 875279 ] [ lfd::loadalert():7210 ] [ info ]: *Load Average* System load returned below configured threshold
+Dec 22 04:52:40 configserver lfd[ 876380 ] [ lfd::connectiontracking():7451 ] [ info ]: *Connection Tracking* Active connection count returned to normal
+Dec 22 05:09:07 configserver lfd[ 877491 ] [ lfd::integritytracking():8315 ] [ info ]: *File Integrity* Scheduled integrity scan completed
+Dec 22 05:26:34 configserver lfd[ 878502 ] [ lfd::processcleanup():6621 ] [ info ]: Process cleanup completed; no orphaned processes detected
+Dec 22 05:43:01 configserver lfd[ 879613 ] [ lfd::global:3268 ] [ info ]: Forks Survived Cleanup: [0]
+Dec 22 06:00:28 configserver lfd[ 880724 ] [ lfd::accounttracking():8120 ] [ info ]: *Account Tracking* User demo-service account status verified
+Dec 22 06:17:55 configserver lfd[ 881835 ] [ lfd::dirwatch():9836 ] [ info ]: Directory Watch scan completed; no additional changes detected
+Dec 22 06:35:22 configserver lfd[ 882946 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-admin Kill:0 Process Count:51
+Dec 22 06:48:59 configserver lfd[ 884057 ] [ lfd::processtracking():6726 ] [ info ]: *Excessive Processes* User:demo-service Kill:0 Process Count:12
