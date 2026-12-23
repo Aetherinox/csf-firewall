@@ -1569,10 +1569,12 @@ EOF
     close($POOL);
 
     # Validate the generated pool. lfd sets $SIG{CHLD}='IGNORE', so waitpid()
-    # returns -1 even when php-fpm ran fine; test the output instead.
-    my ($cin,$cout,$cerr);
-    my $pid = IPC::Open3::open3($cin,$cout,$cerr,$phpfpm,"-t");
-    my @data = <$cerr>;
+    # returns -1 even when php-fpm ran fine; capture the output instead. php-fpm
+    # writes its NOTICE to stderr, so route both streams into the same handle
+    # (IPC::Open3 does not populate a separate error handle here).
+    my ($cin,$cout);
+    my $pid = IPC::Open3::open3($cin,$cout,$cout,$phpfpm,"-t");
+    my @data = <$cout>;
     waitpid($pid,0);
 
     my $ok = 0;
