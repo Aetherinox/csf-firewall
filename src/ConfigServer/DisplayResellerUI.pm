@@ -253,7 +253,7 @@ sub printcmd
 
 	while ( <$childout> )
 	{
-		print html_escape( $_ );
+		print ConfigServer::Sanitize::html_escape( $_ );
 		$text .= $_;
 	}
 
