@@ -1503,17 +1503,20 @@ sub messengerv3_nginx_phppool
     my $sockfile = "/run/php-fpm/csf-messenger.sock";
     my $handler  = "fastcgi_pass unix:$sockfile;";
     my $user     = $config{MESSENGER_USER} ne "" ? $config{MESSENGER_USER} : "www-data";
+    my $group    = $config{MESSENGERV3GROUP} ne "" ? $config{MESSENGERV3GROUP} : "www-data";
 
     # Ensure the socket directory exists (it is not guaranteed on every distro).
     system("mkdir","-p","/run/php-fpm");
 
-    my $version;
+    # Locate the php-fpm configuration directory and binary. Distro layouts
+    # differ: Debian/Ubuntu use /etc/php/<version>/fpm/pool.d, others use
+    # /etc/php-fpm.d with an unversioned /usr/sbin/php-fpm binary.
+    my ($version, $pooldir, $phpfpm, $svcname);
     foreach my $bin ( sort { $b cmp $a } glob("/usr/sbin/php-fpm*") )
     {
         next unless -x $bin;
         if ($bin =~ m{/php-fpm([\d.]+)$}) { $version = $1; last }
     }
-
     if (!defined $version)
     {
         foreach my $dir ( sort glob("/etc/php/*/fpm/pool.d") )
@@ -1522,27 +1525,40 @@ sub messengerv3_nginx_phppool
             if ($dir =~ m{/etc/php/(\d+\.\d+)/}) { $version = $1; last }
         }
     }
+    if ( defined $version && -d "/etc/php/$version/fpm/pool.d" )
+    {
+        $pooldir = "/etc/php/$version/fpm/pool.d";
+        $phpfpm  = "/usr/sbin/php-fpm$version";
+        $svcname = "php$version-fpm";
+    }
+    elsif ( -d "/etc/php-fpm.d" )
+    {
+        $pooldir = "/etc/php-fpm.d";
+        $phpfpm  = -x "/usr/sbin/php-fpm" ? "/usr/sbin/php-fpm" : "php-fpm";
+        $svcname = "php-fpm";
+    }
+    else
+    {
+        return $handler;
+    }
 
-    return $handler unless defined $version;
-
-    my $pooldir  = "/etc/php/$version/fpm/pool.d";
     my $poolfile = "$pooldir/csf-messenger.conf";
 
     system("mkdir","-p",$pooldir);
 
     open(my $POOL, ">", $poolfile) or do
     {
-        warn "Messenger nginx: cannot write [$poolfile]: $!";
+        ConfigServer::Logger::logfile( "debug:1", "info", "Messenger nginx: cannot write [$poolfile]: $!" );
         return $handler;
     };
     flock($POOL, Fcntl::LOCK_EX);
     print $POOL <<EOF;
 [csf-messenger]
 user = $user
-group = www-data
+group = $group
 listen = $sockfile
-listen.owner = www-data
-listen.group = www-data
+listen.owner = $user
+listen.group = $group
 listen.mode = 0660
 pm = dynamic
 pm.max_children = 5
@@ -1552,14 +1568,19 @@ pm.max_spare_servers = 3
 EOF
     close($POOL);
 
-    my $phpfpm = "/usr/sbin/php-fpm$version";
+    # Validate the generated pool. lfd sets $SIG{CHLD}='IGNORE', so waitpid()
+    # returns -1 even when php-fpm ran fine; test the output instead.
     my ($cin,$cout,$cerr);
     my $pid = IPC::Open3::open3($cin,$cout,$cerr,$phpfpm,"-t");
+    my @data = <$cerr>;
     waitpid($pid,0);
 
-    if ($? != 0)
+    my $ok = 0;
+    foreach (@data) { if ($_ =~ /test is successful/i) { $ok = 1; last } }
+
+    if (!$ok)
     {
-        warn "Messenger nginx: php-fpm validation failed for [$phpfpm]; falling back to the system socket";
+        ConfigServer::Logger::logfile( "debug:1", "info", "Messenger nginx: php-fpm validation failed for [$phpfpm]; falling back to the system socket" );
         foreach my $sock ( sort glob("/run/php/*-fpm.sock") )
         {
             if (-S $sock) { $handler = "fastcgi_pass unix:$sock;"; last }
@@ -1567,8 +1588,8 @@ EOF
         return $handler;
     }
 
-    if (-e "/bin/systemctl") { system("systemctl","restart","php$version-fpm"); }
-    elsif (-e "/sbin/service") { system("service","php$version-fpm","restart"); }
+    if (-e "/bin/systemctl") { system("systemctl","restart",$svcname); }
+    elsif (-e "/sbin/service") { system("service",$svcname,"restart"); }
 
     return $handler;
 }
@@ -1576,6 +1597,10 @@ EOF
 sub messengerv3
 {
     ConfigServer::Logger::logfile( "debug:1", "info", "[" . MESSENGER_V3_SOURCE . "] Initializing subroutine" );
+
+    # Normalize the include location so the generated path never contains a
+    # double slash when MESSENGERV3LOCATION ends with a slash.
+    if ( defined $config{MESSENGERV3LOCATION} ) { $config{MESSENGERV3LOCATION} =~ s{/+$}{}; }
 
     my ( undef, undef, $uid, $gid, undef, undef, undef, $homedir ) = getpwnam( $config{MESSENGER_USER} );
 
