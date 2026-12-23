@@ -9,7 +9,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            12.23.2026
+#   @file               LookUpIP.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -87,9 +88,14 @@ sub iplookup {
         } else {
             if (-e $config{HOST} and -x $config{HOST}) {
                 my $cmdpid;
-                eval {
+                eval
+                {
                     local $SIG{__DIE__} = undef;
-                    local $SIG{'ALRM'} = sub {die};
+                    local $SIG{ALRM} = sub
+                    {
+                        die "Timed out\n";
+                    };
+
                     alarm(10);
                     my ($childin, $childout);
                     $cmdpid = open3($childin, $childout, $childout, $config{HOST},"-W","5",$ip);
@@ -104,9 +110,14 @@ sub iplookup {
                 if ($cmdpid =~ /\d+/ and $cmdpid > 1 and kill(0,$cmdpid)) {kill(9,$cmdpid)}
             } else {
                 if ($iptype == 4) {
-                    eval {
+                    eval
+                    {
                         local $SIG{__DIE__} = undef;
-                        local $SIG{'ALRM'} = sub {die};
+                        local $SIG{ALRM} = sub
+                        {
+                            die "Timed out\n";
+                        };
+
                         alarm(10);
                         my $ipaddr = inet_aton($ip);
                         $host = gethostbyaddr($ipaddr, AF_INET);
@@ -114,17 +125,38 @@ sub iplookup {
                     };
                     alarm(0);
                 }
-                elsif ($iptype == 6) {
-                    eval {
+                elsif ( $iptype == 6 )
+                {
+                    eval
+                    {
                         local $SIG{__DIE__} = undef;
-                        local $SIG{'ALRM'} = sub {die};
-                        alarm(10);
-                        eval('use Socket6;'); ##no critic
-                        my $ipaddr = inet_pton(AF_INET6, $ip);
-                        $host = gethostbyaddr($ipaddr, AF_INET6);
-                        alarm(0);
+                        local $SIG{ALRM} = sub
+                        {
+                            die "Timed out\n";
+                        };
+
+                        alarm( 10 );
+
+                        # #
+                        #   Perl v5.12+ have inet_pton( ) integrated into perl.
+                        #   Older versions need the Socket6 module.
+                        # #
+
+                        my $ipaddr;
+                        if ( defined( &Socket::inet_pton ) )
+                        {
+                            $ipaddr = Socket::inet_pton( Socket::AF_INET6( ), $ip );
+                        }
+                        else
+                        {
+                            require Socket6;
+                            $ipaddr = Socket6::inet_pton( Socket::AF_INET6( ), $ip );
+                        }
+
+                        $host = gethostbyaddr( $ipaddr, AF_INET6 );
+                        alarm( 0 );
                     };
-                    alarm(0);
+                    alarm( 0 );
                 }
             }
             sysopen (DNS, "/var/lib/csf/csf.dnscache", O_WRONLY | O_APPEND | O_CREAT);
