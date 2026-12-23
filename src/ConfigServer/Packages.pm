@@ -9,7 +9,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.18.2026
+#   @updated            12.23.2026
+#   @file               Packages.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -40,7 +41,6 @@ package ConfigServer::Packages;
 use strict;
 use warnings;
 use lib '/usr/local/csf/lib';
-use ConfigServer::Config ( );
 
 # #
 #   Declare › Version
@@ -48,12 +48,6 @@ use ConfigServer::Config ( );
 
 our $VERSION 	= '16.03';
 
-# #
-#   Declare › Config
-# #
-
-my $config      = ConfigServer::Config->loadconfig( );
-my %config      = $config->config( );
 
 # #
 #   Which
