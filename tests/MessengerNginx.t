@@ -75,9 +75,6 @@ use File::Temp;
 use File::Path;
 use File::Copy;
 
-# The extracted helper calls bare copy(); make it resolvable in this package.
-*main::copy = \&File::Copy::copy;
-
 # #
 #   Declare › Constants
 #   

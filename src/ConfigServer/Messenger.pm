@@ -1457,11 +1457,11 @@ sub nginx_ssl_domains
                     system("mkdir","-p","$ssldir/keys");
                     system("mkdir","-p","$ssldir/ca");
 
-                    copy($cert,"$ssldir/certs/$host.crt") or warn "Messenger nginx: cannot copy certificate [$cert]";
-                    copy($key,"$ssldir/keys/$host.key")  or warn "Messenger nginx: cannot copy key [$key]";
+                    File::Copy::copy($cert,"$ssldir/certs/$host.crt") or warn "Messenger nginx: cannot copy certificate [$cert]";
+                    File::Copy::copy($key,"$ssldir/keys/$host.key")  or warn "Messenger nginx: cannot copy key [$key]";
                     if (defined $ca && $ca ne "" && -e $ca)
                     {
-                        copy($ca,"$ssldir/ca/$host.ca") or warn "Messenger nginx: cannot copy CA bundle [$ca]";
+                        File::Copy::copy($ca,"$ssldir/ca/$host.ca") or warn "Messenger nginx: cannot copy CA bundle [$ca]";
                     }
 
                     $domains{$host}{cert}    = "$ssldir/certs/$host.crt";
@@ -1544,6 +1544,11 @@ listen = $sockfile
 listen.owner = www-data
 listen.group = www-data
 listen.mode = 0660
+pm = dynamic
+pm.max_children = 5
+pm.start_servers = 2
+pm.min_spare_servers = 1
+pm.max_spare_servers = 3
 EOF
     close($POOL);
 
@@ -1732,8 +1737,8 @@ EOF
     if ($config{MESSENGER_HTTPS_IN} ne "") {
         if ($webserver eq "nginx") {
             my ($domains, $keys) = nginx_ssl_domains($config{MESSENGERV3HTTPS_CONF}, $ssldir);
-            %ssldomains = $domains;
-            @ssldomainkeys = $keys;
+            %ssldomains     = %$domains;
+            @ssldomainkeys  = @$keys;
         }
         else {
             if ($webserver eq "litespeed") {
