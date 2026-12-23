@@ -83,7 +83,7 @@ our $MAX_ARRAY_LEN = 100_000;
 #   
 #   @usage          (1)     use ConfigServer::JSON qw( encode_json decode_json );
 #                           my $licenseJson = encode_json( $licenseObj );
-#                   (2)     my $licenseJson = ConfigServer::JSON->encode_json( $licenseObj );
+#                   (2)     my $licenseJson = ConfigServer::JSON::encode_json( $licenseObj );
 #   @ref            https://perldoc.perl.org/JSON::PP
 #                   https://docs.activestate.com/activeperl/5.26/perl/JSON/PP.html
 #                   https://metacpan.org/pod/JSON
@@ -299,8 +299,31 @@ sub _decodeStr
                     return undef;
                 }
 
-                $$pos   += 4;
-                $str    .= chr( hex( $hex ) );
+                $$pos       += 4;
+                my $code    = hex( $hex );
+
+                # #
+                #   Emojis are sent as two codes; join into one char:
+                #       \ud83d\ude00    =>  U+1F600
+                #   
+                #   If one of them is missing; use "unknown char":
+                #       U+FFFD
+                # #
+
+                if ( $code >= 0xD800 and $code <= 0xDFFF )
+                {
+                    if ( $code <= 0xDBFF and substr( $$json, $$pos, 6 ) =~ /\A\\u([dD][c-fC-F][0-9a-fA-F]{2})\z/ )
+                    {
+                        $code   = 0x10000 + ( ( $code - 0xD800 ) << 10 ) + ( hex( $1 ) - 0xDC00 );
+                        $$pos   += 6;
+                    }
+                    else
+                    {
+                        $code   = 0xFFFD;
+                    }
+                }
+
+                $str            .= chr( $code );
             }
             else
             {
