@@ -652,6 +652,14 @@ sub messenger
         #   
         #   Parent process keeps running; waits for the next client incoming
         #   connection.
+        #   
+        #   @test       Note:           Port 8887
+        #               Command:        perl -MIO::Socket::SSL -e '$| = 1; my ( $host, $port, $children ) = @ARGV; my @clients; for my $i ( 1 .. ( $children + 1 ) ) { my $client = IO::Socket::SSL->new( PeerHost => $host, PeerPort => $port, SSL_verify_mode => 0, Timeout => 5 ) or die "Connection $i failed: " . IO::Socket::SSL::errstr() . "\n"; push @clients, $client; print "Connection $i opened\n"; select( undef, undef, undef, 0.2 ); } sleep 15;' 127.0.0.1 8887 20
+        #                               sudo ss -ltnp | grep -E ':(8887|8888|8889)\b'
+        #   
+        #               Note:           Port 8889
+        #               Command:        perl -MIO::Socket::INET -e '$| = 1; my ( $host, $port, $count ) = @ARGV; for my $i ( 1 .. $count ) { my $client = IO::Socket::INET->new( PeerHost => $host, PeerPort => $port, Proto => "tcp", Timeout => 5 ) or die "Connection $i failed: $!\n"; print "Connection $i opened\n"; close( $client ) or die "Connection $i close failed: $!\n"; }' 127.0.0.1 8889 21
+        #                               sudo ss -ltnp | grep -E ':(8887|8888|8889)\b'
         # #
 
         my %children;

@@ -227,6 +227,9 @@ my @iptype_ipv6_prefixes = sort { length( $b ) <=> length( $a ) }
 #   
 #   @test       Note:           Allow / reject rules, use full addr_parse() hash and the minimal _checkip_fast_parse() hash
 #               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; printf "%-30s %-22s %-22s %-22s %-8s %-8s %-8s %s\n",q{Test},q{IP},q{Opts},q{IP type},q{Parsed},q{Minimal},q{Expect},q{Status}; printf "%s\n",q{-} x 140; for my $t ([q{IPv4 public},q{8.8.8.8},{},q{allow}],[q{IPv4 private},q{192.168.1.1},{},q{allow}],[q{IPv4 private, public req},q{192.168.1.1},{require_public_ip => 1},q{reject}],[q{IPv4 public, public req},q{8.8.8.8},{require_public_ip => 1},q{allow}],[q{IPv4 multicast, public req},q{224.0.0.1},{require_public_ip => 1},q{reject}],[q{IPv4 loopback},q{127.0.0.1},{},q{reject}],[q{IPv4 loopback range},q{127.42.10.5},{},q{reject}],[q{IPv4 below loopback},q{126.255.255.255},{},q{allow}],[q{IPv6 loopback},q{::1},{},q{reject}],[q{IPv6 unspecified},q{::},{},q{allow}],[q{IPv6 unique-local, public req},q{fc00::1},{require_public_ip => 1},q{allow}],[q{Mapped public},q{::ffff:8.8.8.8},{},q{allow}],[q{Mapped loopback},q{::ffff:127.0.0.1},{},q{reject}],[q{Mapped loopback (hex)},q{::ffff:7f00:1},{},q{reject}],[q{Mapped below loopback},q{::ffff:126.255.255.255},{},q{allow}]) { my ($label,$ip,$opts,$expect) = @{$t}; my $p = ConfigServer::CheckIP::addr_parse($ip); die qq{addr_parse failed for $ip\n} if !defined($p); my $full = ConfigServer::CheckIP::_checkip_rejected($p,$opts) ? q{reject} : q{allow}; my $min = ConfigServer::CheckIP::_checkip_rejected({family => $p->{family},binip => $p->{binip},iptype => $p->{iptype}},$opts) ? q{reject} : q{allow}; my $opts_text = join(q{,},map { qq{$_=$opts->{$_}} } sort keys %{$opts}) || q{-}; my $status = ($full eq $expect and $min eq $expect) ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-30s %-22s %-22s %-22s %-8s %-8s %-8s %s\n",$label,$ip,$opts_text,$p->{iptype},$full,$min,$expect,$status; } die qq{$failed _checkip_rejected tests failed\n} if $failed;'
+#   
+#               Note:           Test calling sub as function CheckIP::_checkip_rejected() and method CheckIP->_checkip_rejected()
+#               Command:        sudo env DEBUG=4 perl -I. -MConfigServer::CheckIP -e 'my $failed = 0; printf "%-30s %-22s %-22s %-8s %-8s %-8s %s\n",q{Test},q{IP},q{Opts},q{::},q{->},q{Expect},q{Status}; printf "%s\n",q{-} x 115; for my $t ([q{IPv4 public},q{8.8.8.8},{},q{allow}],[q{IPv4 private},q{192.168.1.1},{},q{allow}],[q{IPv4 private, public req},q{192.168.1.1},{require_public_ip => 1},q{reject}],[q{IPv4 loopback},q{127.0.0.1},{},q{reject}],[q{IPv6 loopback},q{::1},{},q{reject}],[q{IPv6 unique-local, public req},q{fc00::1},{require_public_ip => 1},q{allow}],[q{Mapped public},q{::ffff:8.8.8.8},{},q{allow}],[q{Mapped loopback},q{::ffff:127.0.0.1},{},q{reject}]) { my ($label,$ip,$opts,$expect) = @{$t}; my $p = ConfigServer::CheckIP::addr_parse($ip); die qq{addr_parse failed for $ip\n} if !defined($p); my $colon = ConfigServer::CheckIP::_checkip_rejected($p,$opts) ? q{reject} : q{allow}; my $arrow = ConfigServer::CheckIP->_checkip_rejected($p,$opts) ? q{reject} : q{allow}; my $opts_text = join(q{,},map { qq{$_=$opts->{$_}} } sort keys %{$opts}) || q{-}; my $status = ($colon eq $expect and $arrow eq $expect) ? q{OK} : q{FAILED}; $failed++ if $status eq q{FAILED}; printf "%-30s %-22s %-22s %-8s %-8s %-8s %s\n",$label,$ip,$opts_text,$colon,$arrow,$expect,$status; } die qq{$failed _checkip_rejected tests failed\n} if $failed;'
 # #
 
 sub _checkip_rejected
@@ -804,7 +807,17 @@ my @pwr2_dec = map { _bin_to_dec( "1" . ( "0" x $_ ) ) } 0 .. IPV6_BITS;
 #       1.  Network byte order      Default
 #       2.  CPU byte order          $opts->{ host_order => 1 }
 #   
+#       1.  Network Byte Order
+#           Bytes written from most => least significant.
+#           Default byte order for hex IPs.
 #   
+#       2.  CPU Byte Order
+#           Linux writes /proc/net/tcp and /proc/net/tcp6 in the CPU
+#           byte order, which reverses each 32 bit block on x86/arm.
+#           Each block swapped to network byte order before converting.
+#   
+#           Does not detect byte order. Only use for hex read from 
+#           /proc/net/tcp* files, otherwise IP gets reversed.
 #   @params     hexip           str|undef       Hexadecimal v4 or v6 addr
 #               family          int|undef       (Optional) IP family: 4 or 6
 #               opts            hashref/undef   (Optional) Options:
@@ -1611,6 +1624,10 @@ sub addr_parse
 #   
 #   Invalid IPs and IPs with CIDR prefix are returned with no changes.
 #   
+#   @eg     2001:db8:0:0:0:0:0:1        2001:db8::1     (ip6)
+#           0:0:0:0:0:ffff:102:304      1.2.3.4         (ip4 mapped)
+#           0:0:0:0:0:ffff:127.0.0.1    127.0.0.1       (ip4 mapped)
+#           10.10.0.8                   10.10.0.8       (ip4)
 #   @ref    Convert v6 to v4 with:
 #               https://whatsmydns.net/ipv6-to-ipv4
 # #

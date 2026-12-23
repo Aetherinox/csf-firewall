@@ -11,6 +11,7 @@
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
 #   @updated            12.16.2026
+#   @file               global.sh
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -40,17 +41,16 @@
 # #
 #   Global › Security › Umask
 #   
-#   Restrict default file and dir perms to owner
+#   Remove perms from new files/dirs; never add any. 
+#   Existing files/dirs unchanged.
 #   
-#   Permission          0077    0177
-#       Owner +r        Y       Y
-#       Owner +w        Y       Y
-#       Owner +x        Y       N
-#       Group r/w/x     N       N
-#       Other r/w/x     N       N
+#   Result              0077            0177
+#       New files       0600 (rw-)      0600 (rw-)
+#       New dirs        0700 (rwx)      0600 (rw-)
+#       Group / Other   None            None
 #   
-#   0077:       Create dirs that req exec perms.
-#   0177:       Sensitive non exec files, creds, configs, logs
+#   0077:       Files + dirs    Dirs need +x to be opened.
+#   0177:       Files only      Only root can open dirs made with this.
 # #
 
 umask 0177

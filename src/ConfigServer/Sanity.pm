@@ -93,7 +93,7 @@ my $sanity_file = "/usr/local/csf/lib/sanity.txt";
 #   Remove DENY_IP_LIMIT if IPSET enabled
 # #
 
-if ( $config{IPSET} )
+if ( $config{LF_IPSET} )
 {
     delete $sanity_cur{"DENY_IP_LIMIT"};
     delete $sanity_def{"DENY_IP_LIMIT"};

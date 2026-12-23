@@ -11,6 +11,7 @@
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
 #   @updated            02.12.2026
+#   @file               migratedata.sh
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -24,6 +25,21 @@
 #   
 #   You should have received a copy of the GNU General Public License
 #   along with this program; if not, see <https://www.gnu.org/licenses>.
+# #
+
+# #
+#   Global › Security › Umask
+#   
+#   Remove perms from new files/dirs; never add any. 
+#   Existing files/dirs unchanged.
+#   
+#   Result              0077            0177
+#       New files       0600 (rw-)      0600 (rw-)
+#       New dirs        0700 (rwx)      0600 (rw-)
+#       Group / Other   None            None
+#   
+#   0077:       Files + dirs    Dirs need +x to be opened.
+#   0177:       Files only      Only root can open dirs made with this.
 # #
 
 umask 0177

@@ -750,8 +750,8 @@ Display module documentation:
 
 Run test suite:
 
-    Linux:      sudo prove -I. -v tests/Logger.t
-    Windows:    prove -Isrc -v tests/Logger.t
+    Linux:      sudo prove -I. -v tests/module_logger.t
+    Windows:    prove -Isrc -v tests/module_logger.t
 
 =back
 
