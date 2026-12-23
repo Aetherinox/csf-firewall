@@ -58,23 +58,21 @@ my %config      = $config->config( );
 # #
 #   Which
 #   
-#   Attempt to locate pkg binary on a syste, similar to unix 'which' command.
+#   Finds a program, similar to the unix 'which' command
 #   
-#   If absolute or relative path provided (has '/'), check if file exists and
-#   executable.
+#   If the input has '/', check the path directly. Or search dirs in
+#   $ENV{PATH}. Accepts ':' or ';' between entries.
 #   
-#   As an alt, it searches the dirs listed in $ENV{PATH}. On Linux, PATH
-#   entries separated by ':', also accept ';'.
+#   Use common system dirs if PATH lists no dirs.
 #   
-#   In CSF, $PATH could be empty or stripped. If so, specify a set of common
-#   sys dirs which are used as a fallback.
-#   
-#   Return full path to exec / bin if found, or undef.
+#   Return first path to an exec file, or undef if none is found.
 #   
 #   @usage      my $found = _which( '/usr/bin/apt' )
 #   
-#   @param      bin         str                     path to binary
-#   @return                 str                     full path to binary if found, otherwise undef
+#   @params     bin             str|undef   Cmd name or path
+#   @return     path            str|undef   Search result
+#                                               str             Path to exec file
+#                                               undef           No exec file found
 # #
 
 sub _which
@@ -86,7 +84,7 @@ sub _which
 
     if ( $bin =~ m{/} )
     {
-        return -x $bin ? $bin : undef;
+        return ( -f $bin and -x $bin ) ? $bin : undef;
     }
 
     my @dirs;
@@ -115,7 +113,7 @@ sub _which
     {
         my $full = "$dir/$bin";
         return $full
-            if -x $full;
+            if -f $full and -x $full;
     }
 
     return undef;
