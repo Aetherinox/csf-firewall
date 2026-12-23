@@ -1505,8 +1505,10 @@ sub messengerv3_nginx_phppool
     my $user     = $config{MESSENGER_USER} ne "" ? $config{MESSENGER_USER} : "www-data";
     my $group    = $config{MESSENGERV3GROUP} ne "" ? $config{MESSENGERV3GROUP} : "www-data";
 
-    # Ensure the socket directory exists (it is not guaranteed on every distro).
+    # Ensure the socket directory exists (it is not guaranteed on every distro)
+    # and is world-traversable so the web server user can reach the socket.
     system("mkdir","-p","/run/php-fpm");
+    system("chmod","0755","/run/php-fpm");
 
     # Locate the php-fpm configuration directory and binary. Distro layouts
     # differ: Debian/Ubuntu use /etc/php/<version>/fpm/pool.d, others use
