@@ -9,7 +9,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            02.12.2026
+#   @updated            12.23.2026
+#   @file               DisplayResellerUI.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -39,7 +40,7 @@ use ConfigServer::Config;
 use ConfigServer::CheckIP qw(checkip);
 use ConfigServer::Sendmail;
 use ConfigServer::Logger;
-use ConfigServer::Sanitize qw(html_safe html_escape);
+use ConfigServer::Sanitize ( );
 
 use Exporter 		qw(import);
 our $VERSION     	= 1.01;
@@ -93,10 +94,16 @@ sub main {
 
 	if ($FORM{ip} ne "") {$FORM{ip} =~ s/(^\s+)|(\s+$)//g}
 
-	if ($FORM{action} ne "" and !checkip(\$FORM{ip})) {
+	# #
+    #   Reseller should only be able to allow/deny/unblock single IP
+    #   addrs. A range like 1.0.0.0/1 would let a reseller allow or 
+    #   block most of the internet.
+	# #
+
+	if ($FORM{action} ne "" and ( !checkip(\$FORM{ip}) or $FORM{ip} =~ /\// )) {
 		print "<table class='table table-bordered table-striped'>\n";
 		print "<tr><td>";
-		print "[$FORM{ip}] is not a valid IP address\n";
+		print "[" . ConfigServer::Sanitize::html_escape( $FORM{ip} ) . "] is not a valid IP address. Resellers can only use single IP addresses, not ranges.\n";
 		print "</td></tr></table>\n";
 		print "<p><form action='$script' method='post'><input type='submit' class='btn btn-default' value='Return'></form></p>\n";
 	} else {
