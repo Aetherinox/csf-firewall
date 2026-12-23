@@ -51,7 +51,7 @@
 #   which stores the latest version from the website in:
 #       /var/lib/configserver/csf.txt
 #   Eg:
-#       16.03
+#       16.04
 #       
 #   If you run the script with the cmd below; a process is created
 #   with a random duration between 0-6 hours.
@@ -353,14 +353,14 @@ my %fetch =
 #   Declare › Source Version File
 #   
 #   Get Version Info
-#       csf             ConfigServer and Firewall                   Free
-#       cmm             ConfigServer Mail Manage                    Free
-#       cse             ConfigServer Explorer                       Free
-#       cmq             ConfigServer Mail Queues                    Free
-#       cmc             ConfigServer Modsecurity Control            Free
-#       cxs             ConfigServer Exploit Scanner                Commercial
-#       osm             Outgoing Spam Monitor                       Commercial
-#       msfe            MailScanner Front-End                       Commercial
+#       csf     ConfigServer and Firewall                   Free
+#       cmm     ConfigServer Mail Manage                    Free
+#       cse     ConfigServer Explorer                       Free
+#       cmq     ConfigServer Mail Queues                    Free
+#       cmc     ConfigServer Modsecurity Control            Free
+#       cxs     ConfigServer Exploit Scanner                Commercial
+#       osm     Outgoing Spam Monitor                       Commercial
+#       msfe    MailScanner Front-End                       Commercial
 # #
 
 if ( -e "/etc/csf/csf.pl" )
@@ -697,10 +697,17 @@ sub log_msg
 
     if ( ( $FLAG_DEBUG || $FLAG_RETRESP ) && !$no_console )
     {
-        my $tag = sprintf( "   %s %-5s%s", $color_prefix, $level, $C{end} );
-        my $txt = sprintf( "%s  %s%s", $C{greym}, $msg_colored, $C{end} );
+        # #
+        #   Add spaces so that messages line up with installer.
+        #   Count only vis chars, not clr codes
+        # #
 
-        printf "%-44s %-65s\n", $tag, $txt;
+        my $tag     = sprintf( "   %s %s %s", $color_prefix, $level, $C{end} );
+        my $pad     = 23 - length( "    $level " );
+        $pad        = 1
+                    if $pad < 1;
+
+        print $tag . ( ' ' x $pad ) . "$C{greym}$msg_colored$C{end}\n";
     }
 
     # #
@@ -1176,9 +1183,6 @@ if ( $FLAG_DEBUG )
 
     open $log_dbg, '>>', $log_file_debug or die "Cannot open debug log: $!";
     select( ( select( $log_dbg ), $|=1 )[ 0 ] );    # auto-flush
-
-    my $script_path = `readlink -f $0`;
-    chomp $script_path;
 
     log_dbg( "[DBUG]: csget debug enabled; logging to [ \"$log_dir\" ]" );
 }
