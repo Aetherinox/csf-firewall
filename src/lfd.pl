@@ -3811,7 +3811,7 @@ sub dochecks
             }
             else
             {
-                if ( ( $app eq "pop3d" or $app eq "imapd" ) and $line =~ /\(auth failed, (\d+) attempts/ )
+                if ( ( $app eq "pop3d" or $app eq "imapd" or $app eq "smtpauth" ) and $line =~ /\(auth failed, (\d+) attempts/ )
                 {
                     $db{$ip}{text} .= "$line\n";
                     for ( 1..$1 )

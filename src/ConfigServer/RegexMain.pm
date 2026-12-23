@@ -186,6 +186,42 @@ sub sshd_split_source
     return ( $1, $text );
 }
 
+# #
+#   Dovecot › Failed Login
+#   
+#   Reads failed login from any Dovecot version. Old and new versions
+#   write the reason in:
+#       old     (1 auth attempts)
+#       1.x     (auth failed, 1 attempts)
+#       2.x     (auth failed, 1 attempts in 2 secs)
+#       2.4     (auth failed, 1 attempts in 2 secs) (auth_failed)
+#       proxy   (proxy dest auth failed)
+#   
+#   Username picked by the client, and could have a fake rip= in it.
+#   The real one is always the last in the str.
+#   
+#   @param      line        str                     Log line
+#   @return                 list                    ( service, ip, user )
+#                                                       service: imap, pop3, submission, managesieve
+#                                                   ( ) if not a failed login
+# #
+
+sub dovecot_failed
+{
+    my ( $line ) = @_;
+
+    return
+        if $line !~ /^(?:\S*[^\s:]\s+){1,4}(?:dovecot(?:\[\d+\])?: )?(imap|pop3|submission|managesieve)-login(?:\[\d+\])?: [^<>]*?\((?:auth failed, \d+ attempts[^()]*|[1-9]\d* authentication attempts|proxy dest auth failed)\)(?: \(\w+\))?: (.*)$/;
+
+    my ( $service, $text ) = ( $1, $2 );
+    return
+        if $text !~ /^(?:.*, )?rip=([^\s,]+)/;
+
+    my $ip      = $1;
+    my $user    = $text =~ /^user=<(.*?)>, / ? $1 : "";
+
+    return ( $service, $ip, $user );
+}
 
 if ( -e "/usr/local/csf/bin/regex.custom.pm" )
 {
@@ -373,7 +409,45 @@ sub processline
     }
 
     # #
-    #	dovecot
+    #   Dovecot › All Versions
+    #   
+    #   IMAP, POP3, submission (sendmail), and ManageSieve (mailfilter).
+    #   
+    #   Submissions written to the mail log, which is sometimes not
+    #   the same file as 'SMTPAUTH_LOG'; so check both
+    # #
+
+    if ( $globlogs{POP3D_LOG}{$lgfile} or $globlogs{IMAPD_LOG}{$lgfile} or $globlogs{SMTPAUTH_LOG}{$lgfile} )
+    {
+        my ( $service, $ip, $acc ) = dovecot_failed( $line );
+        if ( defined( $service ) )
+        {
+            my ( $enabled, $name, $app ) =
+                  $service eq "pop3"        ? ( ( $config{LF_POP3D} and $globlogs{POP3D_LOG}{$lgfile} ), "POP3", "pop3d" )
+                : $service eq "submission"  ? ( $config{LF_SMTPAUTH}, "SMTP AUTH", "smtpauth" )
+                : ( ( $config{LF_IMAPD} and $globlogs{IMAPD_LOG}{$lgfile} ), "IMAP", "imapd" );
+
+            return
+                if !$enabled;
+
+            $ip =~ s/^::ffff://;
+
+            return
+                if !ConfigServer::CheckIP::checkip( \$ip );
+
+            return ( "Failed $name login from", "$ip|$acc", $app );
+        }
+
+        # #
+        #   Dovecot 1.x; client left without trying a passwd
+        # #
+
+        return
+            if $line =~ / (?:imap|pop3)-login(?:\[\d+\])?: (?:Info: )?(?:Disconnected|Aborted login): (?:method=\S+, )?rip=/;
+    }
+
+    # #
+    #	Dovecot
     # #
 
     if (($config{LF_POP3D}) and ($globlogs{POP3D_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: pop3-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
@@ -387,9 +461,12 @@ sub processline
 
         if ( ConfigServer::CheckIP::checkip( \$ip ) )
         {
-            return ( "Failed POP3 login from", "$ip|$acc", "pop3d" )
+            return ( "Failed POP3 login from", "$ip|$acc", "pop3d" );
         }
-        else { return }
+        else
+        {
+            return;
+        }
     }
 
     if (($config{LF_IMAPD}) and ($globlogs{IMAPD_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ dovecot(\[\d+\])?: imap-login: ((?:Disconnected|Login aborted): )?(Aborted login( by logging out)?|Connection closed|Disconnected|Disconnected: Inactivity|Inactivity(?: during authentication)?|Too many invalid commands|Logged out)(:\s*\S+\sfailed: Connection reset by peer)?(\s*\((?:auth failed|auth service reported temporary failure), \d+ attempts( in \d+ secs)?\))?(?:\s*\(\S+\))?: (user=(<\S*>)?, )?(method=\S+, )?rip=(\S+), lip=/))
@@ -474,7 +551,14 @@ sub processline
         my $acc     = $2;
         $ip         =~ s/^::ffff://;
 
-        if ( ConfigServer::CheckIP::checkip( \$ip ) ) { return ( "Failed IMAP login from","$ip|$acc","imapd")} else {return}
+        if ( ConfigServer::CheckIP::checkip( \$ip ) )
+        {
+            return ( "Failed SMTP AUTH login from", "$ip|$acc", "smtpauth" );
+        }
+        else
+        {
+            return;
+        }
     }
 
     # #
@@ -709,7 +793,7 @@ sub processline
     #   mod_security v2 (nginx)
     # #
 
-    if (($config{LF_MODSEC}) and ($globlogs{MODSEC_LOG}{$lgfile}) and ($line =~ /^\S+ \S+ \[\S+\] \S+ \[(client|remote) (\S+)\] ModSecurity:(( \[[^]]+\])*)? Access denied/)) {
+    if (($config{LF_MODSEC}) and ($globlogs{MODSEC_LOG}{$lgfile}) and ($line =~ /^\S+ \S+ \[\S+\] \S+ (?:\*\d+ )?\[(client|remote) (\S+)\] ModSecurity:(( \[[^]]+\])*)? Access denied/)) {
         my $ip      = $2;
         my $acc     = "";
         my $domain  = "";
@@ -730,7 +814,7 @@ sub processline
     #   BIND
     # #
 
-    if (($config{LF_BIND}) and ($globlogs{BIND_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ named\[\d+\]: client( \S+)? (\S+)\#\d+(\s\(\S+\))?\:( view external\:)? (update|zone transfer|query \(cache\)) \'[^\']*\' denied$/)) {
+    if (($config{LF_BIND}) and ($globlogs{BIND_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ named\[\d+\]: client( \S+)? (\S+)\#\d+(\s\(\S+\))?\:( view external\:)? (update|zone transfer|query \(cache\)) \'[^\']*\' denied(?: \([^)]*\))?$/)) {
         my $ip  = $3;
         my $acc = "";
         $ip     =~ s/^::ffff://;
@@ -939,7 +1023,7 @@ sub processline
     #   Postfix SMTP AUTH (Plesk)
     # #
 
-    if (($config{LF_SMTPAUTH}) and ($globlogs{SMTPAUTH_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ postfix\/(submission\/)?smtpd(?:\[\d+\])?: warning: \S+\[(\S+)\]: SASL (?:(?i)LOGIN|PLAIN|(?:CRAM|DIGEST)-MD5) authentication failed/)) {
+    if (($config{LF_SMTPAUTH}) and ($globlogs{SMTPAUTH_LOG}{$lgfile}) and ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ postfix\/([\w-]+\/)?smtpd(?:\[\d+\])?: warning: \S+\[(\S+)\]: SASL (?:(?i)LOGIN|PLAIN|(?:CRAM|DIGEST)-MD5) authentication failed/)) {
         my $ip  = $3;
         $ip     =~ s/^::ffff://;
     
@@ -1273,6 +1357,14 @@ sub pslinecheck
 {
     my $line = shift;
     if ($line !~ /^(\S+|\S+\s+\d+\s+\S+) \S+ kernel:\s(\[[^\]]+\]\s)?Firewall:/) {return}
+
+    # #
+    #   ICMP err can include part of the packet that caused the err.
+    #   Skip log lines which have '[SRC=]' so that the copied packet
+    #   does not count toward port scan detection.
+    # #
+
+    if ( $line =~ /\[SRC=/ ) { return }
     if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ kernel:\s(\[[^\]]+\]\s)?Firewall: \*INVALID\*/ and $config{PS_PORTS} !~ /INVALID/) {return}
 
     if ( $line =~ /IN=\S+.*SRC=(\S+).*DST=(\S+).*PROTO=(\w+).*DPT=(\d+)/ )
@@ -1443,7 +1535,7 @@ sub processdistsmtpline
     #   postfix
     # #
 
-    if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ postfix\/(submission\/)?smtpd(?:\[\d+\])?: \w+: client=\S+\[(\S+)\], sasl_method=(?:(?i)LOGIN|PLAIN|(?:CRAM|DIGEST)-MD5), sasl_username=(\S+)$/) {
+    if ($line =~ /^(\S+|\S+\s+\d+\s+\S+) \S+ postfix\/([\w-]+\/)?smtpd(?:\[\d+\])?: \w+: client=\S+\[(\S+)\], sasl_method=(?:(?i)LOGIN|PLAIN|(?:CRAM|DIGEST)-MD5), sasl_username=(\S+)$/) {
         $ip = $3; my $account = $4; $ip =~ s/^::ffff://;
         if (ConfigServer::CheckIP::checkip(\$ip) and $ip ne "127.0.0.1" and $ip ne "::1") {return ($ip,$account)} else {return}
     }
@@ -1509,7 +1601,7 @@ sub loginline403
 sub loginline401
 {
     my $line = shift;
-    if ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[(\S*:)?error\] (\[pid \d+(:tid \d+)?\] )?\[(client|remote) (\S+)\] (\w+: )?(user  not found|user \w+ not found|user \w+: authentication failure for "\/\w+\/")\:/) {
+    if ($line =~ /^\[\S+\s+\S+\s+\S+\s+\S+\s+\S+\] \[(\S*:)?error\] (\[pid \d+(:tid \d+)?\] )?\[(client|remote) (\S+)\] (\w+: )?user \S*(?: not found|: authentication failure for "[^"]*"):/) {
         my $ip  = $5;
         $ip     =~ s/^::ffff://;
         if ( $config{LF_APACHE_ERRPORT} == 2 and $ip =~ /(.*):\d+$/ )
