@@ -277,6 +277,9 @@ if [ "$dr" = "false" ]; then
     run copi --if-missing "litespeed.main.txt"      "/usr/local/csf/tpl/"
     run copi --if-missing "litespeed.http.txt"      "/usr/local/csf/tpl/"
     run copi --if-missing "litespeed.https.txt"     "/usr/local/csf/tpl/"
+    run copi --if-missing "nginx.main.txt"          "/usr/local/csf/tpl/"
+    run copi --if-missing "nginx.http.txt"          "/usr/local/csf/tpl/"
+    run copi --if-missing "nginx.https.txt"         "/usr/local/csf/tpl/"
     run copi              "x-arf.txt"               "/usr/local/csf/tpl/"
 
     run copi --if-missing "regex.custom.pm"                 "/usr/local/csf/bin/"
