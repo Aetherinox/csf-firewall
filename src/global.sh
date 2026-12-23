@@ -273,10 +273,13 @@ bgError="${esc}[1;38;5;15;48;5;160m"
 #   
 #   Keep 'esc'; used to strip clr codes from text.
 #   
-#   _log_lead       Reset clrs and return to start of line before
-#                   each log line. Only used in terminal.
+#   _log_lead   Reset clrs and return to start of line before
+#               each log line. Only used in terminal.
 #   
-#   @ref    https://no-color.org
+#   @usage      Install (normal)        sudo sh install.sh
+#               Install (no clr)        sudo env NO_COLOR=1 sh install.sh
+#   
+#   @ref        https://no-color.org
 # #
 
 _log_lead="${esc}[0m$(printf '\r')"
@@ -1274,8 +1277,19 @@ run( )
 
         _r_capture_file="${_r_capture_dir}/output.log"
 
+        # #
+        #   Output goes to file first, so the cmd thinks there's no
+        #   terminal, and turns off colors. CSF_COLOR tells the
+        #   script to keep colors on.
+        #   
+        #   ${end} will be blank when installer has colors turned off.
+        # #
+
+        _r_color=""
+        [ -n "${end}" ] && _r_color="1"
+
         # if "$@" > "${_r_capture_file}" 2>&1; then
-        if "$@" > "${_r_capture_file}" 2>&1 < /dev/null; then
+        if CSF_COLOR="${_r_color}" "$@" > "${_r_capture_file}" 2>&1 < /dev/null; then
             _r_status=0
         else
             _r_status=$?
@@ -1328,7 +1342,7 @@ run( )
 
     unset   _r_capture_no _r_capture_out _r_capture_dir \
             _r_capture_file _r_cmd_path _r_log_status \
-            _r_label_use _r_label_out
+            _r_label_use _r_label_out _r_color
 
     if [ "${_r_status}" -eq 0 ]; then
         installer_log_write "${LOG_TAG_RUN}" "    Cmd: $*"

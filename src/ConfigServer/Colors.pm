@@ -131,7 +131,7 @@ my %MAP_COLORS =
 #   
 #   @params     fh              glob|undef      (Optional) Filehandle text printed to; (def: STDOUT)
 #   @return     enabled         int             Color status
-#                                                   1           Terminal; use clrs
+#                                                   1           Terminal, or CSF_COLOR envvar set; use clrs
 #                                                   0           Not terminal, or NO_COLOR envvar set
 # #
 
@@ -144,6 +144,14 @@ sub enabled
 
     return 0
         if defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '';
+
+    # #
+    #   Set by bash installer global.sh. Saves output to file,
+    #   then shows it in terminal. Clrs must stay on
+    # #
+
+    return 1
+        if defined( $ENV{CSF_COLOR} ) and $ENV{CSF_COLOR} ne '';
 
     return ( -t $fh ) ? 1 : 0;
 }
