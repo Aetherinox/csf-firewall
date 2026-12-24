@@ -11,7 +11,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.07.2026
+#   @updated            12.23.2026
+#   @file               module_logger.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -212,7 +213,7 @@ use constant
     RUNTIME_MODULE          => "ConfigServer/Logger.pm",
     RUNTIME_INSTALLED       => "/usr/local/csf/lib/ConfigServer/Logger.pm",
     RUNTIME_PACKAGE         => "ConfigServer::Logger",
-    RUNTIME_TEST            => "Logger.t",
+    RUNTIME_TEST            => "module_logger.t",
     TESTS_KEEP_LOGS         => 0,
     TESTS_CONFIG_FAKE       => 1,
     TESTS_CONFIG_FAKE_DEBUG => 2,
@@ -232,7 +233,7 @@ BEGIN
 }
 
 # #
-#   Logger.t › Modules › List
+#   Logger › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -283,10 +284,31 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   Test the csf files within this repo (source files), not the
+    #   csf files installed on the server.
+    #   
+    #   Every csf module tells perl to look in /usr/local/csf/lib
+    #   first. This makes perl ignore that folder.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   Logger.t › Modules › Load
+#   Logger › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -357,7 +379,7 @@ use constant
 };
 
 # #
-#   Logger.t › Core › Manually Load Modules
+#   Logger › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
@@ -368,12 +390,11 @@ use constant
 # use ConfigServer::Config;
 
 # #
-#   Logger.t › Core › Colors
+#   Logger › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -428,13 +449,88 @@ my %C =
 );
 
 # #
-#   Logger.t › Helpers › Note Field
+#   Logger › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   Logger › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   Logger › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -445,7 +541,7 @@ my %C =
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -462,7 +558,7 @@ sub _note_field
 }
 
 # #
-#   Logger.t › Helpers › Parsed Field
+#   Logger › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -473,8 +569,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -484,7 +580,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -495,7 +591,63 @@ sub _parsed_field
 }
 
 # #
-#   Logger.t › Helpers › Show Escapes
+#   Logger › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   Logger › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   Logger › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -523,7 +675,7 @@ sub _esc_show
 }
 
 # #
-#   Logger.t › Helpers › Run Sub
+#   Logger › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -633,7 +785,7 @@ my %STATUS_CLR =
 my $registry_entries_max = ConfigServer::Secrets::REGISTRY_ENTRY_MAXIMUM( );
 
 # #
-#   Logger.t › Core › Local Logs
+#   Logger › Core › Local Logs
 #   
 #   Specify log path depending on Windows vs Linux
 #   
@@ -645,7 +797,7 @@ File::Path::make_path( "$FindBin::Bin/var/log" )
     if $^O eq "MSWin32" and !-d "$FindBin::Bin/var/log";
 
 # #
-#   Logger.t › Core › Silent Warnings
+#   Logger › Core › Silent Warnings
 #   
 #   Silence warnings since we're replacing logger path subroutines
 # #
@@ -668,7 +820,7 @@ local *ConfigServer::Logger::_msngr_log_path = sub
 };
 
 # #
-#   Logger.t › Core › Load Config
+#   Logger › Core › Load Config
 #   
 #   Depending on const TESTS_CONFIG_FAKE; load a fake csf config
 #   DEBUG value; OR load the real DEBUG value from /etc/csf/csf.conf.
@@ -712,7 +864,7 @@ else
 }
 
 # #
-#   Logger.t › Core › Module List
+#   Logger › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -779,7 +931,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   Logger.t › Module › API
+#   Logger › Module › API
 #   
 #   Make sure module has all the subs and constants we need for
 #   tests.
@@ -807,13 +959,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -837,13 +989,13 @@ for my $constant_name (
     ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $const_ref_type",
         ) . "\n" .
@@ -852,7 +1004,7 @@ for my $constant_name (
 }
 
 # #
-#   Logger.t › Tests › Root
+#   Logger › Tests › Root
 #   
 #   Make sure 'root' target writes only to the 'root' log and 
 #   doesn't also write the same msg to the 'normal' log.
@@ -876,7 +1028,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $root_write ) && defined( $root_write->{written} ) ? $root_write->{written} : "undef" ) . ", root_written = " . ( defined( $root_write ) && defined( $root_write->{root_written} ) ? $root_write->{root_written} : "undef" ) . ", normal_written = " . ( defined( $root_write ) && defined( $root_write->{normal_written} ) ? $root_write->{normal_written} : "undef" ),
     ) .
@@ -884,7 +1036,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Normal › Legacy (1 Arg)
+#   Logger › Tests › Normal › Legacy (1 Arg)
 #   
 #   Originally logfile() only accepted a single arg, the log message:
 #       ConfigServer::Logger::logfile( "MESSAGE" );
@@ -918,7 +1070,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $legacy_single_arg->{written} ) ? $legacy_single_arg->{written} : "undef" ) . ", normal_written = " . ( defined( $legacy_single_arg->{normal_written} ) ? $legacy_single_arg->{normal_written} : "undef" ) . ", status = " . ( defined( $legacy_single_arg->{status} ) ? $legacy_single_arg->{status} : "undef" ),
     ) .
@@ -926,7 +1078,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Normal › 2 Args
+#   Logger › Tests › Normal › 2 Args
 #   
 #   Make sure if two args are passed to logfile(), call writes to
 #   the normal log using the specified status.
@@ -952,7 +1104,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $normal_warn_status->{written} ) ? $normal_warn_status->{written} : "undef" ) . ", normal_written = " . ( defined( $normal_warn_status->{normal_written} ) ? $normal_warn_status->{normal_written} : "undef" ) . ", status = " . ( defined( $normal_warn_status->{status} ) ? $normal_warn_status->{status} : "undef" ),
     ) .
@@ -960,7 +1112,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Normal › 3 Args
+#   Logger › Tests › Normal › 3 Args
 #   
 #   Make sure an explicit normal target writes to the normal log
 #   with the supplied info status.
@@ -985,7 +1137,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $normal_explicit_type->{written} ) ? $normal_explicit_type->{written} : "undef" ) . ", normal_written = " . ( defined( $normal_explicit_type->{normal_written} ) ? $normal_explicit_type->{normal_written} : "undef" ) . ", target = " . ( defined( $normal_explicit_type->{target} ) ? $normal_explicit_type->{target} : "undef" ) . ", status = " . ( defined( $normal_explicit_type->{status} ) ? $normal_explicit_type->{status} : "undef" ),
     ) .
@@ -993,7 +1145,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Log Targets › Root
+#   Logger › Tests › Log Targets › Root
 #   
 #   Make sure that the 'root' target writes only to the 'root' log,
 #   and doesn't also write the same msg to the 'normal' log.
@@ -1018,7 +1170,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $root_log_target ) && defined( $root_log_target->{written} ) ? $root_log_target->{written} : "undef" ) . ", root_written = " . ( defined( $root_log_target ) && defined( $root_log_target->{root_written} ) ? $root_log_target->{root_written} : "undef" ) . ", normal_written = " . ( defined( $root_log_target ) && defined( $root_log_target->{normal_written} ) ? $root_log_target->{normal_written} : "undef" ) . ", target = " . ( defined( $root_log_target ) && defined( $root_log_target->{target} ) ? $root_log_target->{target} : "undef" ),
     ) .
@@ -1026,7 +1178,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Log Targets › All
+#   Logger › Tests › Log Targets › All
 #   
 #   Make sure that the 'all' target writes the same msg to both
 #   'root' and 'normal' log types.
@@ -1051,7 +1203,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $all_log_target ) && defined( $all_log_target->{written} ) ? $all_log_target->{written} : "undef" ) . ", root_written = " . ( defined( $all_log_target ) && defined( $all_log_target->{root_written} ) ? $all_log_target->{root_written} : "undef" ) . ", normal_written = " . ( defined( $all_log_target ) && defined( $all_log_target->{normal_written} ) ? $all_log_target->{normal_written} : "undef" ) . ", target = " . ( defined( $all_log_target ) && defined( $all_log_target->{target} ) ? $all_log_target->{target} : "undef" ),
     ) .
@@ -1059,7 +1211,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Status › Mapping
+#   Logger › Tests › Status › Mapping
 #   
 #   Verify str and int status values change to expected label
 #   and write successfully.
@@ -1074,7 +1226,7 @@ note(
 #               X   DebugLocal.t checks the status displayed in captured
 #                   terminal output after ansi colors are removed.
 #   
-#               >   Logger.t checks the returned status and plain log
+#               >   Logger checks the returned status and plain log
 #                   file line, and confirms ansi colors are not
 #                   included.
 # #
@@ -1100,7 +1252,7 @@ for my $input ( qw( fail ok warn abort info ), 0 .. 4 )
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             "input = " . $input . ", status = " . ( defined( $res ) && defined( $res->{status} ) ? $res->{status} : "undef" ) . ", written = " . ( defined( $res ) && defined( $res->{written} ) ? $res->{written} : "undef" ),
         ) .
@@ -1109,7 +1261,7 @@ for my $input ( qw( fail ok warn abort info ), 0 .. 4 )
 }
 
 # #
-#   Logger.t › Tests › Status › Color
+#   Logger › Tests › Status › Color
 #   
 #   Verify each status is returned and written to the log line.
 #   
@@ -1117,16 +1269,17 @@ for my $input ( qw( fail ok warn abort info ), 0 .. 4 )
 #   included.
 #   
 #   @eg         $res->{status}      ok
-#               $res->{line}        Oct 18 06:14:02 csf lfd[ 3401597 ] [Logger.t::global:598] [ok]: [TEST] Status: ok
+#               $res->{line}        Oct 18 06:14:02 csf lfd[ 3401597 ] [Logger::global:598] [ok]: [TEST] Status: ok
 #   
 #   @note       These tests are different from the status tests in
 #               DebugLocal.t.
 #   
-#               X   DebugLocal.t verifies that terminal output includes the
-#                   correct ansi color for each status.
+#               X   module_debuglocal.t verifies that terminal output
+#                   includes the correct ansi color for each status.
 #   
-#               >   Logger.t verifies the status written to a log file
-#                   and confirms that the ansi colors are not included.
+#               >   module_logger.t verifies the status written to a
+#                   log file and confirms that the ansi colors are
+#                   not included.
 # #
 
 for my $status ( qw( fail ok warn abort info ) )
@@ -1144,9 +1297,9 @@ for my $status ( qw( fail ok warn abort info ) )
     );
 
     note(
-        _note_field( 'Input', $status ) . "\n" .
-        _note_field( 'Expected', $status ) . "\n" .
-        _note_field(
+        _field_note( 'Input', $status ) . "\n" .
+        _field_note( 'Expected', $status ) . "\n" .
+        _field_note(
             'Result',
             defined( $res ) && defined( $res->{status} )
                 ? $res->{status}
@@ -1162,8 +1315,8 @@ for my $status ( qw( fail ok warn abort info ) )
     );
 
     note(
-        _note_field( 'Expected', "contains [ $status ]" ) . "\n" .
-        _note_field(
+        _field_note( 'Expected', "contains [ $status ]" ) . "\n" .
+        _field_note(
             'Result',
             defined( $res ) && defined( $res->{line} )
                 ? $res->{line}
@@ -1179,8 +1332,8 @@ for my $status ( qw( fail ok warn abort info ) )
     );
 
     note(
-        _note_field( 'Expected', 'no ansi color codes' ) . "\n" .
-        _note_field(
+        _field_note( 'Expected', 'no ansi color codes' ) . "\n" .
+        _field_note(
             'Result',
             defined( $res ) &&
             defined( $res->{line} ) &&
@@ -1193,7 +1346,7 @@ for my $status ( qw( fail ok warn abort info ) )
 }
 
 # #
-#   Logger.t › Tests › Debug Levels
+#   Logger › Tests › Debug Levels
 #   
 #   Use the DEBUG level currently configured in /etc/csf/csf.conf.
 #       Levels equal to or below DEBUG should be written.
@@ -1250,7 +1403,7 @@ foreach my $level ( 0 .. 5 )
         );
 
         note(
-            _note_field(
+            _field_note(
                 'Result',
                 "level = " . $level . ", written = " . ( defined( $res->{written} ) ? $res->{written} : "undef" ) . ", suppressed = " . ( defined( $res->{suppressed} ) ? $res->{suppressed} : "undef" ) . ", debug_level = " . ( defined( $res->{debug_level} ) ? $res->{debug_level} : "undef" ),
             ) .
@@ -1268,7 +1421,7 @@ foreach my $level ( 0 .. 5 )
         );
 
         note(
-            _note_field(
+            _field_note(
                 'Result',
                 "level = " . $level . ", written = " . ( defined( $res->{written} ) ? $res->{written} : "undef" ) . ", suppressed = " . ( defined( $res->{suppressed} ) ? $res->{suppressed} : "undef" ) . ", debug_level = " . ( defined( $res->{debug_level} ) ? $res->{debug_level} : "undef" ),
             ) .
@@ -1278,7 +1431,7 @@ foreach my $level ( 0 .. 5 )
 }
 
 # #
-#   Logger.t › Tests › Case Insensitive › Normal
+#   Logger › Tests › Case Insensitive › Normal
 #   
 #   Verify uppercase target and status values are accepted and
 #   normalize to their values.
@@ -1301,7 +1454,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "target = " . ( defined( $case_normal_res->{target} ) ? $case_normal_res->{target} : "undef" ) . ", status = " . ( defined( $case_normal_res->{status} ) ? $case_normal_res->{status} : "undef" ),
     ) .
@@ -1309,7 +1462,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Case Insensitive › Debug
+#   Logger › Tests › Case Insensitive › Debug
 #   
 #   Verify lowercase DEBUG target and uppercase status values
 #   are accepted together.
@@ -1333,7 +1486,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "written = " . ( defined( $case_debug_res->{written} ) ? $case_debug_res->{written} : "undef" ) . ", debug_level = " . ( defined( $case_debug_res->{debug_level} ) ? $case_debug_res->{debug_level} : "undef" ) . ", status = " . ( defined( $case_debug_res->{status} ) ? $case_debug_res->{status} : "undef" ),
     ) .
@@ -1341,7 +1494,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Case Insensitive › Root
+#   Logger › Tests › Case Insensitive › Root
 #   
 #   Verify uppercase ROOT is normalized to the root target and writes
 #   to the root log using the WARN status.
@@ -1364,7 +1517,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "target = " . ( defined( $case_root_res->{target} ) ? $case_root_res->{target} : "undef" ) . ", root_written = " . ( defined( $case_root_res->{root_written} ) ? $case_root_res->{root_written} : "undef" ) . ", status = " . ( defined( $case_root_res->{status} ) ? $case_root_res->{status} : "undef" ),
     ) .
@@ -1372,7 +1525,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Case Insensitive › All
+#   Logger › Tests › Case Insensitive › All
 #   
 #   Make sure uppercase ALL is normalized to the 'all' target, and
 #   writes.
@@ -1399,7 +1552,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "target = " . ( defined( $case_all_res->{target} ) ? $case_all_res->{target} : "undef" ) . ", root_written = " . ( defined( $case_all_res->{root_written} ) ? $case_all_res->{root_written} : "undef" ) . ", normal_written = " . ( defined( $case_all_res->{normal_written} ) ? $case_all_res->{normal_written} : "undef" ) . ", status = " . ( defined( $case_all_res->{status} ) ? $case_all_res->{status} : "undef" ),
     ) .
@@ -1407,7 +1560,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Log Metadata
+#   Logger › Tests › Log Metadata
 #   
 #   When logs are written to file, we include several pieces of info
 #   such as the module name, subroutine, and line number that ran the
@@ -1419,7 +1572,7 @@ note(
 #   @eg:        lfd[ 942790 ] [Sendmail.pm:134->relay()] [ERROR]: [Sendmail] Failed to send msg via sendmail binary: 256
 #   
 #   Input:      logfile( "normal", "info", "info msg" );
-#   Result:     Logger.t:123::global
+#   Result:     Logger:123::global
 #   
 #   @warn       Changing the structure of a log msg will break this
 #               test. I already forgot it once. 
@@ -1433,13 +1586,13 @@ my $log_metadata_res = ConfigServer::Logger::logfile(
 ok(
     defined $log_metadata_res &&
     defined $log_metadata_res->{source} &&
-    $log_metadata_res->{source} =~ /\ALogger\.t::global:\d+\z/,              # Logger.t::global:741
-    # $log_metadata_res->{source} =~ /Logger\.t:\d+::global$/,               # Logger.t:741::global
-    "Returned source contains Logger.t filename and line number"
+    $log_metadata_res->{source} =~ /\A\Q$FindBin::Script\E::global:\d+\z/,  # module_logger.t::global:741
+    # $log_metadata_res->{source} =~ /Logger\.t:\d+::global$/,               # Logger:741::global
+    "Returned source contains test filename and line number"
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "source = " . ( defined( $log_metadata_res ) && defined( $log_metadata_res->{source} ) ? $log_metadata_res->{source} : "undef" ),
     ) .
@@ -1447,7 +1600,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Metadata › Process
+#   Logger › Tests › Metadata › Process
 #   
 #   Make sure the formatted log line contains the lfd process name, 
 #   and the pid of the process running the test.
@@ -1464,7 +1617,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "pid = " . $$ . ", line = " . ( defined( $log_metadata_res ) && defined( $log_metadata_res->{line} ) ? $log_metadata_res->{line} : "undef" ),
     ) .
@@ -1472,7 +1625,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Metadata › Message
+#   Logger › Tests › Metadata › Message
 #   
 #   Make sure the logger returns the original msg and includes that
 #   msg inside the complete formatted log line.
@@ -1489,7 +1642,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "message = " . ( defined( $log_metadata_res ) && defined( $log_metadata_res->{message} ) ? $log_metadata_res->{message} : "undef" ),
     ) .
@@ -1497,7 +1650,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Sanitization
+#   Logger › Tests › Secrets › Sanitization
 #   
 #   These tests run ConfigServer::Secrets module for CSF, which is
 #   used to sanitize any logs passed through logfile().
@@ -1533,7 +1686,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › SPONSOR_LICENSE
+#   Logger › Tests › Secrets › SPONSOR_LICENSE
 #   
 #   csf.conf setting SPONSOR_LICENSE classified as private / secret
 #   
@@ -1550,7 +1703,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $sponsor_license_private ) ? $sponsor_license_private : "undef" ),
     ) .
@@ -1558,7 +1711,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › UI_PASS
+#   Logger › Tests › Secrets › UI_PASS
 #   
 #   csf.conf setting UI_PASS classified as private / secret
 #   
@@ -1575,7 +1728,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $ui_password_private ) ? $ui_password_private : "undef" ),
     ) .
@@ -1583,7 +1736,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Param › License Key › Remove
+#   Logger › Tests › Secrets › Param › License Key › Remove
 #   
 #   Confirm that a license key passed through a url query is redacted.
 #   
@@ -1600,7 +1753,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "$license_url_remove",
     ) .
@@ -1608,7 +1761,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Param › License Key › Replace
+#   Logger › Tests › Secrets › Param › License Key › Replace
 #   
 #   Confirm a license key passed through a url query is redacted.
 #   
@@ -1625,7 +1778,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "$license_url_replace",
     ) .
@@ -1633,7 +1786,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Public CSF Settings › Classification
+#   Logger › Tests › Secrets › Public CSF Settings › Classification
 #   
 #   Make sure public csf.conf names are not treated as secrets.
 #   
@@ -1660,15 +1813,15 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'RECAPTCHA_SITEKEY',
         defined( $recaptcha_sitekey ) ? $recaptcha_sitekey : "undef",
     ) . "\n" .
-    _note_field(
+    _field_note(
         'MESSENGER_HTTPS_KEY',
         defined( $messenger_https_key ) ? $messenger_https_key : "undef",
     ) . "\n" .
-    _note_field(
+    _field_note(
         'PORTS_HTPASSWD',
         defined( $ports_htpasswd ) ? $ports_htpasswd : "undef",
     ) .
@@ -1676,7 +1829,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › CSF Configuration › Secret Registration
+#   Logger › Tests › Secrets › CSF Configuration › Secret Registration
 #   
 #   Register settings from a ghost csf config. Secret settings
 #   are registered, settings that are public, are skipped.
@@ -1703,14 +1856,14 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "\n\n",
     )
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registered CSF Values › Exact-Value Redaction
+#   Logger › Tests › Secrets › Registered CSF Values › Exact-Value Redaction
 #   
 #   Input:      test-ui-password   test-cluster-secret   test-captcha-secret
 #   Result:     [REDACTED] [REDACTED] [REDACTED]
@@ -1728,7 +1881,7 @@ unlike(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_cluster ) ? $redacted_cluster : "undef" ),
     ) .
@@ -1738,7 +1891,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Quoted Password Assignment › Redaction
+#   Logger › Tests › Secrets › Quoted Password Assignment › Redaction
 #   
 #   Input:      password="secret"
 #   Result:     password="[REDACTED]" 
@@ -1753,7 +1906,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_form_value ) ? $redacted_form_value : "undef" ),
     ) .
@@ -1761,7 +1914,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › CLI Access Token › Redaction
+#   Logger › Tests › Secrets › CLI Access Token › Redaction
 #   
 #   Input:      --access-token command-secret
 #   Result:     --access-token [REDACTED] 
@@ -1776,7 +1929,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_access_token ) ? $redacted_access_token : "undef" ),
     ) .
@@ -1784,7 +1937,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › XML Password › Redaction
+#   Logger › Tests › Secrets › XML Password › Redaction
 #   
 #   Input:      <password type="text">xml-secret</password>
 #   Result:     <password type="text">[REDACTED]</password>
@@ -1799,7 +1952,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_xml_credential ) ? $redacted_xml_credential : "undef" ),
     ) .
@@ -1807,7 +1960,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Authorization Header › Selective Redaction
+#   Logger › Tests › Secrets › Authorization Header › Selective Redaction
 #   
 #   In a string containing both the secret and public info, the
 #   secret should be redacted, and the public info should stay visible.
@@ -1827,7 +1980,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_authorization_bearer ) ? $redacted_authorization_bearer : "undef" ),
     ) .
@@ -1835,7 +1988,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Public Setting
+#   Logger › Tests › Secrets › Public Setting
 #   
 #   csf.conf value RECAPTCHA_SITEKEY is public, its value should
 #   not be redacted.
@@ -1855,7 +2008,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $recaptcha_sitekey_public ) ? $recaptcha_sitekey_public : "undef" ),
     ) .
@@ -1863,7 +2016,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › URL Query Redaction
+#   Logger › Tests › Secrets › URL Query Redaction
 #   
 #   Remove login credentials and the fragment, redacts secret query values,
 #   and retains query values that are not classified as secret.
@@ -1881,7 +2034,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $redacted_query_url ) ? $redacted_query_url : "undef" ),
     ) .
@@ -1889,7 +2042,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › URL Query › Remove
+#   Logger › Tests › Secrets › URL Query › Remove
 #   
 #   Passing a ?token= in a url will sanitize the token and remove it
 #   completely.
@@ -1910,7 +2063,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $query_url_removed ) ? $query_url_removed : "undef" ),
     ) .
@@ -1918,7 +2071,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › URL Query › Replaced
+#   Logger › Tests › Secrets › URL Query › Replaced
 #   
 #   Passing a ?token= in a url will sanitize the token and use
 #   [REDACTED].
@@ -1942,7 +2095,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $query_url_replaced ) ? $query_url_replaced : "undef" ),
     ) .
@@ -1950,7 +2103,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Redact URL query secret
+#   Logger › Tests › Secrets › Redact URL query secret
 #   
 #   Input:      https://configserver.dev/check?%74oken=url-secret&mode=test
 #   Result:     https://configserver.dev/check?%74oken=[REDACTED]&mode=test
@@ -1965,7 +2118,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $encoded_param_url ) ? $encoded_param_url : "undef" ),
     ) .
@@ -1973,7 +2126,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › RSA Private Key › Contents Removed
+#   Logger › Tests › Secrets › RSA Private Key › Contents Removed
 #   
 #   Remove private GPG / RSA key from log messages and replace with a 
 #   placeholder.
@@ -1995,7 +2148,7 @@ unlike(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $private_key_headers ) ? $private_key_headers : "undef" ),
     ) .
@@ -2003,7 +2156,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › RSA Private Key › Replacement Marker
+#   Logger › Tests › Secrets › RSA Private Key › Replacement Marker
 #   
 #   Detect / remove private key contents even when terminal escape
 #   codes are used in a private key.
@@ -2019,7 +2172,7 @@ like(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $private_key_headers ) ? $private_key_headers : "undef" ),
     ) .
@@ -2027,7 +2180,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › OpenSSH Private Key › Terminal Escape Protection
+#   Logger › Tests › Secrets › OpenSSH Private Key › Terminal Escape Protection
 #   
 #   Make sure that terminal escapes don't break private key
 #   sanitization
@@ -2047,11 +2200,11 @@ is(
 );
 
 note(
-    _note_field( 'Result', ( defined( $private_key_escape ) ? $private_key_escape : "undef" ) ) . " \n\n"
+    _field_note( 'Result', ( defined( $private_key_escape ) ? $private_key_escape : "undef" ) ) . " \n\n"
 );
 
 # #
-#   Logger.t › Tests › Secrets › AWS Access Key › Redaction
+#   Logger › Tests › Secrets › AWS Access Key › Redaction
 #   
 #   Input:      key AKIAABCDEFGHIJKLMNOP
 #   Result:     key [REDACTED]
@@ -2066,11 +2219,11 @@ is(
 );
 
 note(
-    _note_field( 'Result', ( defined( $aws_access_key ) ? $aws_access_key : "undef" ) ) . " \n\n"
+    _field_note( 'Result', ( defined( $aws_access_key ) ? $aws_access_key : "undef" ) ) . " \n\n"
 );
 
 # #
-#   Logger.t › Tests › Secrets › JSON Web Token › Redaction
+#   Logger › Tests › Secrets › JSON Web Token › Redaction
 #   
 #   Input:      jwt eyJabcdefghijk.abcdefghijkl.abcdefghijklmnop
 #   Result:     jwt [REDACTED]
@@ -2081,11 +2234,11 @@ my $jwt_token = ConfigServer::Secrets::redact_obj_log( "jwt eyJabcdefghijk.abcde
 is( $jwt_token, "jwt [REDACTED]", "[Secrets] Standalone JWT is redacted" );
 
 note(
-    _note_field( 'Result', ( defined( $jwt_token ) ? $jwt_token : "undef" ) ) . " \n\n"
+    _field_note( 'Result', ( defined( $jwt_token ) ? $jwt_token : "undef" ) ) . " \n\n"
 );
 
 # #
-#   Logger.t › Tests › Secrets › Log Control Chars › Removal
+#   Logger › Tests › Secrets › Log Control Chars › Removal
 #   
 #   Remove line breaks, tabs, terminal colors, and any other control
 #   chars.
@@ -2105,11 +2258,11 @@ is(
 );
 
 note(
-    _note_field( 'Result', ( defined( $control_chars ) ? $control_chars : "undef" ) ) . " \n\n"
+    _field_note( 'Result', ( defined( $control_chars ) ? $control_chars : "undef" ) ) . " \n\n"
 );
 
 # #
-#   Logger.t › Tests › Secrets › Unicode Log Message › Size Limit
+#   Logger › Tests › Secrets › Unicode Log Message › Size Limit
 #   
 #   Create a huge msg with unicode chars, truncate it to the log
 #   size limit, and make sure the resulting msg is still valid
@@ -2139,7 +2292,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $unicode_log_msg ) ? substr( $unicode_log_msg, 0, 30 ) . "..." : "undef" ),
     ) .
@@ -2147,7 +2300,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Invalid Log Message › Ref Rejection
+#   Logger › Tests › Secrets › Invalid Log Message › Ref Rejection
 #   
 #   Reject things like an arrayref, which is passed as log messages.
 #   Replace with an invalid error msg.
@@ -2165,7 +2318,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $invalid_log_msg ) ? $invalid_log_msg : "undef" ),
     ) .
@@ -2173,7 +2326,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Cloudflare › Private Config Lines
+#   Logger › Tests › Secrets › Cloudflare › Private Config Lines
 #   
 #   Remove secret values from CSF config lines while keeping
 #   the config setting name visible.
@@ -2191,7 +2344,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $secret_cfg_line ) ? $secret_cfg_line : "undef" ),
     ) .
@@ -2199,7 +2352,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Cloudflare › Secret API Key
+#   Logger › Tests › Secrets › Cloudflare › Secret API Key
 #   
 #   Confirm CFAPIKEY is classified as a private setting name so its
 #   associated value is redacted from sanitized output.
@@ -2217,7 +2370,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $cf_cfapikey ) ? $cf_cfapikey : "undef" ),
     ) .
@@ -2225,7 +2378,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Cloudflare › Redact API key
+#   Logger › Tests › Secrets › Cloudflare › Redact API key
 # #
 
 my $cf_record = ConfigServer::Secrets::redact_obj_log(
@@ -2241,7 +2394,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $cf_record ) ? $cf_record : "undef" ),
     ) .
@@ -2249,7 +2402,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Protected File Line Endings
+#   Logger › Tests › Secrets › Protected File Line Endings
 #   
 #   Create a temp protected file which has each supported line ending,
 #   then confirm read_lines( ) separates each entry.
@@ -2318,11 +2471,11 @@ subtest "Protected file tests" => sub
     );
 
     note(
-        _note_field( 'Result', defined( $line_res ) ? $line_res : "undef" ) . " \n\n"
+        _field_note( 'Result', defined( $line_res ) ? $line_res : "undef" ) . " \n\n"
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Line Limit
+    #   Logger › Tests › Secrets › Protected File Line Limit
     #   
     #   Read the same file with 3 line limit. Verify additional 
     #   lines cause the operation to stop and throw an error.
@@ -2344,12 +2497,12 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected file line limit is enforced"
     );
 
-    note( _note_field( 'Lines found', "$lines_found" ) );
-    note( _note_field( 'Max allowed', "$lines_max" ) );
-    note( _note_field( 'Result', ( $lines_err ne "" ? $lines_err : "no error" ) ) . " \n" );
+    note( _field_note( 'Lines found', "$lines_found" ) );
+    note( _field_note( 'Max allowed', "$lines_max" ) );
+    note( _field_note( 'Result', ( $lines_err ne "" ? $lines_err : "no error" ) ) . " \n" );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Byte Limit
+    #   Logger › Tests › Secrets › Protected File Byte Limit
     #   
     #   Read the file with a byte limit smaller than its contents
     #   and confirm the reader rejects it before loading the file.
@@ -2381,7 +2534,7 @@ subtest "Protected file tests" => sub
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $byte_limit_err ne "" ? $byte_limit_err : "no error" ),
         ) .
@@ -2389,7 +2542,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Perms
+    #   Logger › Tests › Secrets › Protected File Perms
     #   
     #   Change the perms on a protected file so that other users can
     #   read it.
@@ -2431,10 +2584,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected files reject unsafe perms"
     );
 
-    note( _note_field( 'Perm found', "$perm_found" ) );
-    note( _note_field( 'Perm expected',"$perm_expect" ) );
+    note( _field_note( 'Perm found', "$perm_found" ) );
+    note( _field_note( 'Perm expected',"$perm_expect" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $perm_err ne "" ? $perm_err : "no error" ),
         ) .
@@ -2442,7 +2595,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Symlink
+    #   Logger › Tests › Secrets › Protected File Symlink
     #   
     #   Point a symlink at the valid protected temp file and confirm
     #   read_file( ) / O_NOFOLLOW prevents the protected reader
@@ -2480,7 +2633,7 @@ subtest "Protected file tests" => sub
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $symlink_err ne "" ? $symlink_err : "no error" ),
         ) .
@@ -2488,7 +2641,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Owner
+    #   Logger › Tests › Secrets › Protected File Owner
     #   
     #   Specify an owner that is different from the file's real owner.
     #   
@@ -2520,10 +2673,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected files reject an unexpected owner"
     );
 
-    note( _note_field( 'Owner passed', "$owner_wrong" ) );
-    note( _note_field( 'Owner expected', "$owner_actual" ) );
+    note( _field_note( 'Owner passed', "$owner_wrong" ) );
+    note( _field_note( 'Owner expected', "$owner_actual" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $owner_err ne "" ? $owner_err : "no error" ),
         ) .
@@ -2531,7 +2684,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Hard Link
+    #   Logger › Tests › Secrets › Protected File Hard Link
     #   
     #   Create second fs name for the protected file.
     #   Confirm read_file() rejects any files with more than
@@ -2568,10 +2721,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected files reject hard links"
     );
 
-    note( _note_field( 'Links found', "$links_found" ) );
-    note( _note_field( 'Max allowed', "$links_max" ) );
+    note( _field_note( 'Links found', "$links_found" ) );
+    note( _field_note( 'Max allowed', "$links_max" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $links_err ne "" ? $links_err : "no error" ),
         ) .
@@ -2579,7 +2732,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Parent Symlink
+    #   Logger › Tests › Secrets › Protected File Parent Symlink
     #   
     #   Access protected file through a symlink dir and confirm
     #   read_file() rejects the parent path.
@@ -2638,10 +2791,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected files reject symlink parent dirs"
     );
 
-    note( _note_field( 'Parent type found', "$parent_type_found" ) );
-    note( _note_field( 'Parent type expected', "$parent_type_expected" ) );
+    note( _field_note( 'Parent type found', "$parent_type_found" ) );
+    note( _field_note( 'Parent type expected', "$parent_type_expected" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $parent_err ne "" ? $parent_err : "no error" ),
         ) .
@@ -2649,7 +2802,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Parent Perms
+    #   Logger › Tests › Secrets › Protected File Parent Perms
     #   
     #   Place protected file in a dir writeable by every user
     #   and make sure read_file() rejects the unsafe parent
@@ -2704,10 +2857,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected files reject writable parent dirs"
     );
 
-    note( _note_field( 'Parent perms found', "$perms_found" ) );
-    note( _note_field( 'Parent perms expected', "$perms_expected" ) );
+    note( _field_note( 'Parent perms found', "$perms_found" ) );
+    note( _field_note( 'Parent perms expected', "$perms_expected" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $perms_err ne "" ? $perms_err : "no error" ),
         ) .
@@ -2715,7 +2868,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Type
+    #   Logger › Tests › Secrets › Protected File Type
     #   
     #   Pass a directory where read_file() requires a regular
     #   file. Confirm the directory is rejected before it is read.
@@ -2748,10 +2901,10 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected file reads reject directories"
     );
 
-    note( _note_field( 'Type found', "$type_found" ) );
-    note( _note_field( 'Type expected', "$type_expected" ) );
+    note( _field_note( 'Type found', "$type_found" ) );
+    note( _field_note( 'Type expected', "$type_expected" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $type_err ne "" ? $type_err : "no error" ),
         ) .
@@ -2759,7 +2912,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Lock Limit
+    #   Logger › Tests › Secrets › Protected File Lock Limit
     #   
     #   Lock protected file in another process.
     #   Confirm read_file() stops after max num of
@@ -2863,11 +3016,11 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected file locks stop after the bounded retry limit"
     );
 
-    note( _note_field( 'Lock found', "$lock_found" ) );
-    note( _note_field( 'Lock expected', "$lock_expected" ) );
-    note( _note_field( 'Max attempts', "$lock_attempts_max" ) );
+    note( _field_note( 'Lock found', "$lock_found" ) );
+    note( _field_note( 'Lock expected', "$lock_expected" ) );
+    note( _field_note( 'Max attempts', "$lock_attempts_max" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $lock_err ne "" ? $lock_err : "no error" ),
         ) .
@@ -2875,7 +3028,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Parent Path
+    #   Logger › Tests › Secrets › Protected File Parent Path
     #   
     #   Paths with ".." are rejected, because it moves into parent dir.
     #   
@@ -2924,9 +3077,9 @@ subtest "Protected file tests" => sub
         "[Secrets] Protected file paths reject parent path"
     );
 
-    note( _note_field( 'Path', "$path_test_input" ) );
+    note( _field_note( 'Path', "$path_test_input" ) );
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( $path_test_err ne "" ? $path_test_err : "no error" ),
         ) .
@@ -2934,7 +3087,7 @@ subtest "Protected file tests" => sub
     );
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Descriptor Inheritance
+    #   Logger › Tests › Secrets › Protected File Descriptor Inheritance
     #   
     #   Confirm _set_close_on_exec() marks a protected file descriptor
     #   so another program can't inherit it through exec().
@@ -2964,11 +3117,11 @@ subtest "Protected file tests" => sub
     );
 
     note(
-        _note_field(
+        _field_note(
             'Protection applied',
             $descriptor_protected ? 1 : 0,
         ) . "\n" .
-        _note_field( 'FD_CLOEXEC found', $close_on_exec_found ) .
+        _field_note( 'FD_CLOEXEC found', $close_on_exec_found ) .
         " \n"
     );
 
@@ -2976,7 +3129,7 @@ subtest "Protected file tests" => sub
         or die "Unable to close descriptor inheritance test file: $!";
 
     # #
-    #   Logger.t › Tests › Secrets › Protected File Change Detection
+    #   Logger › Tests › Secrets › Protected File Change Detection
     #   
     #   Inspect a protected file, change its size, and inspect it again.
     #   Confirm the second inspection detects that the file changed.
@@ -3028,11 +3181,11 @@ subtest "Protected file tests" => sub
     );
 
     note(
-        _note_field(
+        _field_note(
             'Initial inspection',
             defined( $initial_file_state ) ? "accepted" : "rejected",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Final inspection',
             defined( $final_file_state ) ? "accepted" : "rejected",
         ) .
@@ -3046,7 +3199,7 @@ subtest "Protected file tests" => sub
 };
 
 # #
-#   Logger.t › Tests › Secrets › Name Normalization and Suffix Rules
+#   Logger › Tests › Secrets › Name Normalization and Suffix Rules
 #   
 #   Confirm differently formatted secret names are normalized,
 #   suffixes are detected, ordinary names remain public, and 
@@ -3070,7 +3223,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "--api-key=$secret_name_res[ 0 ], " .
         "API-Key=$secret_name_res[ 1 ], " .
@@ -3082,7 +3235,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Header Names
+#   Logger › Tests › Secrets › Header Names
 #   
 #   Confirm header matching ignores caps and protects values used
 #   by Cloudflare, AWS, api token, and CSRF auth headers.
@@ -3111,7 +3264,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $secret_header_res ) ? $secret_header_res : "undef" ),
     ) .
@@ -3119,7 +3272,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registry Exemption
+#   Logger › Tests › Secrets › Registry Exemption
 #   
 #   Confirm an exempt word is not registered for replacement in
 #   normal text, while the same value is redacted when assigned to
@@ -3139,7 +3292,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "registered = $exempt_registered, message = $placeholder_res",
     ) .
@@ -3147,7 +3300,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Value Size Limits
+#   Logger › Tests › Secrets › Registered Value Size Limits
 #   
 #   Confirm register_secret() accepts values from 6 - 4,096 bytes and
 #   rejects values immediately below or above those limits.
@@ -3167,7 +3320,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "5 bytes=$secret_size_res[ 0 ], " .
         "6 bytes=$secret_size_res[ 1 ], " .
@@ -3180,7 +3333,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Multibyte Registered Value
+#   Logger › Tests › Secrets › Multibyte Registered Value
 #   
 #   Confirm a 6 byte unicode secret is both accepted by
 #   register_secret(), and is included in the exact redaction.
@@ -3202,7 +3355,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "registered = $multibyte_registered, message = $multibyte_res",
     ) .
@@ -3212,7 +3365,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Value with Control Character
+#   Logger › Tests › Secrets › Registered Value with Control Character
 #   
 #   Confirm an exact secret containing a tab is redacted before log
 #   control chars are changed into spaces.
@@ -3232,7 +3385,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $control_secret_res ) ? $control_secret_res : "undef" ),
     ) .
@@ -3242,7 +3395,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Registry Entry Limit
+#   Logger › Tests › Secrets › Registry Entry Limit
 #   
 #   Register 257 unique values and confirm the oldest value is removed
 #   while the newest value remains protected by redaction.
@@ -3270,7 +3423,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $registry_limit_res ) ? $registry_limit_res : "undef" ),
     ) .
@@ -3280,7 +3433,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Clear Registered Values
+#   Logger › Tests › Secrets › Clear Registered Values
 #   
 #   Confirm registry_clear() removes exact replacements from
 #   memory so that previously registered text is no longer globally
@@ -3307,7 +3460,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "cleared = $registry_cleared, " .
         "before = $registry_clear_before, " .
@@ -3317,7 +3470,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Structured and Nested URL Params
+#   Logger › Tests › Secrets › Structured and Nested URL Params
 #   
 #   Confirm bracketed param names and names encoded twice are decoded
 #   for classification while their original speling remains in the
@@ -3342,7 +3495,7 @@ is_deeply(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "structured = $struct_param_url\n" .
         "nested     = $nested_param_url",
@@ -3351,7 +3504,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › PGP Private Key
+#   Logger › Tests › Secrets › PGP Private Key
 #   
 #   Confirm the PGP private key label is recognized and all following
 #   keys are replaced with KEY_MATERIAL_MASK.
@@ -3370,7 +3523,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $pgp_privatekey_res ) ? $pgp_privatekey_res : "undef" ),
     ) .
@@ -3378,7 +3531,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Sanitization Scan Limit
+#   Logger › Tests › Secrets › Sanitization Scan Limit
 #   
 #   Confirm redact_obj_str() scams no more than 262,144 chars and adds 
 #   the truncation marker when the supplied input exceeds that limit.
@@ -3393,7 +3546,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "chars = " . length( $scan_limit_res ) .
         ", ending = " . substr( $scan_limit_res, -20 ),
@@ -3402,7 +3555,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Values › Scan Boundary
+#   Logger › Tests › Secrets › Registered Values › Scan Boundary
 #   
 #   Place a registered secret across the sanitization scan limit.
 #   Confirm truncation removes the complete secret instead of exposing
@@ -3435,13 +3588,13 @@ ok(
     "[Secrets] Truncation cannot expose part of a registered secret"
 );
 
-note( _note_field( 'Registered', "$boundary_secret_registered" ) );
-note( _note_field( 'Ending', substr( $boundary_secret_res, -40 ) ) . " \n\n" );
+note( _field_note( 'Registered', "$boundary_secret_registered" ) );
+note( _field_note( 'Ending', substr( $boundary_secret_res, -40 ) ) . " \n\n" );
 
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Invalid Protected File Options
+#   Logger › Tests › Secrets › Invalid Protected File Options
 #   
 #   Confirm reading a protected file rejects unknown / bad options,
 #   relative paths, excessive byte limits, and owner ids outside
@@ -3482,7 +3635,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "unsupported = $proctect_opt_err[ 0 ]\n" .
         "relative    = $proctect_opt_err[ 1 ]\n" .
@@ -3495,7 +3648,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Invalid Protected File Line Limits
+#   Logger › Tests › Secrets › Invalid Protected File Line Limits
 #
 #   Confirm read_lines() rejects zero, excessive, non-numeric,
 #   and reference values before attempting to open the file.
@@ -3526,7 +3679,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "zero       = $line_limit_errs[ 0 ]\n" .
         "excessive  = $line_limit_errs[ 1 ]\n" .
@@ -3537,7 +3690,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Text Sanitization › Terminal Escape Protection
+#   Logger › Tests › Secrets › Text Sanitization › Terminal Escape Protection
 #   
 #   Make sure terminal color codes can't split a private field
 #   name and prevent redact_obj_str() from recognizing it.
@@ -3554,7 +3707,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $password_escaped ) ? $password_escaped : "undef" ),
     ) .
@@ -3562,7 +3715,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Private Key › Escapes
+#   Logger › Tests › Secrets › Private Key › Escapes
 #   
 #   Make sure terminal color codes can't split a private key
 #   and expose the key material through redact_obj_str()   
@@ -3579,7 +3732,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $privatekey_escaped ) ? $privatekey_escaped : "undef" ),
     ) .
@@ -3587,7 +3740,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › URL Query › Deep Encoded Private Name
+#   Logger › Tests › Secrets › URL Query › Deep Encoded Private Name
 #   
 #   Make sure repeated url encoding can't conceal the private
 #   query name "token" when redact_obj_url_replace() keeps the
@@ -3605,7 +3758,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $encoded_url_deep ) ? $encoded_url_deep : "undef" ),
     ) .
@@ -3613,7 +3766,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Auth Header › Closing Bracket Protection
+#   Logger › Tests › Secrets › Auth Header › Closing Bracket Protection
 #   
 #   Make sure a closing bracket in a untrusted header value can't
 #   expose the remaining of that value.
@@ -3632,7 +3785,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $bracketed_header ) ? $bracketed_header : "undef" ),
     ) .
@@ -3640,7 +3793,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › URL Path › Secret Segment Redaction
+#   Logger › Tests › Secrets › URL Path › Secret Segment Redaction
 #
 #   Check if a secret placed directly inside a url path is removed.
 #
@@ -3663,7 +3816,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $private_url_path ) ? $private_url_path : "undef" ),
     ) .
@@ -3671,7 +3824,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Value › Control Char Registration
+#   Logger › Tests › Secrets › Registered Value › Control Char Registration
 #   
 #   Make sure a secret with a tab char is accepted by register_secret()
 #   
@@ -3690,7 +3843,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $registered_control_secret ) ? $registered_control_secret : "undef" ),
     ) .
@@ -3698,7 +3851,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Value › Redaction Before Control Flattening
+#   Logger › Tests › Secrets › Registered Value › Redaction Before Control Flattening
 #   
 #   Confirm the registered value is masked before its tab is
 #   converted to a normal space.
@@ -3718,7 +3871,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $registered_control_res ) ? $registered_control_res : "undef" ),
     ) .
@@ -3728,7 +3881,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Registry Combined Byte Limit
+#   Logger › Tests › Secrets › Registry Combined Byte Limit
 #   
 #   Fill the registry beyond constant REGISTRY_BYTE_MAXIMUM and
 #   confirm the oldest large value is removed.
@@ -3763,7 +3916,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "oldest value retained in output = " .
         ( $oldest_large_value eq $byte_limit_val[ 0 ] ? "yes" : "no" ),
@@ -3782,7 +3935,7 @@ is(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         ( defined( $newest_large_value ) ? $newest_large_value : "undef" ),
     ) .
@@ -3797,7 +3950,7 @@ note(
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Invalid Public Inputs
+#   Logger › Tests › Secrets › Invalid Public Inputs
 #   
 #   Pass missing values and arrayref to funcs that expect strings or
 #   a config hash. Confirm each func rejects the invalid input 
@@ -3840,10 +3993,10 @@ is_deeply(
     "[Secrets] Invalid public inputs are rejected safely"
 );
 
-note( _note_field( 'Failure results',"Five returned 0" ) );
-note( _note_field( 'Empty string results',"Six returned an empty string" ) );
+note( _field_note( 'Failure results',"Five returned 0" ) );
+note( _field_note( 'Empty string results',"Six returned an empty string" ) );
 note(
-    _note_field(
+    _field_note(
         'Result',
         "Invalid inputs handled safely",
     ) .
@@ -3851,7 +4004,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › CSF Settings › Explicit Setting Rules
+#   Logger › Tests › Secrets › CSF Settings › Explicit Setting Rules
 #
 #   Check every CSF setting listed in the module's explicit setting
 #   registry.
@@ -3921,9 +4074,9 @@ my @settings_public = sort grep
 } keys %csf_setting_res;
 
 note(
-    _note_field( 'Private (1)', join( ", ", @settings_secret ) ) . "\n" .
-    _note_field( 'Public (0)', join( ", ", @settings_public ) ) . "\n" .
-    _note_field(
+    _field_note( 'Private (1)', join( ", ", @settings_secret ) ) . "\n" .
+    _field_note( 'Public (0)', join( ", ", @settings_public ) ) . "\n" .
+    _field_note(
         'Result',
         "All explicit CSF settings matched",
     ) .
@@ -3931,7 +4084,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Secrets › Secret Names › Suffix
+#   Logger › Tests › Secrets › Secret Names › Suffix
 #
 #   Check setting names that end with recognized secret suffixes.
 #   Each name must be classified as secret.
@@ -4026,7 +4179,7 @@ is_deeply(
 for my $suffix_name ( @suffix_names )
 {
     note(
-        _note_field(
+        _field_note(
             $suffix_name,
             defined( $suffix_res{$suffix_name} )
                 ? $suffix_res{$suffix_name}
@@ -4038,7 +4191,7 @@ for my $suffix_name ( @suffix_names )
 note( "" );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Values › Regex Char Handling
+#   Logger › Tests › Secrets › Registered Values › Regex Char Handling
 #
 #   Register a secret containing chars that normally have special
 #   meaning inside regex. 
@@ -4080,14 +4233,14 @@ is_deeply(
     "[Secrets] Registered values containing regex chars match literally"
 );
 
-note( _note_field( 'Registered', "$regex_secret_registered" ) );
-note( _note_field( 'Exact result', "$regex_secret_exact" ) );
-note( _note_field( 'Near result', "$regex_secret_near" ) . " \n\n" );
+note( _field_note( 'Registered', "$regex_secret_registered" ) );
+note( _field_note( 'Exact result', "$regex_secret_exact" ) );
+note( _field_note( 'Near result', "$regex_secret_near" ) . " \n\n" );
 
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Registered Values › Overlapping
+#   Logger › Tests › Secrets › Registered Values › Overlapping
 #   
 #   Register two secrets where the shorter value is also the beginning
 #   of the longer value.
@@ -4134,9 +4287,9 @@ is_deeply(
     "[Secrets] Overlapping values are registered and the longest is fully redacted"
 );
 
-note( _note_field( 'Short value registered', "$secret_reg_short" ) );
-note( _note_field( 'Long value registered', "$secret_reg_long" ) );
-note( _note_field( 'Result', "$secret_overlap" ) . " \n\n" );
+note( _field_note( 'Short value registered', "$secret_reg_short" ) );
+note( _field_note( 'Long value registered', "$secret_reg_long" ) );
+note( _field_note( 'Result', "$secret_overlap" ) . " \n\n" );
 
 # #
 #   Leave the registry empty so these values can't affect later tests.
@@ -4145,7 +4298,7 @@ note( _note_field( 'Result', "$secret_overlap" ) . " \n\n" );
 ConfigServer::Secrets::registry_clear( );
 
 # #
-#   Logger.t › Tests › Secrets › Field Assignments › Alternate Formats
+#   Logger › Tests › Secrets › Field Assignments › Alternate Formats
 #   
 #   Pass multiple assignment formats through redact_obj_log().
 #   Confirm values assigned to private field names are redacted while
@@ -4174,11 +4327,11 @@ is(
     "[Secrets] Alternate secret assignment formats are redacted"
 );
 
-note( _note_field( 'Input', "$assignment_input" ) );
-note( _note_field( 'Result', "$assignment_res" ) . " \n\n" );
+note( _field_note( 'Input', "$assignment_input" ) );
+note( _field_note( 'Result', "$assignment_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › Command Options › Value Boundarys
+#   Logger › Tests › Secrets › Command Options › Value Boundarys
 #   
 #   Redact a quoted secret passed through a cli option.
 #   
@@ -4213,11 +4366,11 @@ is(
     "[Secrets] Secret command option stops before the following public option"
 );
 
-note( _note_field( 'Input', "$cmd_option_input" ) );
-note( _note_field( 'Result', "$cmd_option_res" ) . " \n\n" );
+note( _field_note( 'Input', "$cmd_option_input" ) );
+note( _field_note( 'Result', "$cmd_option_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Fragment Removal
+#   Logger › Tests › Secrets › URLs › Fragment Removal
 #   
 #   Pass a url containing a fragment but no query string through
 #   redact_obj_url_replace().
@@ -4247,11 +4400,11 @@ is(
     "[Secrets] URL fragments are always removed"
 );
 
-note( _note_field( 'Input', "$frag_url_input" ) );
-note( _note_field( 'Result', "$frag_url_res" ) . " \n\n" );
+note( _field_note( 'Input', "$frag_url_input" ) );
+note( _field_note( 'Result', "$frag_url_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Mixed Query Separators
+#   Logger › Tests › Secrets › URLs › Mixed Query Separators
 #   
 #   Pass url containing query params separated by both a semicolon
 #   and ampersand through redact_obj_url_replace().
@@ -4275,11 +4428,11 @@ is(
     "[Secrets] Mixed url query separators are preserved safely"
 );
 
-note( _note_field( 'Input', "$query_separator_input" ) );
-note( _note_field( 'Result', "$query_separator_res" ) . " \n\n" );
+note( _field_note( 'Input', "$query_separator_input" ) );
+note( _field_note( 'Result', "$query_separator_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Secret Query Flag
+#   Logger › Tests › Secrets › URLs › Secret Query Flag
 #   
 #   Pass a url containing a secret query param without an equal
 #   sign or assigned value through redact_obj_url_replace().
@@ -4306,11 +4459,11 @@ is(
     "[Secrets] Private url query flags are redacted"
 );
 
-note( _note_field( 'Input', "$query_flag_input" ) );
-note( _note_field( 'Result', "$query_flag_res" ) . " \n\n" );
+note( _field_note( 'Input', "$query_flag_input" ) );
+note( _field_note( 'Result', "$query_flag_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Encoded Sensitive Route
+#   Logger › Tests › Secrets › URLs › Encoded Sensitive Route
 #   
 #   Pass a url with an encoded sensitive route through redact_obj_log().
 #   Make sure the route is decoded and the path segment is redacted.
@@ -4336,11 +4489,11 @@ is(
     "[Secrets] Encoded sensitive URL routes cannot conceal the next segment"
 );
 
-note( _note_field( 'Input', "$encoded_route_input" ) );
-note( _note_field( 'Result', "$encoded_route_res" ) . " \n\n" );
+note( _field_note( 'Input', "$encoded_route_input" ) );
+note( _field_note( 'Result', "$encoded_route_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Sensitive Route Registry
+#   Logger › Tests › Secrets › URLs › Sensitive Route Registry
 #   
 #   Check every route that requires the following URL path segment
 #   to be redacted. This fails if a required route is removed.
@@ -4384,14 +4537,14 @@ is_deeply(
 for my $route_secret ( @route_secrets )
 {
     note(
-        _note_field( $route_secret, $route_secret_res{$route_secret} )
+        _field_note( $route_secret, $route_secret_res{$route_secret} )
     );
 }
 
 note( "" );
 
 # #
-#   Logger.t › Tests › Secrets › URLs › Public Route
+#   Logger › Tests › Secrets › URLs › Public Route
 #   
 #   Pass a regular url path through redact_obj_log(). Confirm the
 #   route and its path segment remain visible.
@@ -4412,11 +4565,11 @@ is(
     "[Secrets] Public URL path segments remain visible"
 );
 
-note( _note_field( 'Input', "$route_public_input" ) );
-note( _note_field( 'Result', "$route_public_res" ) . " \n\n" );
+note( _field_note( 'Input', "$route_public_input" ) );
+note( _field_note( 'Result', "$route_public_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › HTTP Headers › Multiple Secret Values
+#   Logger › Tests › Secrets › HTTP Headers › Multiple Secret Values
 #   
 #   Pass several supported headers through redact_obj_log().
 #   
@@ -4471,18 +4624,18 @@ is(
 
 for my $header ( split( /(?<=\]) (?=\[)/, $secret_headers_input ) )
 {
-    note( _note_field( 'Input', $header ) );
+    note( _field_note( 'Input', $header ) );
 }
 
 for my $header ( split( /(?<=\]) (?=\[)/, $secret_headers_res ) )
 {
-    note( _note_field( 'Result', $header ) );
+    note( _field_note( 'Result', $header ) );
 }
 
 note( "" );
 
 # #
-#   Logger.t › Tests › Secrets › Recognizable Tokens › Boundary Validation
+#   Logger › Tests › Secrets › Recognizable Tokens › Boundary Validation
 #   
 #   Pass complete / incomplete token patterns to redact_obj_log().
 #   
@@ -4541,13 +4694,13 @@ is_deeply(
     "[Secrets] Recognizable token rules respect complete token boundaries"
 );
 
-note( _note_field( 'Recognized input', "$token_good_input" ) );
-note( _note_field( 'Recognized result', "$token_good_res" ) );
-note( _note_field( 'Near-match input', "$token_bad_input" ) );
-note( _note_field( 'Near-match result', "$token_bad_res" ) . " \n\n" );
+note( _field_note( 'Recognized input', "$token_good_input" ) );
+note( _field_note( 'Recognized result', "$token_good_res" ) );
+note( _field_note( 'Near-match input', "$token_bad_input" ) );
+note( _field_note( 'Near-match result', "$token_bad_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › V4
+#   Logger › Tests › Secrets › UUID Tokens › V4
 #   
 #   Confirm uuid v4 token is redacted:
 #       Input:  550e8400-e29b-41d4-a716-446655440000
@@ -4592,11 +4745,11 @@ is(
     "[Secrets] UUID4 tokens are redacted"
 );
 
-note( _note_field( 'Input', "$uuid_v4_input" ) );
-note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+note( _field_note( 'Input', "$uuid_v4_input" ) );
+note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › V5
+#   Logger › Tests › Secrets › UUID Tokens › V5
 #   
 #   Confirm a complete uuid v5 token is redacted:
 #   Input:      cfbff0d1-9375-5685-968c-48ce8b15ae17
@@ -4617,11 +4770,11 @@ is(
     "[Secrets] UUID5 tokens are redacted"
 );
 
-note( _note_field( 'Input', "$uuid_v5_input" ) );
-note( _note_field( 'Result', "$uuid_v5_res" ) . " \n\n" );
+note( _field_note( 'Input', "$uuid_v5_input" ) );
+note( _field_note( 'Result', "$uuid_v5_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › Uppercase
+#   Logger › Tests › Secrets › UUID Tokens › Uppercase
 #   
 #   Confirm uppercase uuid chars are recognized and redacted:
 #   Input:      cfbff0d1-9375-5685-968c-48ce8b15ae17
@@ -4642,11 +4795,11 @@ is(
     "[Secrets] Uppercase UUID5 tokens are redacted"
 );
 
-note( _note_field( 'Input', "$uuid_v5_upper_input" ) );
-note( _note_field( 'Result', "$uuid_v5_upper_res" ) ." \n\n" );
+note( _field_note( 'Input', "$uuid_v5_upper_input" ) );
+note( _field_note( 'Result', "$uuid_v5_upper_res" ) ." \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › Unsupported Version
+#   Logger › Tests › Secrets › UUID Tokens › Unsupported Version
 #   
 #   Confirm if a uuid v1 identifier is not redacted.
 #   Only uuid v4 and v5 are treated as tokens.
@@ -4663,11 +4816,11 @@ is(
     "[Secrets] UUID1 identifiers remain visible"
 );
 
-note( _note_field( 'Input', "$uuid_v1_input" ) );
-note( _note_field( 'Result', "$uuid_v1_res" ) . " \n\n" );
+note( _field_note( 'Input', "$uuid_v1_input" ) );
+note( _field_note( 'Result', "$uuid_v1_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › Invalid Variant
+#   Logger › Tests › Secrets › UUID Tokens › Invalid Variant
 #   
 #   Confirm if uuid with an invalid variant is not redacted.
 #   Valid variants must begin with 8, 9, a, or b.
@@ -4707,11 +4860,11 @@ is(
     "[Secrets] UUIDs with invalid variants remain visible"
 );
 
-note( _note_field( 'Input',"$uuid_bad_input" ) );
-note( _note_field( 'Result', "$uuid_bad_res" ) . " \n\n" );
+note( _field_note( 'Input',"$uuid_bad_input" ) );
+note( _field_note( 'Result', "$uuid_bad_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › Identifier Boundary
+#   Logger › Tests › Secrets › UUID Tokens › Identifier Boundary
 #
 #   Confirm uuid text inside a larger identifier is not redacted.
 # #
@@ -4727,11 +4880,11 @@ is(
     "[Secrets] UUID text embedded in identifiers remains visible"
 );
 
-note( _note_field( 'Input', "$uuid_embedded_input" ) );
-note( _note_field( 'Result', "$uuid_embedded_res" ) . " \n\n" );
+note( _field_note( 'Input', "$uuid_embedded_input" ) );
+note( _field_note( 'Result', "$uuid_embedded_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › UUID Tokens › Log Redaction
+#   Logger › Tests › Secrets › UUID Tokens › Log Redaction
 #   
 #   Make sure redact_obj_log() applies uuid token redaction;
 #   preserve the rest of the log msg.
@@ -4748,11 +4901,11 @@ is(
     "[Secrets] Log applies uuid token redaction"
 );
 
-note( _note_field( 'Input', "$uuid_log_input" ) );
-note( _note_field( 'Result', "$uuid_log_res" ) . " \n\n" );
+note( _field_note( 'Input', "$uuid_log_input" ) );
+note( _field_note( 'Result', "$uuid_log_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › Configuration Lines › Public Setting
+#   Logger › Tests › Secrets › Configuration Lines › Public Setting
 #   
 #   Pass a known public CSF config line through redact_obj_cfg_line().
 #   Make sure its setting name and value are not changed.
@@ -4776,11 +4929,11 @@ is(
     "[Secrets] Public CSF configuration lines remain visible"
 );
 
-note( _note_field( 'Input', "$public_config_input" ) );
-note( _note_field( 'Result', "$public_config_res" ) . " \n\n" );
+note( _field_note( 'Input', "$public_config_input" ) );
+note( _field_note( 'Result', "$public_config_res" ) . " \n\n" );
 
 # #
-#   Logger.t › Tests › Secrets › Log Messages › Exact Byte Limit
+#   Logger › Tests › Secrets › Log Messages › Exact Byte Limit
 #   
 #   Pass one msg using exactly LOG_BYTE_MAXIMUM and another
 #   msg one byte more through redact_obj_log().
@@ -4822,13 +4975,13 @@ ok(
     "[Secrets] Log output enforces the byte limit at its exact boundary"
 );
 
-note( _note_field( 'Maximum bytes', "$bytes_max" ) );
-note( _note_field( 'Exact input bytes', "$bytes_max" ) );
-note( _note_field( 'Exact output bytes', "$bytes_exact_found" ) );
-note( _note_field( 'Exact truncated', "$is_exact_truncated" ) );
-note( _note_field( 'Oversized input bytes', $bytes_max + 1 ) );
-note( _note_field( 'Oversized output bytes', "$bytes_over_found" ) );
-note( _note_field( 'Oversized truncated', "$is_over_truncated" ) . " \n\n" );
+note( _field_note( 'Maximum bytes', "$bytes_max" ) );
+note( _field_note( 'Exact input bytes', "$bytes_max" ) );
+note( _field_note( 'Exact output bytes', "$bytes_exact_found" ) );
+note( _field_note( 'Exact truncated', "$is_exact_truncated" ) );
+note( _field_note( 'Oversized input bytes', $bytes_max + 1 ) );
+note( _field_note( 'Oversized output bytes', "$bytes_over_found" ) );
+note( _field_note( 'Oversized truncated', "$is_over_truncated" ) . " \n\n" );
 
 # #
 #   Show the messages in the output results so we can compare.
@@ -4863,13 +5016,13 @@ my $log_over_preview = substr( $log_over_res, 0, $chars_limit ) .
                         " ... " .
                         substr( $log_over_res, -$chars_limit );
 
-note( _note_field( 'Exact output message', $log_exact_preview ) );
-note( _note_field( 'Oversized output message', $log_over_preview ) );
+note( _field_note( 'Exact output message', $log_exact_preview ) );
+note( _field_note( 'Oversized output message', $log_over_preview ) );
 
 note( "" );
 
 # #
-#   Logger.t › Tests › Messenger › Portable
+#   Logger › Tests › Messenger › Portable
 #   
 #   Verify Messenger log records contain only one complete log line.
 #   A normal record is accepted, while embedded newlines are rejected.
@@ -4900,7 +5053,7 @@ ok(
 );
 
 note(
-    _note_field(
+    _field_note(
         'Result',
         "valid record = " . ( defined( $portable_record_valid ) ? $portable_record_valid : "undef" ) . ", embedded newlines = " . ( defined( $embedded_newlines_valid ) ? $embedded_newlines_valid : "undef" ),
     ) .
@@ -4908,7 +5061,7 @@ note(
 );
 
 # #
-#   Logger.t › Tests › Messenger › Read / Write Log (Windows Only)
+#   Logger › Tests › Messenger › Read / Write Log (Windows Only)
 #   
 #   The tests below requires the test to be ran on a Windows machine.
 #   
@@ -4924,7 +5077,7 @@ SKIP:
     skip( "[Messenger] File test is only required on Windows \n", 2 ) if $^O ne "MSWin32";
 
     # #
-    #   Logger.t › Tests › Messenger › Windows › Write
+    #   Logger › Tests › Messenger › Windows › Write
     #   
     #   Write a sanitized Messenger record to the local Windows test log.
     #   
@@ -4946,7 +5099,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             "written = " . ( defined( $msngr_written ) ? $msngr_written : "undef" ) . ", error = " . ( defined( $msngr_write_err ) ? $msngr_write_err : "undef" ),
         ) .
@@ -4954,7 +5107,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Windows › Read
+    #   Logger › Tests › Messenger › Windows › Read
     #   
     #   Read the Messenger test log back and verify the complete
     #   sanitized record was saved correctly.
@@ -4983,7 +5136,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $msngr_saved_record ) ? $msngr_saved_record : "undef" ),
         ) .
@@ -4992,7 +5145,7 @@ SKIP:
 }
 
 # #
-#   Logger.t › Tests › Messenger › Secure Log (Linux Only)
+#   Logger › Tests › Messenger › Secure Log (Linux Only)
 #   
 #   The tests below requires the test to be ran on a Linux machine.
 #   Tests must be elevated to root since the log has to be chown'ed
@@ -5009,7 +5162,7 @@ SKIP:
     ) if $^O eq "MSWin32" || $< != 0;
 
     # #
-    #   Logger.t › Tests › Messenger › User
+    #   Logger › Tests › Messenger › User
     #   
     #   Look to see if the device running this test has one of the following
     #   users (in order):
@@ -5059,7 +5212,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $tests_user_msngr ) ? "$tests_user_msngr ($tests_uid_msngr:$tests_gid_msngr)" : "undef" ),
         ) .
@@ -5067,7 +5220,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Paths
+    #   Logger › Tests › Messenger › Paths
     #   
     #   Create unique test file paths using current process ID so
     #   that multiple test runs do not use the same Messenger log 
@@ -5083,7 +5236,7 @@ SKIP:
     my $tests_data_msngr    = "$tests_msg_msngr\n";
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             "symlink    = $tests_symlink_msngr\n" .
             "link       = $tests_link_msngr\n" .
@@ -5093,7 +5246,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Cleanup
+    #   Logger › Tests › Messenger › Cleanup
     #   
     #   Clean up / unlink any files left from an earlier test before
     #   starting.
@@ -5104,7 +5257,7 @@ SKIP:
     unlink( $tests_link_msngr );
 
     # #
-    #   Logger.t › Tests › Messenger › Parent Validation
+    #   Logger › Tests › Messenger › Parent Validation
     #   
     #   Verify the Messenger log is only allowed inside a trusted
     #   parent dir.
@@ -5128,7 +5281,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $parent_trusted_valid ) ? $parent_trusted_valid : "undef" ) . ", error = " . ( defined( $parent_trusted_err ) ? $parent_trusted_err : "None" ),
         ) .
@@ -5136,7 +5289,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Parent Validation › Rejected
+    #   Logger › Tests › Messenger › Parent Validation › Rejected
     #   
     #   Verify the Messenger log rejects an unsafe writable parent
     #   dir, such as /tmp
@@ -5160,7 +5313,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $parent_invalid ) ? $parent_invalid : "undef" ) . ", error = " . ( defined( $parent_err ) ? $parent_err : "None" ),
         ) .
@@ -5168,7 +5321,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Setup
+    #   Logger › Tests › Messenger › Setup
     #   
     #   Create / setup Messenger audit log with the expected
     #   owner, gid/uid, perms, and a single hard link.
@@ -5186,7 +5339,7 @@ SKIP:
     ok( $setup, "[Messenger] Log can be securely setup" );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $setup ) ? $setup : "undef" ) . ", error = " . ( defined( $setup_err ) ? $setup_err : "undef" ),
         ) .
@@ -5194,7 +5347,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Prepare › File Status
+    #   Logger › Tests › Messenger › Prepare › File Status
     #   
     #   Verify the setup Messenger log is a regular file, with 
     #   one hard link, the expected uid/gid, and chmod 0600 perms.
@@ -5219,31 +5372,31 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'UID',
             @msngr_log_status
                 ? $msngr_log_status[ 4 ]
                 : "undef",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'GID',
             @msngr_log_status
                 ? $msngr_log_status[ 5 ]
                 : "undef",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Mode',
             @msngr_log_status
                 ? sprintf( "%04o", $msngr_log_status[ 2 ] & 07777 )
                 : "undef",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Links found',
             @msngr_log_status
                 ? $msngr_log_status[ 3 ]
                 : "undef",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Links required',
             "$file_hardlinks_required",
         ) .
@@ -5251,7 +5404,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Identity
+    #   Logger › Tests › Messenger › Identity
     #   
     #   Root must NOT be allowed to use the non root Messenger append
     #   path.
@@ -5269,7 +5422,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $root_written ) ? $root_written : "undef" ) . ", error = " . ( defined( $root_err ) ? $root_err : "undef" ),
         ) .
@@ -5277,7 +5430,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Child
+    #   Logger › Tests › Messenger › Child
     #   
     #   Fork a child, change to the Messenger uid/gid, then test
     #   the same append path used after Messenger drops root.
@@ -5316,7 +5469,7 @@ SKIP:
     };
 
     # #
-    #   Logger.t › Tests › Messenger › Child › Embedded Newlines
+    #   Logger › Tests › Messenger › Child › Embedded Newlines
     #   
     #   make sure Messenger user can't append a log containing
     #   embedded newlines that could create multiple log entries.
@@ -5336,7 +5489,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $embedded_newline_rejected ) ? $embedded_newline_rejected : "undef" ),
         ) .
@@ -5344,7 +5497,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Child › logfile()
+    #   Logger › Tests › Messenger › Child › logfile()
     #   
     #   Make sure Messenger user can call logfile() after dropping
     #   root privileges and securely write to the Messenger log file.
@@ -5357,7 +5510,7 @@ SKIP:
     if ( !defined $msngr_logfile_pid )
     {
         ok( 0, "[Messenger] User can securely log through logfile()" );
-        note( _note_field( 'Result', "fork failed" ) . " \n\n" );
+        note( _field_note( 'Result', "fork failed" ) . " \n\n" );
     }
     elsif ( $msngr_logfile_pid == 0 )
     {
@@ -5392,7 +5545,7 @@ SKIP:
         );
 
         note(
-            _note_field(
+            _field_note(
                 'Result',
                 ( defined( $msngr_logfile_written ) ? $msngr_logfile_written : "undef" ),
             ) .
@@ -5401,7 +5554,7 @@ SKIP:
     }
 
     # #
-    #   Logger.t › Tests › Messenger › Written Data
+    #   Logger › Tests › Messenger › Written Data
     #   
     #   Read the Messenger log and verify logfile() wrote one
     #   complete and formatted record with log msg, status, and
@@ -5435,7 +5588,7 @@ SKIP:
     );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $msngr_log_data_valid ) ? $msngr_log_data_valid : "undef" ),
         ) .
@@ -5443,7 +5596,7 @@ SKIP:
     );
 
     # #
-    #   Logger.t › Tests › Messenger › Symlink
+    #   Logger › Tests › Messenger › Symlink
     #   
     #   Verify symlink can't be substituted for the expected
     #   Messenger log file.
@@ -5475,7 +5628,7 @@ SKIP:
     ok( $symlink_rejected, "[Messenger] Log rejects symlinks" );
 
     note(
-        _note_field(
+        _field_note(
             'Result',
             ( defined( $symlink_rejected ) ? $symlink_rejected : "undef" ) . ", error = " . ( defined( $symlink_err ) ? $symlink_err : "undef" ),
         ) .
@@ -5487,7 +5640,7 @@ SKIP:
 }
 
 # #
-#   Logger.t › Core › Summary (Output)
+#   Logger › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -5507,18 +5660,25 @@ SKIP:
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   Logger.t › Core › Text Colors
+#   Logger › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
@@ -5548,12 +5708,12 @@ my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
 note( $summary );
 
 # #
-#   Logger.t › Core › Log Retention
+#   Logger › Core › Log Retention
 # #
 
 my $out_retention = "$clr_orange" . "Log Retention$clr_end\n";
 $out_retention .= "   $clr_grey" . "Keep Test Logs:               " .
-    "$clr_blue" . ( TESTS_KEEP_LOGS ? "$C{greenl}Yes" : "$C{redl}No" ) . "$clr_end\n";
+    "$clr_blue" . ( TESTS_KEEP_LOGS ? "$clr_green" . "Yes" : "$clr_red" . "No" ) . "$clr_end\n";
 if ( !TESTS_KEEP_LOGS )
 {
     my $normal_deleted      = !-e $tests_log_normal     || unlink( $tests_log_normal );

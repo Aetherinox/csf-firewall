@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.22.2026
+#   @updated            12.23.2026
+#   @file               module_linefilter.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -127,7 +128,7 @@ use constant
     RUNTIME_MODULE    => "ConfigServer/LineFilter.pm",
     RUNTIME_INSTALLED => "/usr/local/csf/lib/ConfigServer/LineFilter.pm",
     RUNTIME_PACKAGE   => "ConfigServer::LineFilter",
-    RUNTIME_TEST      => "LineFilter.t",
+    RUNTIME_TEST      => "module_linefilter.t",
 };
 
 BEGIN
@@ -137,7 +138,7 @@ BEGIN
 }
 
 # #
-#   LineFilter.t › Modules › List
+#   LineFilter › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -181,10 +182,29 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   CSF modules add /usr/local/csf/lib to the front of the search
+    #   path. Skip that when testing the repo, or the installed modules
+    #   are tested instead.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   LineFilter.t › Modules › Load
+#   LineFilter › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -240,7 +260,7 @@ BEGIN
 }
 
 # #
-#   LineFilter.t › Core › Manually Load Modules
+#   LineFilter › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
@@ -250,12 +270,11 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   LineFilter.t › Core › Colors
+#   LineFilter › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -310,13 +329,88 @@ my %C =
 );
 
 # #
-#   LineFilter.t › Helpers › Note Field
+#   LineFilter › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   LineFilter › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   LineFilter › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -327,7 +421,7 @@ my %C =
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -344,7 +438,7 @@ sub _note_field
 }
 
 # #
-#   LineFilter.t › Helpers › Parsed Field
+#   LineFilter › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -355,8 +449,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -366,7 +460,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -377,7 +471,63 @@ sub _parsed_field
 }
 
 # #
-#   LineFilter.t › Helpers › Show Escapes
+#   LineFilter › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   LineFilter › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   LineFilter › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -405,7 +555,7 @@ sub _esc_show
 }
 
 # #
-#   LineFilter.t › Helpers › Run Sub
+#   LineFilter › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -442,7 +592,7 @@ sub _runsub
 }
 
 # #
-#   LineFilter.t › Core › Module List
+#   LineFilter › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -509,7 +659,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   LineFilter.t › Module › API
+#   LineFilter › Module › API
 #   
 #   Make sure module has all the subs and constants we need for
 #   tests.
@@ -528,13 +678,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -559,13 +709,13 @@ for my $constant_name (
     ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $const_ref_type",
         ) . "\n" .
@@ -574,7 +724,7 @@ for my $constant_name (
 }
 
 # #
-#   LineFilter.t › Tests › Proper Syntax
+#   LineFilter › Tests › Proper Syntax
 #   
 #   Valid inbound TCP rule parses the protocol, direction, dest port,
 #   and src ipv4 addr
@@ -591,7 +741,7 @@ Test::More::is( $rule->{dport}, "--dport 443", "dest port was parsed" );
 Test::More::is( $rule->{sip}, "-s 192.0.2.10", "src IPv4 addr was parsed" );
 
 # #
-#   LineFilter.t › Tests › UID owner without Dest IP (index 4)
+#   LineFilter › Tests › UID owner without Dest IP (index 4)
 #   
 #   Valid outbound TCP rule parses the UID owner at index 4, without
 #   needing a dest IP addr.
@@ -606,7 +756,7 @@ Test::More::is( $rule->{uid}, "--uid-owner 974", "UID owner at index 4 was parse
 Test::More::is( $rule->{dip}, undef, "UID owner rule has no dest IP" );
 
 # #
-#   LineFilter.t › Tests › GID owner (index 4)
+#   LineFilter › Tests › GID owner (index 4)
 #   
 #   Valid outbound TCP rule parses GID owner at index 4
 # #
@@ -619,7 +769,7 @@ Test::More::is( $err, undef, "valid GID owner rule has no err" );
 Test::More::is( $rule->{gid}, "--gid-owner 974", "GID owner at index 4 was parsed" );
 
 # #
-#   LineFilter.t › Tests › UID owner priority
+#   LineFilter › Tests › UID owner priority
 #   
 #   Valid UID owner rule takes priority over invalid dest IP addr,
 #   ignores the unused IP field
@@ -634,7 +784,7 @@ Test::More::is( $rule->{uid}, "--uid-owner 974", "owner remains selected" );
 Test::More::is( $rule->{dip}, undef, "unused invalid dest IP was not selected" );
 
 # #
-#   LineFilter.t › Tests › Bad Dest IP
+#   LineFilter › Tests › Bad Dest IP
 #   
 #   Rule with an invalid dest IP addr is rejected, and returns the
 #   right error.
@@ -648,7 +798,7 @@ Test::More::is( $rule, undef, "invalid dest IP returns no parsed rule" );
 Test::More::is( $err, "dest ip", "invalid dest IP reports its field" );
 
 # #
-#   LineFilter.t › Tests › Bad UID
+#   LineFilter › Tests › Bad UID
 #   
 #   Rule with an invalid UID owner is rejected, and the right error
 #   is returned.
@@ -662,7 +812,7 @@ Test::More::is( $rule, undef, "invalid UID owner returns no parsed rule" );
 Test::More::is( $err, "owner", "invalid UID owner reports its field" );
 
 # #
-#   LineFilter.t › Tests › Bad GID
+#   LineFilter › Tests › Bad GID
 #   
 #   Rule with an invalid GID owner is rejected, and returns the right
 #   error.
@@ -676,7 +826,7 @@ Test::More::is( $rule, undef, "invalid GID owner returns no parsed rule" );
 Test::More::is( $err, "owner", "invalid GID owner reports its field" );
 
 # #
-#   LineFilter.t › Tests › Port Out Of Range
+#   LineFilter › Tests › Port Out Of Range
 #   
 #   Rule with an out of range dest port is rejected, and returns the
 #   right error.
@@ -690,7 +840,7 @@ Test::More::is( $rule, undef, "invalid port returns no parsed rule" );
 Test::More::is( $err, "port", "invalid port reports its field" );
 
 # #
-#   LineFilter.t › Tests › Invalid Input
+#   LineFilter › Tests › Invalid Input
 #   
 #   Undef, empty, and ref inputs rejected, returns correct error for
 #   each type.
@@ -712,7 +862,7 @@ Test::More::is( $rule, undef, "ref input returns no parsed rule" );
 Test::More::is( $err, "rule", "ref input reports the rule field" );
 
 # #
-#   LineFilter.t › Tests › Normalize / Uppercase / Line Endings
+#   LineFilter › Tests › Normalize / Uppercase / Line Endings
 #   
 #   Uppercase rules normalized to lowercase, and remove trailing line
 #   endings without errors.
@@ -730,7 +880,7 @@ Test::More::is(
 );
 
 # #
-#   LineFilter.t › Tests › Legacy Colon Separated Format
+#   LineFilter › Tests › Legacy Colon Separated Format
 #   
 #   Process legacy colon separated rules, which convert to pipe
 #   separated fields, and src ipv4 addr is parsed without errors.
@@ -749,7 +899,7 @@ Test::More::is(
 Test::More::is( $rule->{sip}, "-s 192.0.2.10", "colon separated src IP was parsed" );
 
 # #
-#   LineFilter.t › Tests › Parse UDP
+#   LineFilter › Tests › Parse UDP
 #   
 #   Valid outbound UDP rule correctly parses protocol, direction, 
 #   dest port, and dest ipv4 without errors.
@@ -770,7 +920,7 @@ Test::More::is(
 );
 
 # #
-#   LineFilter.t › Tests › Parse ICMP
+#   LineFilter › Tests › Parse ICMP
 #   
 #   Valid inbound ICMP rule parses protocol, converts dest port field
 #   to ICMP type without errors.
@@ -785,7 +935,7 @@ Test::More::is( $rule->{protocol}, "-p icmp", "ICMP protocol was parsed" );
 Test::More::is( $rule->{dport}, "--icmp-type 8", "ICMP type was parsed" );
 
 # #
-#   LineFilter.t › Tests › Parse Multiport
+#   LineFilter › Tests › Parse Multiport
 #   
 #   Valid TCP multiport rule parses multiple dest ports, generates
 #   expected multiport expression.
@@ -803,7 +953,7 @@ Test::More::is(
 );
 
 # #
-#   LineFilter.t › Tests › Parse Src Ports
+#   LineFilter › Tests › Parse Src Ports
 #   
 #   Valid outbound TCP rule parses the src port range and dest ipv4
 #   addr without errors.
@@ -826,7 +976,7 @@ Test::More::is(
 );
 
 # #
-#   LineFilter.t › Tests › Parse IPv6
+#   LineFilter › Tests › Parse IPv6
 #   
 #   Valid inbound TCP rule parses src ipv6 addr, identifies the
 #   addr family as ipv6 without errors.
@@ -841,7 +991,7 @@ Test::More::is( $rule->{iptype}, 6, "IPv6 addr reports addr family 6" );
 Test::More::is( $rule->{sip}, "-s 2001:db8::10", "src ipv6 addr was parsed" );
 
 # #
-#   LineFilter.t › Tests › Reject Invalid Src IP
+#   LineFilter › Tests › Reject Invalid Src IP
 #   
 #   Rule which has an invalid src IP is rejected, the right error
 #   is returned.
@@ -855,7 +1005,7 @@ Test::More::is( $rule, undef, "invalid src IP returns no parsed rule" );
 Test::More::is( $err, "src ip", "invalid src IP reports its field" );
 
 # #
-#   LineFilter.t › Tests › Reject Empty UID Fields
+#   LineFilter › Tests › Reject Empty UID Fields
 #   
 #   Rule with an empty UID owner field is rejected, correct error is
 #   returned.
@@ -869,7 +1019,7 @@ Test::More::is( $rule, undef, "empty UID owner returns no parsed rule" );
 Test::More::is( $err, "owner", "empty UID owner reports its field" );
 
 # #
-#   LineFilter.t › Tests › Reject Empty GID Fields
+#   LineFilter › Tests › Reject Empty GID Fields
 #   
 #   Rule with an empty GID owner field is rejected, correct error is
 #   returned.
@@ -883,7 +1033,7 @@ Test::More::is( $rule, undef, "empty GID owner returns no parsed rule" );
 Test::More::is( $err, "owner", "empty GID owner reports its field" );
 
 # #
-#   LineFilter.t › Tests › Owner Validation before IP
+#   LineFilter › Tests › Owner Validation before IP
 #   
 #   Owner validation takes priority over IP validation, reports the
 #   invalid owner when both fields are invalid.
@@ -901,7 +1051,7 @@ Test::More::is(
 );
 
 # #
-#   LineFilter.t › Tests › Parse Independent Rules
+#   LineFilter › Tests › Parse Independent Rules
 #   
 #   UID and GID values from previous processed rules are not carried
 #   over to the next rule.
@@ -916,7 +1066,7 @@ Test::More::is( $rule->{uid}, undef, "UID state did not leak from an earlier rul
 Test::More::is( $rule->{gid}, undef, "GID state did not leak from an earlier rule" );
 
 # #
-#   LineFilter.t › Core › Summary (Output)
+#   LineFilter › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -936,18 +1086,25 @@ Test::More::is( $rule->{gid}, undef, "GID state did not leak from an earlier rul
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   LineFilter.t › Core › Text Colors
+#   LineFilter › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .

@@ -531,6 +531,34 @@ sub _field_show
 }
 
 # #
+#   Sanity › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
 #   Sanity › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not

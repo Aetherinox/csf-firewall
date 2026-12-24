@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.07.2026
+#   @updated            12.23.2026
+#   @file               module_debuglocal.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -158,7 +159,7 @@ use constant
     RUNTIME_MODULE     => "ConfigServer/DebugLocal.pm",
     RUNTIME_INSTALLED  => "/usr/local/csf/lib/ConfigServer/DebugLocal.pm",
     RUNTIME_PACKAGE    => "ConfigServer::DebugLocal",
-    RUNTIME_TEST       => "DebugLocal.t",
+    RUNTIME_TEST       => "module_debuglocal.t",
     TESTS_OUT_CHAR_MAX => 16 * 1024,
     TESTS_ITEM_MAX     => 256,
     TESTS_SECRET       => 'debuglocal-test-secret-974',
@@ -173,7 +174,7 @@ BEGIN
 }
 
 # #
-#   DebugLocal.t › Modules › List
+#   DebugLocal › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -220,10 +221,31 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   Test the csf files within this repo (source files), not the
+    #   csf files installed on the server.
+    #   
+    #   Every csf module tells perl to look in /usr/local/csf/lib
+    #   first. This makes perl ignore that folder.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   DebugLocal.t › Modules › Load
+#   DebugLocal › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -279,7 +301,7 @@ BEGIN
 }
 
 # #
-#   DebugLocal.t › Core › Manually Load Modules
+#   DebugLocal › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
@@ -290,7 +312,7 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   DebugLocal.t › Core › Child Setup
+#   DebugLocal › Core › Child Setup
 #   
 #   Run debug and redact checks in a child process before main
 #   tests are started. Save child's output to a test file, then
@@ -361,12 +383,11 @@ BEGIN
 }
 
 # #
-#   DebugLocal.t › Core › Colors
+#   DebugLocal › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -421,6 +442,81 @@ my %C =
 );
 
 # #
+#   DebugLocal › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   DebugLocal › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
 #	Declare › Status › Labels
 #   
 #   Map log statuses to their display string. Specifying a status in
@@ -469,13 +565,13 @@ my %STATUS_CLR =
 );
 
 # #
-#   DebugLocal.t › Helpers › Note Field
+#   DebugLocal › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -486,7 +582,7 @@ my %STATUS_CLR =
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -503,7 +599,7 @@ sub _note_field
 }
 
 # #
-#   DebugLocal.t › Helpers › Parsed Field
+#   DebugLocal › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -514,8 +610,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -525,7 +621,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -536,7 +632,63 @@ sub _parsed_field
 }
 
 # #
-#   DebugLocal.t › Helpers › Show Escapes
+#   DebugLocal › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   DebugLocal › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   DebugLocal › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -564,7 +716,7 @@ sub _esc_show
 }
 
 # #
-#   DebugLocal.t › Helpers › Run Sub
+#   DebugLocal › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -601,7 +753,7 @@ sub _runsub
 }
 
 # #
-#   DebugLocal.t › Helpers › Utf8 Bytes
+#   DebugLocal › Helpers › Utf8 Bytes
 #   
 #   Convert decoded text to utf8 bytes for byte comparisons.
 #   
@@ -620,7 +772,7 @@ sub _utf8_bytes
 }
 
 # #
-#   DebugLocal.t › Helpers › Child Debug Level
+#   DebugLocal › Helpers › Child Debug Level
 #   
 #   Load ConfigServer::DebugLocal in a separate process with one assigned
 #   DEBUG level, get STDERR and child's exit status.
@@ -670,7 +822,7 @@ sub _run_debug_level
         UNLINK  => 0,
     );
 
-  # warn( "[DebugLocal.t] \$output_path: $output_path \n" );
+  # warn( "[DebugLocal] \$output_path: $output_path \n" );
 
     close( $output_fh );
 
@@ -695,7 +847,7 @@ sub _run_debug_level
     my $res             = system( $^X, $test_file );
     my $ch_exit_status  = $res == -1 ? 255 : $res >> 8;
 
-    # warn( "[DebugLocal.t] \$ch_exit_status: $ch_exit_status \n" );
+    # warn( "[DebugLocal] \$ch_exit_status: $ch_exit_status \n" );
 
     # #
     #   @vars       $read_fh            GLOB
@@ -718,7 +870,7 @@ sub _run_debug_level
 }
 
 # #
-#   DebugLocal.t › Helpers › Error State
+#   DebugLocal › Helpers › Error State
 #   
 #   Set perl error state vals, run callback, return the values
 #   from before and after the callback to compare.
@@ -757,7 +909,7 @@ sub _err_states
 }
 
 # #
-#   DebugLocal.t › Core › Register Secrets
+#   DebugLocal › Core › Register Secrets
 #   
 #   Register one known secret used by log(), log_singleize(), and dump().
 #   
@@ -783,7 +935,7 @@ my $secret_is_registered;
 ok( $secret_is_registered, 'Successfully registered secret for debug tests' );
 
 # #
-#   DebugLocal.t › Core › Module List
+#   DebugLocal › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -850,7 +1002,81 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   DebugLocal.t › Tests › Debug Levels › 0 - 5
+#   DebugLocal › Module › API
+#   
+#   Make sure module has all the subs and constants we need for
+#   tests.
+# #
+
+for my $sub_name (
+    qw(
+        log
+        log_capture
+        log_flatten
+        log_singleize
+        dump
+        _ansi_clean
+        _text_escape_dump
+        _text_terminal_clean
+        _text_truncate
+        _text_utf8_decode
+    )
+)
+{
+    my $sub_ref             = ConfigServer::DebugLocal->can( $sub_name );
+    my $sub_available       = defined( $sub_ref ) ? 'Yes' : 'No';
+    my $sub_ref_type        = ref( $sub_ref ) ne '' ? ref( $sub_ref ) : 'None';
+
+    ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
+
+    note(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
+            'Available',
+            "Expect:    Yes\nActual:    $sub_available",
+        ) . "\n" .
+        _field_note(
+            'Reference',
+            "Expect:    CODE\nActual:    $sub_ref_type",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
+#   Might be blank if this package does not have exported consts.
+# #
+
+for my $constant_name (
+    qw(
+
+    )
+)
+{
+    my $const_ref           = ConfigServer::DebugLocal->can( $constant_name );
+    my $const_available     = defined( $const_ref ) ? 'Yes' : 'No';
+    my $const_ref_type      = ref( $const_ref ) ne '' ? ref( $const_ref ) : 'None';
+
+    ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
+
+    note(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
+            'Available',
+            "Expect:    Yes\nActual:    $const_available",
+        ) . "\n" .
+        _field_note(
+            'Reference',
+            "Expect:    CODE\nActual:    $const_ref_type",
+        ) . "\n" .
+        " \n\n"
+    );
+}
+
+# #
+#   DebugLocal › Tests › Debug Levels › 0 - 5
 #   
 #   Each child process loads the module using const DEBUG value.
 #   Values 0-4 print messages at or below that level and redact secrets.
@@ -871,16 +1097,16 @@ for my $debug_level ( 0 .. 5 )
     my ( $ch_exit_status, $stderr ) = _run_debug_level( $debug_level );
     my $out                         = ConfigServer::DebugLocal::_ansi_clean( $stderr );
 
-    # warn( "[DebugLocal.t] \$out: $out \n" );
+    # warn( "[DebugLocal] \$out: $out \n" );
 
     is( $ch_exit_status, 0, "DEBUG=$debug_level child process exits successfully" );
 
     note(
-        _note_field(
+        _field_note(
             'Input',
             "DEBUG=$debug_level child process",
         ) . "\n" .
-        _note_field( 'Result', "exit status $ch_exit_status" ) .
+        _field_note( 'Result', "exit status $ch_exit_status" ) .
         " \n\n"
     );
 
@@ -914,8 +1140,8 @@ for my $debug_level ( 0 .. 5 )
         }
 
         note(
-            _note_field( 'Input', "DEBUG=$debug_level, TEST_LEVEL=$msg_level" ) . "\n" .
-            _note_field( 'Result',
+            _field_note( 'Input', "DEBUG=$debug_level, TEST_LEVEL=$msg_level" ) . "\n" .
+            _field_note( 'Result',
                 defined( $msg_result )
                     ? $msg_result
                     : "suppressed",
@@ -938,7 +1164,7 @@ for my $debug_level ( 0 .. 5 )
     my ( $singleize_secret_res )    = $out =~ /DEBUG_SINGLEIZE_OUTPUT_([^\r\n]*)/;
     my ( $dump_secret_res )         = $out =~ /DEBUG_DUMP_OUTPUT_([^\r\n]*)/;
 
-    # warn( "[DebugLocal.t] \$out: $out \n" );
+    # warn( "[DebugLocal] \$out: $out \n" );
 
     # #
     #   DEBUG = 5 (Show Secrets)
@@ -953,9 +1179,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', TESTS_SECRET ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', TESTS_SECRET ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $secret_secret_res )
                     ? $secret_secret_res
@@ -971,9 +1197,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', 'no redaction marker' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', 'no redaction marker' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $secret_secret_res )
                     ? $secret_secret_res
@@ -989,12 +1215,12 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note(
                 'Expected',
                 'secret_name=' . TESTS_SECRET,
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result',
                 defined( $singleize_secret_res )
                     ? $singleize_secret_res
@@ -1010,9 +1236,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', 'no redaction marker' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', 'no redaction marker' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $singleize_secret_res )
                     ? $singleize_secret_res
@@ -1028,9 +1254,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', 'secret remains visible' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', 'secret remains visible' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $dump_secret_res )
                     ? $dump_secret_res
@@ -1046,9 +1272,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', 'no redaction marker' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', 'no redaction marker' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $dump_secret_res )
                     ? $dump_secret_res
@@ -1071,12 +1297,12 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note(
                 'Expected',
                 'Raw secret not leaked in result',
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result',
                 defined( $secret_secret_res )
                     ? $secret_secret_res
@@ -1092,9 +1318,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', '[REDACTED]' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', '[REDACTED]' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $secret_secret_res )
                     ? $secret_secret_res
@@ -1110,12 +1336,12 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note(
                 'Expected',
                 'Raw secret not leaked in result',
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result',
                 defined( $singleize_secret_res )
                     ? $singleize_secret_res
@@ -1131,12 +1357,12 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note(
                 'Expected',
                 'secret_name=[REDACTED]',
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result',
                 defined( $singleize_secret_res )
                     ? $singleize_secret_res
@@ -1152,13 +1378,13 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Dev', $out ) . "\n\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Dev', $out ) . "\n\n" .
+            _field_note(
                 'Expected',
                 'Raw secret not leaked in result',
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result',
                 defined( $dump_secret_res )
                     ? $dump_secret_res
@@ -1174,9 +1400,9 @@ for my $debug_level ( 0 .. 5 )
         );
 
         note(
-            _note_field( 'Input', TESTS_SECRET ) . "\n" .
-            _note_field( 'Expected', 'contains [REDACTED]' ) . "\n" .
-            _note_field(
+            _field_note( 'Input', TESTS_SECRET ) . "\n" .
+            _field_note( 'Expected', 'contains [REDACTED]' ) . "\n" .
+            _field_note(
                 'Result',
                 defined( $dump_secret_res )
                     ? $dump_secret_res
@@ -1188,7 +1414,7 @@ for my $debug_level ( 0 .. 5 )
 }
 
 # #
-#   DebugLocal.t › Tests › Invalid Input
+#   DebugLocal › Tests › Invalid Input
 #   
 #   All of these should return blank; provided bad/invalid values.
 #   
@@ -1206,9 +1432,9 @@ my $log_out = ConfigServer::DebugLocal::log_capture(
 is( $log_out, '', 'Debug level missing' );
 
 note(
-    _note_field( 'Input', 'DEBUG=undef, message=bad log' ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'DEBUG=undef, message=bad log' ) . "\n" .
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $log_out eq '' ? 'empty output' : $log_out,
     ) .
@@ -1223,9 +1449,9 @@ $log_out = ConfigServer::DebugLocal::log_capture(
 is( $log_out, '', 'Debug level ref ignored' );
 
 note(
-    _note_field( 'Input', 'DEBUG=ARRAY ref, message=bad log' ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'DEBUG=ARRAY ref, message=bad log' ) . "\n" .
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $log_out eq '' ? 'empty output' : $log_out,
     ) .
@@ -1240,9 +1466,9 @@ $log_out = ConfigServer::DebugLocal::log_capture(
 is( $log_out, '', 'Debug level invalid is ignored' );
 
 note(
-    _note_field( 'Input', 'DEBUG=invalid, message=bad log' ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'DEBUG=invalid, message=bad log' ) . "\n" .
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $log_out eq '' ? 'empty output' : $log_out,
     ) .
@@ -1256,12 +1482,12 @@ $log_out = ConfigServer::DebugLocal::log_capture(
 is( $log_out, '', 'Debug msg missing is ignored' );
 
 note(
-    _note_field(
+    _field_note(
         'Input',
         'DEBUG=' . TESTS_DEBUG_LEVEL . ', message=',
     ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $log_out eq '' ? 'empty output' : $log_out,
     ) .
@@ -1276,12 +1502,12 @@ $log_out = ConfigServer::DebugLocal::log_capture(
 is( $log_out, '', 'Debug level above DEBUG const is suppressed' );
 
 note(
-    _note_field(
+    _field_note(
         'Input',
         'DEBUG=' . ( TESTS_DEBUG_LEVEL + 1 ) . ', message=hidden',
     ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $log_out eq '' ? 'empty output' : $log_out,
     ) .
@@ -1289,7 +1515,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › Single Message
+#   DebugLocal › Tests › Single Message
 #   
 #   Capture one debug msg, remove ansi colors. Verify the output
 #   has debug level.
@@ -1315,30 +1541,31 @@ $msg_single_note    =~ s/\r/\\r/g;
 $msg_single_note    =~ s/\n/\\n/g;
 
 note(
-    _note_field( 'Input', 'Single debug message' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'Single debug message' ) . "\n" .
+    _field_note(
         'Expected',
         '[2], [info], and single debug message',
     ) . "\n" .
-    _note_field( 'Result', $msg_single_note ) .
+    _field_note( 'Result', $msg_single_note ) .
     " \n\n"
 );
 
 # #
-#   DebugLocal.t › Tests › Status › Mapping
+#   DebugLocal › Tests › Status › Mapping
 #   
 #   Verify str and int status values change to expected label
 #   which is shown in the debug output.
 #   
 #   @note       These tests are different from the status tests in
-#               Logger.t.
+#               module_logger.t.
 #   
-#               >   DebugLocal.t checks the status displayed in captured
-#                   terminal output after ansi colors are removed.
+#               >   module_debuglocal.t checks the status displayed
+#                   in captured terminal output after ansi colors are
+#                   removed.
 #   
-#               X   Logger.t checks the returned status and plain log
-#                   file line, and confirms ansi colors are not
-#                   included.
+#               X   module_logger.t checks the returned status and
+#                   plain log file line, and confirms ansi colors are
+#                   not included.
 #   
 #   @note       No ansi color in output
 #   
@@ -1376,10 +1603,10 @@ for my $status ( qw( fail ok warn abort info ), 0 .. 4 )
         if !defined( $actual );
 
     note(
-        _note_field( 'Log', $log ) . "\n" .
-        _note_field( 'Status', $status ) . "\n" .
-        _note_field( 'Expected', "[$expected] $msg" ) . "\n" .
-        _note_field(
+        _field_note( 'Log', $log ) . "\n" .
+        _field_note( 'Status', $status ) . "\n" .
+        _field_note( 'Expected', "[$expected] $msg" ) . "\n" .
+        _field_note(
             'Result',
             $actual eq "not found" ? $actual : "[$actual] $msg"
         ) .
@@ -1388,7 +1615,7 @@ for my $status ( qw( fail ok warn abort info ), 0 .. 4 )
 }
 
 # #
-#   DebugLocal.t › Tests › Status › Color
+#   DebugLocal › Tests › Status › Color
 #   
 #   Verify each status uses expected ansi color.
 #   
@@ -1396,13 +1623,14 @@ for my $status ( qw( fail ok warn abort info ), 0 .. 4 )
 #   included in Debug output.
 #   
 #   @note       These tests are different from the status tests in
-#               Logger.t.
+#               module_logger.t.
 #   
-#               >   DebugLocal.t verifies that terminal output includes the
-#                   correct ansi color for each status.
+#               >   module_debuglocal.t verifies that terminal output
+#                   includes the correct ansi color for each status.
 #   
-#               X   Logger.t verifies the status written to a log file
-#                   and confirms that the ansi colors are not included.
+#               X   module_logger.t verifies the status written to a
+#                   log file and confirms that the ansi colors are
+#                   not included.
 #   
 #   @vars       $status         ok                          (No ansi color)
 #               $expected       [fail]                      (Includes ansi color)
@@ -1435,16 +1663,16 @@ for my $status ( qw( fail ok warn abort info ) )
     $actual     =~ s/\e/\\e/g;
 
     note(
-        _note_field( 'Log', $log ) . "\n" .
-        _note_field( 'Status', $status ) . "\n" .
-        _note_field( 'Expected', $expected ) . "\n" .
-        _note_field( 'Result', $actual ) .
+        _field_note( 'Log', $log ) . "\n" .
+        _field_note( 'Status', $status ) . "\n" .
+        _field_note( 'Expected', $expected ) . "\n" .
+        _field_note( 'Result', $actual ) .
         " \n\n"
     );
 }
 
 # #
-#   DebugLocal.t › Tests › Grouped Values
+#   DebugLocal › Tests › Grouped Values
 #   
 #   Tests key/value group prints.
 #   
@@ -1481,9 +1709,9 @@ my $tests_grouped = ConfigServer::DebugLocal::_ansi_clean(
 like( $tests_grouped, qr/GROUP/, 'Grouped: output has GROUP label' );
 
 note(
-    _note_field( 'Input', ConfigServer::DebugLocal::log_flatten( $tests_grouped ) ) . "\n" .
-    _note_field( 'Expected', 'GROUP' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', ConfigServer::DebugLocal::log_flatten( $tests_grouped ) ) . "\n" .
+    _field_note( 'Expected', 'GROUP' ) . "\n" .
+    _field_note(
         'Result',
         $tests_grouped =~ /GROUP/
             ? 'GROUP'
@@ -1495,9 +1723,9 @@ note(
 like( $tests_grouped, qr/label1:\s+value1/, 'Grouped: output has first pair' );
 
 note(
-    _note_field( 'Input', 'label1 => value1' ) . "\n" .
-    _note_field( 'Expected', 'label1: value1' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'label1 => value1' ) . "\n" .
+    _field_note( 'Expected', 'label1: value1' ) . "\n" .
+    _field_note(
         'Result',
         $tests_grouped =~ /label1:\s+value1/
             ? 'label1: value1'
@@ -1509,9 +1737,9 @@ note(
 like( $tests_grouped, qr/label2:\s+value2/, 'Grouped: output has second pair' );
 
 note(
-    _note_field( 'Input', 'label2 => value2' ) . "\n" .
-    _note_field( 'Expected', 'label2: value2' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'label2 => value2' ) . "\n" .
+    _field_note( 'Expected', 'label2: value2' ) . "\n" .
+    _field_note(
         'Result',
         $tests_grouped =~ /label2:\s+value2/
             ? 'label2: value2'
@@ -1523,9 +1751,9 @@ note(
 like( $tests_grouped, qr/CONSTANTS:/, 'Grouped: output has const section' );
 
 note(
-    _note_field( 'Input', 'CONST_LABEL1 => const_value1' ) . "\n" .
-    _note_field( 'Expected', 'CONSTANTS:' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'CONST_LABEL1 => const_value1' ) . "\n" .
+    _field_note( 'Expected', 'CONSTANTS:' ) . "\n" .
+    _field_note(
         'Result',
         $tests_grouped =~ /CONSTANTS:/
             ? 'CONSTANTS:'
@@ -1541,9 +1769,9 @@ like(
 );
 
 note(
-    _note_field( 'Input', 'CONST_LABEL1 => const_value1' ) . "\n" .
-    _note_field( 'Expected', 'CONST_LABEL1: const_value1' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'CONST_LABEL1 => const_value1' ) . "\n" .
+    _field_note( 'Expected', 'CONST_LABEL1: const_value1' ) . "\n" .
+    _field_note(
         'Result',
         $tests_grouped =~ /CONST_LABEL1:\s+const_value1/
             ? 'CONST_LABEL1: const_value1'
@@ -1553,7 +1781,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › Singleize
+#   DebugLocal › Tests › Singleize
 #   
 #   Make sure DebugLocal::log() output using grouped key/value is
 #   compressed to a single line with commas between fields.
@@ -1598,9 +1826,9 @@ is(
 );
 
 note(
-    _note_field( 'Input', 'Grouped output with line breaks' ) . "\n" .
-    _note_field( 'Expected', $singleize_expected ) . "\n" .
-    _note_field( 'Result', $singleize_out ) .
+    _field_note( 'Input', 'Grouped output with line breaks' ) . "\n" .
+    _field_note( 'Expected', $singleize_expected ) . "\n" .
+    _field_note( 'Result', $singleize_out ) .
     " \n\n"
 );
 
@@ -1611,9 +1839,9 @@ is(
 );
 
 note(
-    _note_field( 'Input', 'undef' ) . "\n" .
-    _note_field( 'Expected', 'undef' ) . "\n" .
-    _note_field( 'Result', 'undef' ) .
+    _field_note( 'Input', 'undef' ) . "\n" .
+    _field_note( 'Expected', 'undef' ) . "\n" .
+    _field_note( 'Result', 'undef' ) .
     " \n\n"
 );
 
@@ -1624,9 +1852,9 @@ is(
 );
 
 note(
-    _note_field( 'Input', 'ARRAY ref' ) . "\n" .
-    _note_field( 'Expected', 'ARRAY' ) . "\n" .
-    _note_field( 'Result', 'ARRAY' ) .
+    _field_note( 'Input', 'ARRAY ref' ) . "\n" .
+    _field_note( 'Expected', 'ARRAY' ) . "\n" .
+    _field_note( 'Result', 'ARRAY' ) .
     " \n\n"
 );
 
@@ -1637,9 +1865,9 @@ is(
 );
 
 note(
-    _note_field( 'Input', 'blank lines' ) . "\n" .
-    _note_field( 'Expected', 'empty output' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'blank lines' ) . "\n" .
+    _field_note( 'Expected', 'empty output' ) . "\n" .
+    _field_note(
         'Result',
         $singleize_empty eq '' ? 'empty output' : $singleize_empty,
     ) .
@@ -1647,7 +1875,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › Secret Redaction (Single)
+#   DebugLocal › Tests › Secret Redaction (Single)
 #   
 #   Make sure a single msg removes a secret and adds the
 #   redaction marker
@@ -1678,8 +1906,8 @@ like(
 );
 
 note(
-    _note_field( 'Input', TESTS_SECRET ) . "\n" .
-    _note_field(
+    _field_note( 'Input', TESTS_SECRET ) . "\n" .
+    _field_note(
         'Result',
         defined( $secret_single_res )
             ? $secret_single_res
@@ -1689,7 +1917,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › Secret Redaction (Group)
+#   DebugLocal › Tests › Secret Redaction (Group)
 #   
 #   Make sure a grouped value removes secrets and replace secrets 
 #   with redaction marker.
@@ -1720,8 +1948,8 @@ like(
 );
 
 note(
-    _note_field( 'Input', TESTS_SECRET ) . "\n" .
-    _note_field(
+    _field_note( 'Input', TESTS_SECRET ) . "\n" .
+    _field_note(
         'Result',
         defined( $secret_group_res )
             ? $secret_group_res
@@ -1731,7 +1959,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › Redaction Failure
+#   DebugLocal › Tests › Redaction Failure
 #   
 #   Make sure log output stops when redaction fails, or returns a 
 #   ref
@@ -1756,9 +1984,9 @@ note(
     );
 
     note(
-        _note_field( 'Input', 'must not print' ) . "\n" .
-        _note_field( 'Redaction', 'forced exception' ) . "\n" .
-        _note_field(
+        _field_note( 'Input', 'must not print' ) . "\n" .
+        _field_note( 'Redaction', 'forced exception' ) . "\n" .
+        _field_note(
             'Result',
             $redaction_exception_output eq ''
                 ? "empty haaa $redaction_exception_output"
@@ -1788,9 +2016,9 @@ note(
     );
 
     note(
-        _note_field( 'Input', 'must not print' ) . "\n" .
-        _note_field( 'Redaction', 'ARRAY ref' ) . "\n" .
-        _note_field(
+        _field_note( 'Input', 'must not print' ) . "\n" .
+        _field_note( 'Redaction', 'ARRAY ref' ) . "\n" .
+        _field_note(
             'Result',
             $redaction_ref_output eq ''
                 ? "empty output"
@@ -1801,7 +2029,7 @@ note(
 }
 
 # #
-#   DebugLocal.t › Tests › Redaction Recursion
+#   DebugLocal › Tests › Redaction Recursion
 #   
 #   Make sure outter msg prints while nested log started during
 #   redaction does not show.
@@ -1839,13 +2067,13 @@ note(
     );
 
     note(
-        _note_field(
+        _field_note(
             'Outer',
             $out =~ /outer redaction message/
                 ? "printed"
                 : "not found",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Nested',
             $out =~ /nested redaction message/
                 ? "printed"
@@ -1856,7 +2084,7 @@ note(
 }
 
 # #
-#   DebugLocal.t › Tests › Warning Recursion
+#   DebugLocal › Tests › Warning Recursion
 #   
 #   @vars       $warn_recursion         [2]main:1097 [info] => outer warning message
 #                                           No clr
@@ -1890,7 +2118,7 @@ unlike(
 );
 
 # #
-#   DebugLocal.t › Tests › Terminal Controls
+#   DebugLocal › Tests › Terminal Controls
 # #
 
 my $control_out = ConfigServer::DebugLocal::log_capture(
@@ -1920,7 +2148,7 @@ like(
 );
 
 # #
-#   DebugLocal.t › Tests › Item / Output Limits
+#   DebugLocal › Tests › Item / Output Limits
 #   
 #   Iterate TESTS_ITEM_MAX (256) + 20 extra to ensure limit is 
 #   reached.
@@ -1969,7 +2197,7 @@ like(
 );
 
 # #
-#   DebugLocal.t › Tests › Utf8 › Decode
+#   DebugLocal › Tests › Utf8 › Decode
 #   
 #   Use euro char for test since it is a multiple byte utf8 char,
 #   and confirms decoder works.
@@ -2024,7 +2252,7 @@ is(
 );
 
 # #
-#   DebugLocal.t › Tests › Utf8 › Truncate
+#   DebugLocal › Tests › Utf8 › Truncate
 #   
 #   Long utf8 text is shortend without splitting multibyte char,
 #   include truncation marker.
@@ -2067,7 +2295,7 @@ ok( $utf8_truncate_ok, 'Truncation does not split a multi-byte utf8 char' );
 like( $utf8_truncated, qr/ \[\.\.\.\] /, 'Truncated utf8 contains truncation marker' );
 
 # #
-#   DebugLocal.t › Tests › Utf8 › Mixed
+#   DebugLocal › Tests › Utf8 › Mixed
 #   
 #   Make sure text and utf8 bytes can be used together without 
 #   changing or encoding either value more than once.
@@ -2106,7 +2334,7 @@ unlike(
 );
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Formatting
+#   DebugLocal › Tests › log_singleize() › Formatting
 #   
 #   log_singleize() should format options properly, reject empty / bad / 
 #   invalid / oversized lists.
@@ -2204,7 +2432,7 @@ is(
 );
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Redaction / Limits
+#   DebugLocal › Tests › log_singleize() › Redaction / Limits
 #   
 #   Make sure registered secret is redacted.
 #   
@@ -2231,8 +2459,8 @@ like(
 );
 
 note(
-    _note_field( 'Input', TESTS_SECRET ) . "\n" .
-    _note_field(
+    _field_note( 'Input', TESTS_SECRET ) . "\n" .
+    _field_note(
         'Result',
         defined( $singleize_secret_res )
             ? $singleize_secret_res
@@ -2267,8 +2495,8 @@ like(
 my ( $singleize_secret_uid_res ) = $singleize_secret_uid =~ /\Auid=([^\r\n]*)\z/;
 
 note(
-    _note_field( 'Input', 'uid=974' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'uid=974' ) . "\n" .
+    _field_note(
         'Result',
         defined( $singleize_secret_uid_res )
             ? $singleize_secret_uid_res
@@ -2278,7 +2506,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Oversized Field
+#   DebugLocal › Tests › log_singleize() › Oversized Field
 #   
 #   Make sure a field that exceeds the size limit is replaced.
 #   
@@ -2295,7 +2523,7 @@ is(
 );
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Complete Output Limit
+#   DebugLocal › Tests › log_singleize() › Complete Output Limit
 #   
 #   Make sure the complete output stays within the max allowed size.
 #   
@@ -2337,7 +2565,7 @@ cmp_ok(
 );
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Redaction Active
+#   DebugLocal › Tests › log_singleize() › Redaction Active
 #   
 #   Make sure log_singleize() stops when redaction already running.
 # #
@@ -2353,7 +2581,7 @@ cmp_ok(
 }
 
 # #
-#   DebugLocal.t › Tests › log_singleize() › Redaction Failure
+#   DebugLocal › Tests › log_singleize() › Redaction Failure
 #   
 #   Make sure log_singleize() reports when redaction fails.
 # #
@@ -2373,7 +2601,7 @@ cmp_ok(
 }
 
 # #
-#   DebugLocal.t › Tests › dump() › Scalars and Refs
+#   DebugLocal › Tests › dump() › Scalars and Refs
 #   
 #   dump() should format undef values, nums, text, and scalar refs.
 #   
@@ -2425,7 +2653,7 @@ like(
 );
 
 # #
-#   DebugLocal.t › Tests › dump() › Arrays and Hashes
+#   DebugLocal › Tests › dump() › Arrays and Hashes
 #   
 #   dump() should format empty, populated, and nested arrays and
 #   hashes. 
@@ -2497,7 +2725,7 @@ like(
 );
 
 # #
-#   DebugLocal.t › Tests › dump() › Objects
+#   DebugLocal › Tests › dump() › Objects
 #
 #   Create test obj, show as object, display all values,
 #   and include class name, similar to Data::Dumper.
@@ -2552,7 +2780,7 @@ like(
 );
 
 # #
-#   DebugLocal.t › Tests › dump() › File Handles
+#   DebugLocal › Tests › dump() › File Handles
 #   
 #   Create temp file, pass open file handle to dump().
 #   
@@ -2606,7 +2834,7 @@ like(
 close( $dump_handle );
 
 # #
-#   DebugLocal.t › Tests › dump() › Escapes
+#   DebugLocal › Tests › dump() › Escapes
 #   
 #   Hidden / special chars should be changed into readable text:
 #       \'          Single quote
@@ -2633,7 +2861,7 @@ like( $dump_escape, qr/\\t/, '_text_escape_dump() displays tab' );
 like( $dump_escape, qr/\\x\{0000\}/, '_text_escape_dump() displays NUL char' );
 
 # #
-#   DebugLocal.t › Tests › dump() › Limits / Cycles
+#   DebugLocal › Tests › dump() › Limits / Cycles
 #   
 #   Make sure dump() shortens long values, stop cyclic refs, stop at
 #   the item limit, and keep output within the max size.
@@ -2719,7 +2947,7 @@ cmp_ok(
 );
 
 # #
-#   DebugLocal.t › Tests › dump() › Registered Secret
+#   DebugLocal › Tests › dump() › Registered Secret
 #   
 #   Redact TESTS_SECRET because its value is registered as a secret.
 #   
@@ -2743,8 +2971,8 @@ like(
 );
 
 note(
-    _note_field( 'Input', TESTS_SECRET ) . "\n" .
-    _note_field(
+    _field_note( 'Input', TESTS_SECRET ) . "\n" .
+    _field_note(
         'Result',
         defined( $dump_secret_res )
             ? $dump_secret_res
@@ -2754,7 +2982,7 @@ note(
 );
 
 # #
-#   DebugLocal.t › Tests › dump() › Secret Field
+#   DebugLocal › Tests › dump() › Secret Field
 #   
 #   Redact 974 because it is stored in the uid field.
 #   
@@ -2778,8 +3006,8 @@ like(
 );
 
 note(
-    _note_field( 'Input', 'uid => 974' ) . "\n" .
-    _note_field(
+    _field_note( 'Input', 'uid => 974' ) . "\n" .
+    _field_note(
         'Result',
         defined( $dump_ui_res )
             ? $dump_ui_res
@@ -2813,7 +3041,7 @@ note(
 }
 
 # #
-#   DebugLocal.t › Tests › Caller Error Values
+#   DebugLocal › Tests › Caller Error Values
 #   
 #   Tests check if the 3 debugging subs preserve perl's error vars
 #   without changing them.
@@ -2875,7 +3103,7 @@ is_deeply(
 );
 
 # #
-#   DebugLocal.t › Core › Summary (Output)
+#   DebugLocal › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -2895,18 +3123,25 @@ is_deeply(
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   DebugLocal.t › Core › Text Colors
+#   DebugLocal › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .

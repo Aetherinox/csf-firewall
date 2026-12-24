@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.22.2026
+#   @updated            12.23.2026
+#   @file               sub_apache_status.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -135,7 +136,7 @@ use constant
     RUNTIME_MODULE            => "lfd.pl",
     RUNTIME_INSTALLED         => "/usr/sbin/lfd",
     RUNTIME_PACKAGE           => "main",
-    RUNTIME_TEST              => "ApacheStatus.t",
+    RUNTIME_TEST              => "sub_apache_status.t",
     RUNTIME_APACHE_HOST       => "http://127.0.0.1",
     RUNTIME_APACHE_PARAM_AUTO => "auto",
     RUNTIME_APACHE_KEY_TEST   => "csftestkeypp93dd83xsk2dy",
@@ -151,7 +152,7 @@ BEGIN
 }
 
 # #
-#   ApacheStatus.t › Modules › List
+#   ApacheStatus › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -196,10 +197,29 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   CSF modules add /usr/local/csf/lib to the front of the search
+    #   path. Skip that when testing the repo, or the installed modules
+    #   are tested instead.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   ApacheStatus.t › Modules › Load
+#   ApacheStatus › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -255,7 +275,7 @@ BEGIN
 }
 
 # #
-#   ApacheStatus.t › Core › Manually Load Modules
+#   ApacheStatus › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading
 #   order below, and load local copies first.
@@ -265,12 +285,11 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   ApacheStatus.t › Core › Colors
+#   ApacheStatus › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -325,7 +344,82 @@ my %C =
 );
 
 # #
-#   ApacheStatus.t › Core › Stubs
+#   ApacheStatus › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   ApacheStatus › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   ApacheStatus › Core › Stubs
 #   
 #   Globals and subs that copied lfd subs expect to exist.
 #   
@@ -356,13 +450,13 @@ our @LOGS;
 }
 
 # #
-#   ApacheStatus.t › Helpers › Note Field
+#   ApacheStatus › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -373,7 +467,7 @@ our @LOGS;
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -390,7 +484,7 @@ sub _note_field
 }
 
 # #
-#   ApacheStatus.t › Helpers › Parsed Field
+#   ApacheStatus › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -401,8 +495,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -412,7 +506,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -423,7 +517,63 @@ sub _parsed_field
 }
 
 # #
-#   ApacheStatus.t › Helpers › Show Escapes
+#   ApacheStatus › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   ApacheStatus › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   ApacheStatus › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -451,7 +601,7 @@ sub _esc_show
 }
 
 # #
-#   ApacheStatus.t › Helpers › Run Sub
+#   ApacheStatus › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -488,7 +638,7 @@ sub _runsub
 }
 
 # #
-#   ApacheStatus.t › Helpers › Write Key
+#   ApacheStatus › Helpers › Write Key
 #   
 #   Write temp key file, point $WHM_KEY_FILE at it.
 #   Pass undef to delete file.
@@ -516,7 +666,7 @@ sub _write_key_secret
 }
 
 # #
-#   ApacheStatus.t › Helpers › Status URL
+#   ApacheStatus › Helpers › Status URL
 #   
 #   Run _apache_status_geturl(), print notes, check that it didn't
 #   die / warn.
@@ -536,13 +686,13 @@ sub _status_url
     my ( $url, $url_log )       = ref( $res ) eq 'ARRAY' ? @$res : ( );
 
     note(
-        _note_field( 'Codename', $codename ) . "\n" .
-        _note_field( 'Input', $input ) . "\n" .
-        _note_field( 'URL', $url ) . "\n" .
-        _note_field( 'Log URL', $url_log ) . "\n" .
-        ( @LOGS ? _note_field( 'Logfile', join( "\n", @LOGS ) ) . "\n" : '' ) .
-        ( $err  ? _note_field( 'Error', $err ) . "\n" : '' ) .
-        ( $warn ? _note_field( 'Warning', $warn ) . "\n" : '' ) .
+        _field_note( 'Codename', $codename ) . "\n" .
+        _field_note( 'Input', $input ) . "\n" .
+        _field_note( 'URL', $url ) . "\n" .
+        _field_note( 'Log URL', $url_log ) . "\n" .
+        ( @LOGS ? _field_note( 'Logfile', join( "\n", @LOGS ) ) . "\n" : '' ) .
+        ( $err  ? _field_note( 'Error', $err ) . "\n" : '' ) .
+        ( $warn ? _field_note( 'Warning', $warn ) . "\n" : '' ) .
         " \n\n"
     );
 
@@ -553,7 +703,7 @@ sub _status_url
 }
 
 # #
-#   ApacheStatus.t › Core › Module List
+#   ApacheStatus › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -620,7 +770,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   ApacheStatus.t › Core › Load LFD.pl Subs
+#   ApacheStatus › Core › Load LFD.pl Subs
 #   
 #   Copy each needed sub from lfd.pl, swap hard coded keyfile for
 #   $WHM_KEY_FILE, then compile here.
@@ -663,7 +813,7 @@ for my $sub_name (
 }
 
 # #
-#   ApacheStatus.t › Core › Production Call
+#   ApacheStatus › Core › Production Call
 #   
 #   Check lfd code uses safe url
 #       Load Alert      HTML version, gets sent in alert emails
@@ -714,7 +864,7 @@ Test::More::unlike(
 );
 
 # #
-#   ApacheStatus.t › Module › API
+#   ApacheStatus › Module › API
 #   
 #   Make sure module has all subs and constants we need for tests
 # #
@@ -733,13 +883,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -760,13 +910,13 @@ for my $constant_name (
     ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $const_ref_type",
         ) . "\n" .
@@ -775,7 +925,7 @@ for my $constant_name (
 }
 
 # #
-#   ApacheStatus.t › Tests › Valid Key
+#   ApacheStatus › Tests › Valid Key
 #   
 #   Path '/whm-server-status replaced' by /<key>; redact key
 # #
@@ -792,7 +942,7 @@ Test::More::is( $url_log, RUNTIME_APACHE_HOST . "/REDACTED", "log url shows /RED
 Test::More::unlike( $url_log, qr/\Q$key_valid\E/, "key does not appear anywhere in the log url" );
 
 # #
-#   ApacheStatus.t › Tests › Query String
+#   ApacheStatus › Tests › Query String
 #   
 #   ?auto       plaintext output
 #               kept after key
@@ -805,7 +955,7 @@ Test::More::is( $url_log, RUNTIME_APACHE_HOST . "/REDACTED?$apache_param_auto", 
 Test::More::unlike( $url_log, qr/\Q$key_valid\E/, "key does not appear anywhere in the ?$apache_param_auto log url" );
 
 # #
-#   ApacheStatus.t - Tests - Trailing Slash
+#   ApacheStatus - Tests - Trailing Slash
 #   
 #   Slash after '/whm-server-status' should be kept after path replaced.
 # #
@@ -815,7 +965,7 @@ Test::More::is( $url, RUNTIME_APACHE_HOST . "/$key_valid/", "trailing slash is k
 Test::More::is( $url_log, RUNTIME_APACHE_HOST . "/REDACTED/",   "log url keeps the trailing slash" );
 
 # #
-#   ApacheStatus.t - Tests - Existing Key URL
+#   ApacheStatus - Tests - Existing Key URL
 #   
 #   Custom url already with the current key is still redacted before
 #   being used in errors or a log msg.
@@ -827,7 +977,7 @@ Test::More::is( $url_log, RUNTIME_APACHE_HOST . "/REDACTED?$apache_param_auto", 
 Test::More::unlike( $url_log, qr/\Q$key_valid\E/, "existing key is not present in log url" );
 
 # #
-#   ApacheStatus.t › Tests › Whitespace
+#   ApacheStatus › Tests › Whitespace
 #   
 #   Make sure spaces, tabs, crlf and other junk in key file are removed.
 # #
@@ -837,7 +987,7 @@ _write_key_secret( "  $key_valid \t\r\n" );
 Test::More::is( _apache_status_whm_getkey( ), $key_valid, "spaces, tabs, and crlf are removed from the key" );
 
 # #
-#   ApacheStatus.t › Tests › Similar Path
+#   ApacheStatus › Tests › Similar Path
 #   
 #   Only exact '/whm-server-status' path segment replaced.
 # #
@@ -849,7 +999,7 @@ Test::More::is( $url, RUNTIME_APACHE_HOST . "/whm-server-status-old", "/whm-serv
 Test::More::is( $url_log, $url, "log url is the same as the configured url" );
 
 # #
-#   ApacheStatus.t › Tests › Custom URL
+#   ApacheStatus › Tests › Custom URL
 #   
 #   If csf.conf setting PT_APACHESTATUS does not contain
 #   '/whm-server-status', do not add the key even on cpanel. Regardless
@@ -863,7 +1013,7 @@ Test::More::is( $url, RUNTIME_APACHE_HOST . "/server-status", "PT_APACHESTATUS s
 Test::More::is( $url_log, $url, "log url is the same as the configured url" );
 
 # #
-#   ApacheStatus.t › Tests › Not cPanel
+#   ApacheStatus › Tests › Not cPanel
 #   
 #   Other panels never read / use cpanel key
 # #
@@ -893,7 +1043,7 @@ Test::More::is( $url_log, $url, "log url is the same as the configured url" );
 $codename = RUNTIME_PANEL_DEFAULT;
 
 # #
-#   ApacheStatus.t › Tests › Bad Key Files
+#   ApacheStatus › Tests › Bad Key Files
 #   
 #   Keys that are missing, invalid, too long, or undef.
 #   Url left unchanged.
@@ -942,7 +1092,7 @@ for my $item ( @bad_keys )
 }
 
 # #
-#   ApacheStatus.t › Tests › Max Length
+#   ApacheStatus › Tests › Max Length
 #   
 #   256 char key should still be accepted.
 # #
@@ -958,7 +1108,7 @@ Test::More::is( $url_log, RUNTIME_APACHE_HOST . "/REDACTED", "log url shows /RED
 Test::More::unlike( $url_log, qr/\Q$key_max\E/, "256 char key does not appear anywhere in the log url" );
 
 # #
-#   ApacheStatus.t › Tests › Live cPanel
+#   ApacheStatus › Tests › Live cPanel
 #   
 #   Use real cpanel key and send real request from apache only if
 #   the key is readable and valid.
@@ -995,7 +1145,7 @@ SKIP:
 
     if ( TESTS_DEBUG_LEVEL )
     {
-        note( _note_field( 'Status', $status ) . "\n" . _note_field( 'Body', substr( $body_text, 0, 300 ) ) . "\n \n\n" );
+        note( _field_note( 'Status', $status ) . "\n" . _field_note( 'Body', substr( $body_text, 0, 300 ) ) . "\n \n\n" );
     }
 
     Test::More::is( $status, 0, "Apache accepted the request; status page returned without error" );
@@ -1015,7 +1165,7 @@ SKIP:
 }
 
 # #
-#   ApacheStatus.t › Core › Summary (Output)
+#   ApacheStatus › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -1035,18 +1185,25 @@ SKIP:
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   ApacheStatus.t › Core › Text Colors
+#   ApacheStatus › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .

@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.22.2026
+#   @updated            12.23.2026
+#   @file               module_checkip.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -135,7 +136,7 @@ use constant
     RUNTIME_MODULE      => "ConfigServer/CheckIP.pm",
     RUNTIME_INSTALLED   => "/usr/local/csf/lib/ConfigServer/CheckIP.pm",
     RUNTIME_PACKAGE     => "ConfigServer::CheckIP",
-    RUNTIME_TEST        => "CheckIP.t",
+    RUNTIME_TEST        => "module_checkip.t",
     TESTS_NETIP_BUGFAIL => 0,
 };
 
@@ -146,7 +147,7 @@ BEGIN
 }
 
 # #
-#   CheckIP.t › Modules › List
+#   CheckIP › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -193,10 +194,31 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   Test the csf files within this repo (source files), not the
+    #   csf files installed on the server.
+    #   
+    #   Every csf module tells perl to look in /usr/local/csf/lib
+    #   first. This makes perl ignore that folder.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   CheckIP.t › Modules › Load
+#   CheckIP › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -252,7 +274,7 @@ BEGIN
 }
 
 # #
-#   CheckIP.t › Core › Manually Load Modules
+#   CheckIP › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
@@ -263,12 +285,11 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   CheckIP.t › Core › Colors
+#   CheckIP › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -323,13 +344,88 @@ my %C =
 );
 
 # #
-#   CheckIP.t › Helpers › Note Field
+#   CheckIP › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   CheckIP › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   CheckIP › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -340,7 +436,7 @@ my %C =
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -357,7 +453,7 @@ sub _note_field
 }
 
 # #
-#   CheckIP.t › Helpers › Parsed Field
+#   CheckIP › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -368,8 +464,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -379,7 +475,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -390,7 +486,63 @@ sub _parsed_field
 }
 
 # #
-#   CheckIP.t › Helpers › Show Escapes
+#   CheckIP › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   CheckIP › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   CheckIP › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -418,7 +570,7 @@ sub _esc_show
 }
 
 # #
-#   CheckIP.t › Helpers › Run Sub
+#   CheckIP › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -455,7 +607,7 @@ sub _runsub
 }
 
 # #
-#   CheckIP.t › Core › Module List
+#   CheckIP › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -522,7 +674,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   CheckIP.t › Module › API
+#   CheckIP › Module › API
 #   
 #   Make sure module has all the subs and constants we need for
 #   tests.
@@ -553,13 +705,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -588,13 +740,13 @@ for my $constant_name (
     ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $const_ref_type",
         ) . "\n" .
@@ -603,7 +755,7 @@ for my $constant_name (
 }
 
 # #
-#   CheckIP.t › Module › Constants
+#   CheckIP › Module › Constants
 #   
 #   Pull constants from ConfigServer/CheckIP.pm module.
 # #
@@ -615,7 +767,7 @@ my $ipv4_family     = ConfigServer::CheckIP::IPV4_FAMILY( );
 my $ipv6_family     = ConfigServer::CheckIP::IPV6_FAMILY( );
 
 # #
-#   CheckIP.t › Tests › addr_iptype()
+#   CheckIP › Tests › addr_iptype()
 #   
 #   Check every v4 and v6 type used by addr_iptype().
 #   
@@ -697,14 +849,14 @@ for my $test ( @list_addr_iptype )
     );
 
     note(
-        _note_field( 'Sub', 'addr_iptype( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Family', $family ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_iptype( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Family', $family ) . "\n" .
+        _field_note(
             'Net::IP',
             "Expect:    Defined\nActual:    $netip_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'IP Type',
             "Expect:    $type_expect\n" .
             "Provided:  $type_family_text\n" .
@@ -750,11 +902,11 @@ for my $test ( @list_addr_iptype_invalid )
     is( $type_actual, undef, "$label: addr_iptype() expects undef" );
 
     note(
-        _note_field( 'Sub', 'addr_iptype( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Binary IP', $binip_text ) . "\n" .
-        _note_field( 'Family', $family_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_iptype( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Binary IP', $binip_text ) . "\n" .
+        _field_note( 'Family', $family_text ) . "\n" .
+        _field_note(
             'IP Type',
             "Expect:    undef\nActual:    $type_actual_text",
         ) . "\n" .
@@ -763,7 +915,7 @@ for my $test ( @list_addr_iptype_invalid )
 }
 
 # #
-#   CheckIP.t › Tests › addr_bin_to_ip()
+#   CheckIP › Tests › addr_bin_to_ip()
 #   
 #   Convert 32 or 128 bit binary addr to normal IP notation.
 #   
@@ -852,11 +1004,11 @@ for my $test ( @list_bin_to_ip )
     is( $ip_actual, $ip_expect, "$label: addr_bin_to_ip() expects '$ip_expect_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_bin_to_ip( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Binary IP', $binip_text ) . "\n" .
-        _note_field( 'Family', $family_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_bin_to_ip( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Binary IP', $binip_text ) . "\n" .
+        _field_note( 'Family', $family_text ) . "\n" .
+        _field_note(
             'Converted IP',
             "Expect:    $ip_expect_text\nActual:    $ip_actual_text",
         ) . "\n" .
@@ -865,7 +1017,7 @@ for my $test ( @list_bin_to_ip )
 }
 
 # #
-#   CheckIP.t › Tests › addr_hex_to_ip()
+#   CheckIP › Tests › addr_hex_to_ip()
 #   
 #   Convert 8 or 32 character hexadecimal addr to normal IP notation.
 #   
@@ -934,11 +1086,11 @@ for my $test ( @list_hex_to_ip )
     is( $ip_actual, $ip_expect, "$label: addr_hex_to_ip() expects '$ip_expect_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_hex_to_ip( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Hexadecimal IP', $hexip_text ) . "\n" .
-        _note_field( 'Family', $family_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_hex_to_ip( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Hexadecimal IP', $hexip_text ) . "\n" .
+        _field_note( 'Family', $family_text ) . "\n" .
+        _field_note(
             'Converted IP',
             "Expect:    $ip_expect_text\nActual:    $ip_actual_text",
         ) . "\n" .
@@ -947,7 +1099,7 @@ for my $test ( @list_hex_to_ip )
 }
 
 # #
-#   CheckIP.t › Tests › addr_int_to_ip()
+#   CheckIP › Tests › addr_int_to_ip()
 #   
 #   Convert decimal addr to normal IP notation.
 #   
@@ -1019,11 +1171,11 @@ for my $test ( @list_int_to_ip )
     is( $ip_actual, $ip_expect, "$label: addr_int_to_ip() expects '$ip_expect_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_int_to_ip( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Decimal IP', $intip_text ) . "\n" .
-        _note_field( 'Family', $family_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_int_to_ip( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Decimal IP', $intip_text ) . "\n" .
+        _field_note( 'Family', $family_text ) . "\n" .
+        _field_note(
             'Converted IP',
             "Expect:    $ip_expect_text\nActual:    $ip_actual_text",
         ) . "\n" .
@@ -1032,7 +1184,7 @@ for my $test ( @list_int_to_ip )
 }
 
 # #
-#   CheckIP.t › Tests › addr_bin_to_int()
+#   CheckIP › Tests › addr_bin_to_int()
 #
 #   Convert 32 or 128 bit binary addr to a decimal str.
 #
@@ -1096,10 +1248,10 @@ for my $test ( @list_bin_to_int )
     is( $int_err, '', "$label: addr_bin_to_int() does not die" );
 
     note(
-        _note_field( 'Sub', 'addr_bin_to_int( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Binary IP', $binip_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_bin_to_int( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Binary IP', $binip_text ) . "\n" .
+        _field_note(
             'Decimal IP',
             "Expect:    $int_expect_text\nActual:    $int_actual_text",
         ) . "\n" .
@@ -1108,7 +1260,7 @@ for my $test ( @list_bin_to_int )
 }
 
 # #
-#   CheckIP.t › Tests › Net::IP Reference Match
+#   CheckIP › Tests › Net::IP Reference Match
 #
 #   @since      CSF 16.03
 #               addr_bin_to_ip( ) and addr_parse( )->{intip} no longer
@@ -1296,20 +1448,20 @@ for my $key ( sort keys %ref_count )
     is( scalar( @{$diffs} ), 0, "$key matches Net::IP for $total addrs" );
 
     note(
-        _note_field( 'Check', $key ) . "\n" .
-        _note_field( 'Reference', "Net::IP $Net::IP::VERSION" ) . "\n" .
-        _note_field( 'Addrs', $total ) . "\n" .
-        _note_field(
+        _field_note( 'Check', $key ) . "\n" .
+        _field_note( 'Reference', "Net::IP $Net::IP::VERSION" ) . "\n" .
+        _field_note( 'Addrs', $total ) . "\n" .
+        _field_note(
             'Mismatches',
             "Expect:    0\nActual:    " . scalar( @{$diffs} ),
         ) . "\n" .
-        ( @{$diffs} ? _note_field( 'First', join( "\n", @{$diffs}[ 0 .. ( $#{$diffs} < 4 ? $#{$diffs} : 4 ) ] ) ) . "\n" : '' ) .
+        ( @{$diffs} ? _field_note( 'First', join( "\n", @{$diffs}[ 0 .. ( $#{$diffs} < 4 ? $#{$diffs} : 4 ) ] ) ) . "\n" : '' ) .
         " \n\n"
     );
 }
 
 # #
-#   CheckIP.t › Tests › Mixed Family Call Order
+#   CheckIP › Tests › Mixed Family Call Order
 #
 #   @since      CSF 16.03
 #               The ipv4 / ipv6 address regexes are compiled once
@@ -1352,7 +1504,7 @@ my $order_result = sub
     my $norm        = ConfigServer::CheckIP::addr_normalize( $input );
 
     return join( ' | ',
-        'parse='    . ( defined( $parsed ) ? join( ',', map { _parsed_field( $parsed, $_ ) } qw( address addr_full addr_zone_cidr intip addr_first addr_last ) ) : 'undef' ),
+        'parse='    . ( defined( $parsed ) ? join( ',', map { _field_parse( $parsed, $_ ) } qw( address addr_full addr_zone_cidr intip addr_first addr_last ) ) : 'undef' ),
         'fast='     . ( defined( $fast ) ? "$fast->{family} $fast->{addr_zone_cidr}" : 'undef' ),
         'checkip='  . "$check_res $check_val",
         'cccheckip='. "$cc_res $cc_val",
@@ -1381,9 +1533,9 @@ for my $input ( @list_order_v4, @list_order_v6 )
     is( $order_mixed{$input}, $order_grouped{$input}, "Mixed family call order: '$input' gives same result" );
 
     note(
-        _note_field( 'Test', 'Mixed family call order' ) . "\n" .
-        _note_field( 'Input', $input ) . "\n" .
-        _note_field(
+        _field_note( 'Test', 'Mixed family call order' ) . "\n" .
+        _field_note( 'Input', $input ) . "\n" .
+        _field_note(
             'Result',
             "Grouped:   $order_grouped{$input}\nMixed:     $order_mixed{$input}",
         ) . "\n" .
@@ -1392,7 +1544,7 @@ for my $input ( @list_order_v4, @list_order_v6 )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Input Formats
+#   CheckIP › Tests › addr_parse() › Input Formats
 #   
 #   Make sure addr_parse detects binary, hex, and decimal IPs.
 #   
@@ -1437,8 +1589,8 @@ for my $test ( @list_addr_parse_format )
     my ( $label, $ip, $opts, $complete_expect, $family_expect ) = @{$test};
 
     my $parsed          = ConfigServer::CheckIP::addr_parse( $ip, $opts );
-    my $complete_actual = _parsed_field( $parsed, 'addr_zone_cidr' );
-    my $family_actual   = _parsed_field( $parsed, 'family' );
+    my $complete_actual = _field_parse( $parsed, 'addr_zone_cidr' );
+    my $family_actual   = _field_parse( $parsed, 'family' );
     my $complete_text   = defined( $complete_expect ) ? $complete_expect : 'undef';
     my $family_text     = defined( $family_expect ) ? $family_expect : 'undef';
     my $opts_text       = !defined( $opts )
@@ -1451,15 +1603,15 @@ for my $test ( @list_addr_parse_format )
     is( $family_actual,     $family_text,   "$label: addr_parse() expects family '$family_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Input Format', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Input Format', $opts_text ) . "\n" .
+        _field_note(
             'Complete IP',
             "Expect:    $complete_text\nActual:    $complete_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Family',
             "Expect:    $family_text\nActual:    $family_actual",
         ) . "\n" .
@@ -1468,7 +1620,7 @@ for my $test ( @list_addr_parse_format )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Valid Addresses
+#   CheckIP › Tests › addr_parse() › Valid Addresses
 #   
 #   All the entries below should be accepted by addr_parse().
 # #
@@ -1501,9 +1653,9 @@ for my $test ( @list_addr_valid )
     my $parsed              = ConfigServer::CheckIP::addr_parse( $ip, $opts );
     my $parsed_state        = defined( $parsed ) ? 'Defined' : 'Undefined';
     my $ref_actual          = ref( $parsed ) ne '' ? ref( $parsed ) : 'None';
-    my $family_actual       = _parsed_field( $parsed, 'family' );
-    my $address_actual      = _parsed_field( $parsed, 'address' );
-    my $complete_actual     = _parsed_field( $parsed, 'addr_zone_cidr' );
+    my $family_actual       = _field_parse( $parsed, 'family' );
+    my $address_actual      = _field_parse( $parsed, 'address' );
+    my $complete_actual     = _field_parse( $parsed, 'addr_zone_cidr' );
     my $opts_text           = !defined( $opts )
                                 ? 'None'
                                 : join(
@@ -1517,30 +1669,30 @@ for my $test ( @list_addr_valid )
     is( $family_actual, $expect_family, "addr_parse() returns expected family for $label" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Options', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Options', $opts_text ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    HASH\nActual:    $ref_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Family',
             "Expect:    $expect_family\nActual:    $family_actual",
         ) . "\n" .
-        _note_field( 'Address', $address_actual ) . "\n" .
-        _note_field( 'Complete', $complete_actual ) . "\n" .
+        _field_note( 'Address', $address_actual ) . "\n" .
+        _field_note( 'Complete', $complete_actual ) . "\n" .
         " \n\n"
     );
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Invalid Input
+#   CheckIP › Tests › addr_parse() › Invalid Input
 #   
 #   All the entries below have purposeful issues within each string.
 #   Such as leading spaces, line break, etc.
@@ -1628,11 +1780,11 @@ for my $test ( @list_addr_invalid )
     is( $parsed, undef, "addr_parse() rejects $label" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip_text ) . "\n" .
-        _note_field( 'Options', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip_text ) . "\n" .
+        _field_note( 'Options', $opts_text ) . "\n" .
+        _field_note(
             'Validation',
             "Expect:    Rejected (undef)\nActual:    $parsed_text",
         ) . "\n" .
@@ -1641,7 +1793,7 @@ for my $test ( @list_addr_invalid )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › IPv4 Num Ranges
+#   CheckIP › Tests › addr_parse() › IPv4 Num Ranges
 #   
 #   Lowest and highest nums in each IPv4 range.
 #   Octet range:    0 - 255.
@@ -1674,17 +1826,17 @@ for my $ip ( @list_ipv4_octet_ranges )
     is( $fam_actual,    $ipv4_family,   "addr_parse() returns IPv4 family for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Address',
             "Expect:    $ip\nActual:    $addr_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Family',
             "Expect:    $ipv4_family\nActual:    $fam_actual",
         ) . "\n" .
@@ -1693,7 +1845,7 @@ for my $ip ( @list_ipv4_octet_ranges )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › IPv6 Addr Formats
+#   CheckIP › Tests › addr_parse() › IPv6 Addr Formats
 #   
 #   Test short, full, and uppercase IPv6 addrs.
 #   Return uppercase as lowercase letters.
@@ -1726,17 +1878,17 @@ for my $test ( @list_ipv6_formats )
     is( $fam_actual, $ipv6_family,  "addr_parse() returns IPv6 family for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Address',
             "Expect:    $addr_expect\nActual:    $addr_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Family',
             "Expect:    $ipv6_family\nActual:    $fam_actual",
         ) . "\n" .
@@ -1745,7 +1897,7 @@ for my $test ( @list_ipv6_formats )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › IPv4 Details
+#   CheckIP › Tests › addr_parse() › IPv4 Details
 #   
 #   Run the static ipv4 address below through addr_parse().
 #   
@@ -1821,14 +1973,14 @@ is( $parse_ipv4->{is_first_address},    $ipv4_expect{is_first_address},     'IPv
 is( $parse_ipv4->{is_last_address},     $ipv4_expect{is_last_address},      'IPv4 member not last addr' );
 
 note(
-    _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-    _note_field( 'IP', $ipv4_input ) . "\n" .
-    _note_field(
+    _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+    _field_note( 'IP', $ipv4_input ) . "\n" .
+    _field_note(
         'Range',
         "Expect:    $ipv4_expect{addr_range_short}\n" .
         "Actual:    " . $parse_ipv4->{addr_range_short},
     ) . "\n" .
-    _note_field(
+    _field_note(
         'Range Count',
         "Expect:    $ipv4_expect{addr_range_count}\n" .
         "Actual:    " . $parse_ipv4->{addr_range_count},
@@ -1837,7 +1989,7 @@ note(
 );
 
 # #
-#   CheckIP.t › Tests › addr_parse() › IPv6 Details
+#   CheckIP › Tests › addr_parse() › IPv6 Details
 #   
 #   Run the static ipv6 address below through addr_parse().
 #   
@@ -1885,14 +2037,14 @@ is( $parse_ipv6->{is_first_address},        0,                          'IPv6 me
 is( $parse_ipv6->{is_last_address},         0,                          'IPv6 member is not last addr' );
 
 note(
-    _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-    _note_field( 'IP', '2001:db8::1/64' ) . "\n" .
-    _note_field(
+    _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+    _field_note( 'IP', '2001:db8::1/64' ) . "\n" .
+    _field_note(
         'Range',
         "Expect:    2001:db8:: - 2001:db8::ffff:ffff:ffff:ffff\n" .
         "Actual:    " . $parse_ipv6->{addr_range_short},
     ) . "\n" .
-    _note_field(
+    _field_note(
         'Range Count',
         "Expect:    18446744073709551616\n" .
         "Actual:    " . $parse_ipv6->{addr_range_count},
@@ -1901,7 +2053,7 @@ note(
 );
 
 # #
-#   CheckIP.t › Tests › addr_parse() › No CIDR
+#   CheckIP › Tests › addr_parse() › No CIDR
 #   
 #   Passing an IP without a CIDR through addr_parse() will yield
 #   significantly less info within the returned hash.
@@ -1978,10 +2130,10 @@ for my $addrparse_field (
     is( $field_actual, undef, "addr_parse() leaves $addrparse_field undefined without CIDR" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $parse_ipv4_nocidr_ip ) . "\n" .
-        _note_field( 'Field', $addrparse_field ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $parse_ipv4_nocidr_ip ) . "\n" .
+        _field_note( 'Field', $addrparse_field ) . "\n" .
+        _field_note(
             'Result',
             "Expect:    Undefined\nActual:    $field_actual_text",
         ) . "\n" .
@@ -1990,7 +2142,7 @@ for my $addrparse_field (
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › (Opts) Zone / Scope ID
+#   CheckIP › Tests › addr_parse() › (Opts) Zone / Scope ID
 #   
 #   Tests addr_parse() Zone / Scope ID options:
 #       - allow_zone_id         (alias)
@@ -2026,18 +2178,18 @@ for my $opt_name ( qw( allow_zone_id allow_scope_id ) )
     is( $complete_actual,   $complete_expect,   "$opt_name keeps zone id and CIDR" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'Option', $opt_name ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'Option', $opt_name ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Zone ID',
             "Expect:    $zone_expect\nActual:    $zone_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Complete IP',
             "Expect:    $complete_expect\nActual:    $complete_actual",
         ) . "\n" .
@@ -2046,7 +2198,7 @@ for my $opt_name ( qw( allow_zone_id allow_scope_id ) )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Zone IDs
+#   CheckIP › Tests › addr_parse() › Zone IDs
 #   
 #   Test valid v6 zone ids when 'allow_zone_id' or 'allow_scope_id'
 #   is enabled.
@@ -2081,18 +2233,18 @@ for my $zone_id ( @list_zone_ids )
     is( $complete_actual,   $complete_expect,   "addr_parse() keeps zone / scope id $zone_id" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'Option', 'allow_zone_id' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'Option', 'allow_zone_id' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Zone ID',
             "Expect:    $zone_expect\nActual:    $zone_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Complete IP',
             "Expect:    $complete_expect\nActual:    $complete_actual",
         ) . "\n" .
@@ -2101,7 +2253,7 @@ for my $zone_id ( @list_zone_ids )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › '/0' Zero Prefix
+#   CheckIP › Tests › addr_parse() › '/0' Zero Prefix
 #   
 #   Test ipv4 and ipv6 /0 prefix.
 #       -   If option 'allow_prefix_zero' not specified, reject IP.
@@ -2130,21 +2282,21 @@ for my $ip ( '0.0.0.0/0', '::/0' )
     is( $network_actual,    $network_expect,    "addr_parse() returns network for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Default',
             "Expect:    Undefined\nActual:    $state_default",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Enabled',
             "Expect:    Defined\nActual:    $state_enabled",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Integer',
             "Expect:    $int_expect\nActual:    $int_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Network',
             "Expect:    $network_expect\nActual:    $network_actual",
         ) . "\n" .
@@ -2153,7 +2305,7 @@ for my $ip ( '0.0.0.0/0', '::/0' )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Range Boundaries
+#   CheckIP › Tests › addr_parse() › Range Boundaries
 #   
 #   Test first and last addr in ipv4 / ipv6 cidr ranges.
 #       -   First addr should be marked as first, but not last.
@@ -2193,21 +2345,21 @@ for my $test ( @list_range_boundaries )
     is( $range_actual,  $range_expect,  "addr_parse() returns range count for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'First Addr',
             "Expect:    $first_expect\nActual:    $first_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Last Addr',
             "Expect:    $last_expect\nActual:    $last_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Range Count',
             "Expect:    $range_expect\nActual:    $range_actual",
         ) . "\n" .
@@ -2216,7 +2368,7 @@ for my $test ( @list_range_boundaries )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Loopback
+#   CheckIP › Tests › addr_parse() › Loopback
 #   
 #   Check ipv4, ipv6, and ipv4 mapped ipv6 loopback addrs.
 #       -   ipv4: 127.0.0.1/8 loopback
@@ -2278,13 +2430,13 @@ for my $test ( @list_loopback )
     is( $hashref_loopback,  $loopback_expect,   "addr_is_loopback() checks hashref parsed $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( ), addr_is_loopback( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( ), addr_is_loopback( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Loopback',
             "Expect:    $loopback_expect\n" .
             "Parsed:    $parsed_loopback\n" .
@@ -2300,7 +2452,7 @@ is( ConfigServer::CheckIP::addr_is_loopback( [] ),      0, 'loopback reject arra
 is( ConfigServer::CheckIP::addr_is_loopback( {} ),      0, 'loopback reject invalid hashref' );
 
 # #
-#   CheckIP.t › Tests › addr_get_embedded_v4() › Ipv4 mapped ipv6
+#   CheckIP › Tests › addr_get_embedded_v4() › Ipv4 mapped ipv6
 #   
 #   Extract ipv4 addrs from dotted or hexadecimal ipv4 mapped ipv6.
 #   Test both IP types; (str and parsed hash), returned by addr_parse().
@@ -2379,11 +2531,11 @@ for my $test ( @list_embedded_v4 )
     is( $embedded_hash_actual,  $embedded_expect, "$label: parsed input expects embedded IPv4 '$embedded_expect_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_get_embedded_v4( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip_text ) . "\n" .
-        _note_field( 'Parsed', $parsed_state ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_get_embedded_v4( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip_text ) . "\n" .
+        _field_note( 'Parsed', $parsed_state ) . "\n" .
+        _field_note(
             'Embedded IPv4',
             "Expect:    $embedded_expect_text\n" .
             "String:    $embedded_str_text\n" .
@@ -2394,7 +2546,7 @@ for my $test ( @list_embedded_v4 )
 }
 
 # #
-#   CheckIP.t › Tests › addr_get_embedded_v4() › Parsed Hash
+#   CheckIP › Tests › addr_get_embedded_v4() › Parsed Hash
 #   
 #   Pass both valid and invalid hashes to addr_get_embedded_v4().
 #   
@@ -2494,10 +2646,10 @@ for my $test ( @list_embedded_v4_hash )
     is( $embedded_actual, $embedded_expect, "$label: hash validation expects embedded IPv4 '$embedded_expect_text'" );
 
     note(
-        _note_field( 'Sub', 'addr_get_embedded_v4( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'Input Type', $input_type ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_get_embedded_v4( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'Input Type', $input_type ) . "\n" .
+        _field_note(
             'Embedded IPv4',
             "Expect:    $embedded_expect_text\n" .
             "Actual:    $embedded_actual_text",
@@ -2507,7 +2659,7 @@ for my $test ( @list_embedded_v4_hash )
 }
 
 # #
-#   CheckIP.t › Tests › addr_get_embedded_v4() › Loopback
+#   CheckIP › Tests › addr_get_embedded_v4() › Loopback
 #   
 #   Make sure addr_parse() uses extracted v4 addr to detect mapped 
 #   127.0.0.0/8 loop range. 
@@ -2559,19 +2711,19 @@ for my $test ( @list_embedded_v4_loopback )
     is( $loopback_actual,   $loopback_expect,   "$label: loopback state expects '$loopback_expect'" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( ), addr_get_embedded_v4( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( ), addr_get_embedded_v4( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Embedded IPv4',
             "Expect:    $embedded_expect_text\n" .
             "Actual:    $embedded_actual_text",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Loopback',
             "Expect:    $loopback_expect\n" .
             "Actual:    $loopback_actual_text",
@@ -2581,7 +2733,7 @@ for my $test ( @list_embedded_v4_loopback )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Reverse Names
+#   CheckIP › Tests › addr_parse() › Reverse Names
 #   
 #   Test IPs converted to reverse DNS. Does not actually do DNS 
 #   lookup, only tests format:
@@ -2635,13 +2787,13 @@ for my $test ( @list_ipv4_rdns )
     is( $rdns_actual, $rdns_expect, "addr_parse() returns reverse name for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reverse DNS',
             "Expect:    $rdns_expect\nActual:    $rdns_actual",
         ) . "\n" .
@@ -2673,13 +2825,13 @@ for my $ip ( @list_ipv6_rdns )
     is( $rdns_actual, $rdns_expect, "addr_parse() returns IPv6 reverse name for $ip" );
 
     note(
-        _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Parsed',
             "Expect:    Defined\nActual:    $parsed_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reverse DNS',
             "Expect:    $rdns_expect\nActual:    $rdns_actual",
         ) . "\n" .
@@ -2688,7 +2840,7 @@ for my $ip ( @list_ipv6_rdns )
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › CIDR Prefixes
+#   CheckIP › Tests › addr_parse() › CIDR Prefixes
 #   
 #   Test possible CIDR prefixes for v4 and v6.
 #       -   ipv4: verify prefix /0 - /32
@@ -2738,29 +2890,29 @@ for my $case (
             is( $range_actual,  $range_expect,  "$label /$cidr range count" );
 
             note(
-                _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-                _note_field( 'IP', $ip ) . "\n" .
-                _note_field(
+                _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+                _field_note( 'IP', $ip ) . "\n" .
+                _field_note(
                     'Parsed',
                     "Expect:    Defined\nActual:    $parsed_actual",
                 ) . "\n" .
-                _note_field(
+                _field_note(
                     'Family',
                     "Expect:    $family\nActual:    $fam_actual",
                 ) . "\n" .
-                _note_field(
+                _field_note(
                     'Mask Bits',
                     "Expect:    $cidr\nActual:    $mask_actual",
                 ) . "\n" .
-                _note_field(
+                _field_note(
                     'Host Bits',
                     "Expect:    $host_expect\nActual:    $host_actual",
                 ) . "\n" .
-                _note_field(
+                _field_note(
                     'Binary Bits',
                     "Expect:    $bit_i\nActual:    $bin_actual",
                 ) . "\n" .
-                _note_field(
+                _field_note(
                     'Range Count',
                     "Expect:    $range_expect\nActual:    $range_actual",
                 ) . "\n" .
@@ -2771,7 +2923,7 @@ for my $case (
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Parse Twice
+#   CheckIP › Tests › addr_parse() › Parse Twice
 #   
 #   Parse each addr twice:
 #       -   Original addr
@@ -2835,16 +2987,16 @@ for my $test ( @list_twice_addr )
 
     for my $field ( @list_twice_fields )
     {
-        my $field_expect    = _parsed_field( $first, $field );
-        my $field_actual    = _parsed_field( $second, $field );
+        my $field_expect    = _field_parse( $first, $field );
+        my $field_actual    = _field_parse( $second, $field );
 
         is( $field_actual, $field_expect, "round trip keeps $field for $input" );
 
         note(
-            _note_field( 'Sub', 'addr_parse( )' ) . "\n" .
-            _note_field( 'IP', $input ) . "\n" .
-            _note_field( 'Field', $field ) . "\n" .
-            _note_field(
+            _field_note( 'Sub', 'addr_parse( )' ) . "\n" .
+            _field_note( 'IP', $input ) . "\n" .
+            _field_note( 'Field', $field ) . "\n" .
+            _field_note(
                 'Result',
                 "Expect:    $field_expect\nActual:    $field_actual",
             ) . "\n" .
@@ -2854,7 +3006,7 @@ for my $test ( @list_twice_addr )
 }
 
 # #
-#   CheckIP.t › Tests › Public Check Sub › Invalid Input
+#   CheckIP › Tests › Public Check Sub › Invalid Input
 #   
 #   Pass invalid input to checkip() and cccheckip(), and make sure
 #   of the following:
@@ -2932,18 +3084,18 @@ for my $subname ( qw( checkip cccheckip ) )
         is( $subret,    0,  "$subname() rejects test '$label'" );
 
         note(
-            _note_field( 'Sub', "$subname( )" ) . "\n" .
-            _note_field( 'Test', $label ) . "\n" .
-            _note_field( 'IP', $input_text ) . "\n" .
-            _note_field(
+            _field_note( 'Sub', "$subname( )" ) . "\n" .
+            _field_note( 'Test', $label ) . "\n" .
+            _field_note( 'IP', $input_text ) . "\n" .
+            _field_note(
                 'Exception',
                 "Expect:    None\nActual:    $err_actual_text",
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Warning',
                 "Expect:    None\nActual:    $warn_actual_text",
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Validation',
                 "Expect:    Rejected (0)\nActual:    $res_actual_text",
             ) . "\n" .
@@ -2953,7 +3105,7 @@ for my $subname ( qw( checkip cccheckip ) )
 }
 
 # #
-#   CheckIP.t › Tests › _checkip_rejected()
+#   CheckIP › Tests › _checkip_rejected()
 #   
 #   Test each rule used to accept / reject ips.
 #   
@@ -3028,16 +3180,16 @@ for my $test ( @list_checkip_rejected )
     );
 
     note(
-        _note_field( 'Sub', '_checkip_rejected( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'IP Type', $parsed->{iptype} ) . "\n" .
-        _note_field( 'Options', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', '_checkip_rejected( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'IP Type', $parsed->{iptype} ) . "\n" .
+        _field_note( 'Options', $opts_text ) . "\n" .
+        _field_note(
             'Full Data',
             "Expect:    $reject_expect_text\nActual:    $full_actual_text",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Minimal Data',
             "Expect:    $reject_expect_text\nActual:    $minimal_actual_text",
         ) . "\n" .
@@ -3046,7 +3198,7 @@ for my $test ( @list_checkip_rejected )
 }
 
 # #
-#   CheckIP.t › Tests › _checkip_fast_parse()
+#   CheckIP › Tests › _checkip_fast_parse()
 #   
 #   Test plain IPs handled by the fast parser.
 #   
@@ -3111,15 +3263,15 @@ for my $test ( @list_checkip_fast_parse )
     );
 
     note(
-        _note_field( 'Sub', '_checkip_fast_parse( )' ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Options', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', '_checkip_fast_parse( )' ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Options', $opts_text ) . "\n" .
+        _field_note(
             'Family',
             "Expect:    $family_expect_text\nActual:    $family_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Address',
             "Expect:    $addr_expect_text\nActual:    $addr_actual",
         ) . "\n" .
@@ -3128,7 +3280,7 @@ for my $test ( @list_checkip_fast_parse )
 }
 
 # #
-#   CheckIP.t › Tests › _checkip_validate() › Run
+#   CheckIP › Tests › _checkip_validate() › Run
 #   
 #   Test shared behavior used between checkip() and cccheckip():
 #       -   Accept str and scalarrefs.
@@ -3185,7 +3337,7 @@ for my $test ( @list_cip_validate )
     is( $res_actual, $res_expect, "$label: _checkip_validate() expects $res_expect_text" );
 
     note(
-        _note_field(
+        _field_note(
             'Validation',
             "Expect:    $res_expect_text\nActual:    $res_actual_text",
         ) . "\n" .
@@ -3248,7 +3400,7 @@ is(
 );
 
 # #
-#   CheckIP.t › Tests › checkip + cccheckip › IP Type
+#   CheckIP › Tests › checkip + cccheckip › IP Type
 #   
 #   Checks return ( value, type ) for every listed ip.
 #   
@@ -3338,12 +3490,12 @@ for my $sub_config (
         is( $fam_actual,    $fam_expect,    "              IP $ip_actual expects family '$fam_expect'" );
 
         note(
-            _note_field( 'Sub', "$sub_name (id:$fam_select)" ) . "\n" .
-            _note_field( 'IP', $ip_actual ) . "\n" .
-            _note_field(
+            _field_note( 'Sub', "$sub_name (id:$fam_select)" ) . "\n" .
+            _field_note( 'IP', $ip_actual ) . "\n" .
+            _field_note(
                 'Type', "Expect:    $type_expect\nActual:    $type_actual",
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Result', "Expect:    $fam_expect\nActual:    $fam_actual",
             ) . 
             " \n\n"
@@ -3352,7 +3504,7 @@ for my $sub_config (
 }
 
 # #
-#   CheckIP.t › Tests › checkip()
+#   CheckIP › Tests › checkip()
 #   
 #   Make sure checkip() returns correct response:
 #       -   Ipv4:       return 4
@@ -3401,7 +3553,7 @@ for my $test ( @list_checkip )
     is( $fam_actual, $fam_expect, "checkip() IP $ip_actual expects family '$fam_expect'" );
 
     note(
-        _note_field(
+        _field_note(
             'Result', "Expect:    $fam_expect\nActual:    $fam_actual",
         ) . "\n" .
         " \n\n"
@@ -3489,7 +3641,7 @@ is(
 );
 
 # #
-#   CheckIP.t › Tests › cccheckip()
+#   CheckIP › Tests › cccheckip()
 #   
 #   Test addrs using cccheckip():
 #       -   Ipv4:                   return 4
@@ -3552,9 +3704,9 @@ for my $test ( @list_cccip )
     is( $res_actual, $res_expect, "cccheckip() IP $ip expects $res_expect_text" );
 
     note(
-        _note_field( 'Sub', 'cccheckip( )' ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', 'cccheckip( )' ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note(
             'Validation',
             "Expect:    $res_expect_text\nActual:    $res_actual_text",
         ) . "\n" .
@@ -3639,7 +3791,7 @@ is(
 );
 
 # #
-#   CheckIP.t › Tests › checkip() and cccheckip() › Input Formats
+#   CheckIP › Tests › checkip() and cccheckip() › Input Formats
 #   
 #   Pass ip formats binary, hex, and decimal through both public
 #   check subs checkip() and cccheckip().
@@ -3769,14 +3921,14 @@ for my $test ( @list_check_format_input )
     is( $cccip_actual,  $cccip_expect,  "$label: cccheckip() expects $cccip_expect_text" );
 
     note(
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Options', $opts_text ) . "\n" .
-        _note_field(
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Options', $opts_text ) . "\n" .
+        _field_note(
             'checkip',
             "Expect:    $cip_expect_text\nActual:    $cip_actual_text",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'cccheckip',
             "Expect:    $cccip_expect_text\nActual:    $cccip_actual_text",
         ) . "\n" .
@@ -3785,7 +3937,7 @@ for my $test ( @list_check_format_input )
 }
 
 # #
-#   CheckIP.t › Tests › Scalarrefs
+#   CheckIP › Tests › Scalarrefs
 #   
 #   Test scalarrefs with binary, hexadecimal, and decimal IPs.
 #   
@@ -3799,7 +3951,7 @@ for my $test ( @list_check_format_input )
 # #
 
 # #
-#   CheckIP.t › Tests › Scalarrefs (Note)
+#   CheckIP › Tests › Scalarrefs (Note)
 #   
 #   @note       I've changed this multiple times. A few notes about
 #               how the new structure works. I'll forget later.
@@ -3895,14 +4047,14 @@ for my $test ( @list_check_format_scalarref )
     );
 
     note(
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field( 'Test', $label ) . "\n" .
-        _note_field( 'IP Before', $ip ) . "\n" .
-        _note_field(
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note( 'Test', $label ) . "\n" .
+        _field_note( 'IP Before', $ip ) . "\n" .
+        _field_note(
             'Family',
             "Expect:    $family_expect\nActual:    $family_actual",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'IP After',
             "Expect:    $value_expect\nActual:    $value_actual",
         ) . "\n" .
@@ -3911,7 +4063,7 @@ for my $test ( @list_check_format_scalarref )
 }
 
 # #
-#   CheckIP.t › Tests › CheckIP Zone Files
+#   CheckIP › Tests › CheckIP Zone Files
 #   
 #   Test every IP in the installed country and ASN zone files:
 #       1.  Compare cccheckip() results with/without using _checkip_fast_parse():
@@ -4236,7 +4388,7 @@ SKIP:
 }
 
 # #
-#   CheckIP.t › Benchmarks
+#   CheckIP › Benchmarks
 #   
 #   CSF release v16.02 attempted to address a bug in the CheckIP module
 #   which ended up causing a severe bottleneck in lfd considerably with
@@ -4388,13 +4540,13 @@ SKIP:
         );
 
         note(
-            _note_field( 'Benchmark', $label ) . "\n" .
-            _note_field(
+            _field_note( 'Benchmark', $label ) . "\n" .
+            _field_note(
                 'Per Call',
                 sprintf( "Function:  %.2f us\nBaseline:  %.2f us", $us, $base_us ),
             ) . "\n" .
-            _note_field( 'Factor', $bench_factor ) . "\n" .
-            _note_field(
+            _field_note( 'Factor', $bench_factor ) . "\n" .
+            _field_note(
                 'Cost',
                 sprintf( "Limit:     %s units\nActual:    %.1f units", $limit_used, $units ),
             ) . "\n" .
@@ -4452,12 +4604,12 @@ SKIP:
         );
 
         note(
-            _note_field( 'Benchmark', "$label vs Net::IP" ) . "\n" .
-            _note_field(
+            _field_note( 'Benchmark', "$label vs Net::IP" ) . "\n" .
+            _field_note(
                 'Per Call',
                 sprintf( "CheckIP:   %.2f us\nNet::IP:   %.2f us", $us, $ref_us ),
             ) . "\n" .
-            _note_field(
+            _field_note(
                 'Speedup',
                 sprintf( "Minimum:   %sx\nActual:    %.1fx", $bench_min_speedup, $speedup ),
             ) . "\n" .
@@ -4467,7 +4619,7 @@ SKIP:
 }
 
 # #
-#   CheckIP.t › Tests › addr_parse() › Net::IP All Zero Bug
+#   CheckIP › Tests › addr_parse() › Net::IP All Zero Bug
 #   
 #   Show installed Net::IP module version and if the test system's
 #   copy of Net::IP has the intip() "zero address bug".
@@ -4529,7 +4681,7 @@ for my $test (
     }
 
     my $parsed          = ConfigServer::CheckIP::addr_parse( $ip );
-    my $parsed_int      = _parsed_field( $parsed, 'intip' );
+    my $parsed_int      = _field_parse( $parsed, 'intip' );
     my $bug_test_mode   = TESTS_NETIP_BUGFAIL ? 'Fail test when bug is found' : 'Report bug without failing';
 
     push(
@@ -4542,20 +4694,20 @@ for my $test (
     is( $parsed_int, '0', "addr_parse() returns zero int for zero $label addr" );
 
     note(
-        _note_field( 'Net::IP Ver', $netip_ver ) . "\n" .
-        _note_field( 'IP', $ip ) . "\n" .
-        _note_field( 'Family', "$label ($family)" ) . "\n" .
-        _note_field(
+        _field_note( 'Net::IP Ver', $netip_ver ) . "\n" .
+        _field_note( 'IP', $ip ) . "\n" .
+        _field_note( 'Family', "$label ($family)" ) . "\n" .
+        _field_note(
             'Net::IP Obj',
             "Expect:    Defined\nActual:    $netip_state",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Net::IP Int',
             "Expect:    0\nActual:    $netip_int_text",
         ) . "\n" .
-        _note_field( 'Bug Status', $bug_state ) . "\n" .
-        _note_field( 'Bug Test', $bug_test_mode ) . "\n" .
-        _note_field(
+        _field_note( 'Bug Status', $bug_state ) . "\n" .
+        _field_note( 'Bug Test', $bug_test_mode ) . "\n" .
+        _field_note(
             'Parser Int',
             "Expect:    0\nActual:    $parsed_int",
         ) . "\n" .
@@ -4564,7 +4716,7 @@ for my $test (
 }
 
 # #
-#   CheckIP.t › Core › Summary (Net::IP Zero Bug Notice)
+#   CheckIP › Core › Summary (Net::IP Zero Bug Notice)
 #   
 #   @bug        Net::IP Bug Detected
 #   
@@ -4601,7 +4753,7 @@ if ( @netip_zero_bug )
 }
 
 # #
-#   CheckIP.t › Core › Summary (Output)
+#   CheckIP › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -4621,18 +4773,25 @@ if ( @netip_zero_bug )
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   CheckIP.t › Core › Text Colors
+#   CheckIP › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .

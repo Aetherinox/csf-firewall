@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.22.2026
+#   @updated            12.23.2026
+#   @file               module_colors.t
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -130,7 +131,7 @@ use constant
     RUNTIME_MODULE    => "ConfigServer/Colors.pm",
     RUNTIME_INSTALLED => "/usr/local/csf/lib/ConfigServer/Colors.pm",
     RUNTIME_PACKAGE   => "ConfigServer::Colors",
-    RUNTIME_TEST      => "Color.t",
+    RUNTIME_TEST      => "module_colors.t",
 };
 
 BEGIN
@@ -140,7 +141,7 @@ BEGIN
 }
 
 # #
-#   Color.t › Modules › List
+#   Colors › Modules › List
 #   
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -184,10 +185,31 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   Test the csf files within this repo (source files), not the
+    #   csf files installed on the server.
+    #   
+    #   Every csf module tells perl to look in /usr/local/csf/lib
+    #   first. This makes perl ignore that folder.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   Color.t › Modules › Load
+#   Colors › Modules › Load
 #   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
@@ -243,7 +265,7 @@ BEGIN
 }
 
 # #
-#   Color.t › Core › Manually Load Modules
+#   Colors › Core › Manually Load Modules
 #   
 #   These are commented out because I opted to change the loading 
 #   order below, and load local copies first.
@@ -253,12 +275,11 @@ BEGIN
 # use ConfigServer::Config;
 
 # #
-#   Color.t › Core › Colors
+#   Colors › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -313,13 +334,88 @@ my %C =
 );
 
 # #
-#   Color.t › Helpers › Note Field
+#   Colors › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   Colors › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   Colors › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -330,7 +426,7 @@ my %C =
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -347,7 +443,7 @@ sub _note_field
 }
 
 # #
-#   Color.t › Helpers › Parsed Field
+#   Colors › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -358,8 +454,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -369,7 +465,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -380,7 +476,63 @@ sub _parsed_field
 }
 
 # #
-#   Colors.t › Helpers › Show Escapes
+#   Colors › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   Colors › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   Colors › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -408,7 +560,7 @@ sub _esc_show
 }
 
 # #
-#   Color.t › Helpers › Run Sub
+#   Colors › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -445,7 +597,7 @@ sub _runsub
 }
 
 # #
-#   Color.t › Helpers › Terminal Handle
+#   Colors › Helpers › Terminal Handle
 #   
 #   Find handle that is the terminal for tests that need colors on.
 #   prove will capture STDOUT, so we try STDERR and /dev/tty.
@@ -470,7 +622,7 @@ sub _tty_handle
 }
 
 # #
-#   Color.t › Core › Module List
+#   Colors › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -537,7 +689,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   Color.t › Module › API
+#   Colors › Module › API
 #   
 #   Make sure module has all the subs and constants we need for
 #   tests.
@@ -557,13 +709,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -588,13 +740,13 @@ for my $constant_name (
     ok( $const_ref, RUNTIME_PACKAGE() . " provides $constant_name" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $const_ref_type",
         ) . "\n" .
@@ -603,7 +755,7 @@ for my $constant_name (
 }
 
 # #
-#   Color.t › Tests › Color Names
+#   Colors › Tests › Color Names
 #   
 #   Every color name used by csf must be in the table.
 #   Missing name prints nothing and causes 'unitialized' warning in
@@ -638,9 +790,9 @@ my @names_missing = grep { !exists( $colors_default->{$_} ) } @names_expected;
 Test::More::is_deeply( \@names_missing, [ ], "every expected color name exists" );
 
 note(
-    _note_field( 'Expected', scalar( @names_expected ) . " names" ) . "\n" .
-    _note_field( 'Actual', scalar( keys %{$colors_default} ) . " names" ) . "\n" .
-    _note_field( 'Missing', @names_missing ? join( ', ', @names_missing ) : 'none' ) . "\n" .
+    _field_note( 'Expected', scalar( @names_expected ) . " names" ) . "\n" .
+    _field_note( 'Actual', scalar( keys %{$colors_default} ) . " names" ) . "\n" .
+    _field_note( 'Missing', @names_missing ? join( ', ', @names_missing ) : 'none' ) . "\n" .
     " \n\n"
 );
 
@@ -655,7 +807,7 @@ for my $name_old ( qw( reset fucsial fucsiam fucsiad ) )
 }
 
 # #
-#   Color.t › Tests › NO_COLOR
+#   Colors › Tests › NO_COLOR
 #   
 #   Env var NO_COLOR set to any non empty value turns colors off,
 #   even if we do it in a terminal.
@@ -681,9 +833,9 @@ for my $name_old ( qw( reset fucsial fucsiam fucsiad ) )
     );
 
     note(
-        _note_field( 'NO_COLOR', $ENV{NO_COLOR} ) . "\n" .
-        _note_field( 'bluel', _esc_show( $colors_off->{bluel} ) ) . "\n" .
-        _note_field( 'Non-empty', @names_set ? join( ', ', sort @names_set ) : 'none' ) . "\n" .
+        _field_note( 'NO_COLOR', $ENV{NO_COLOR} ) . "\n" .
+        _field_note( 'bluel', _esc_show( $colors_off->{bluel} ) ) . "\n" .
+        _field_note( 'Non-empty', @names_set ? join( ', ', sort @names_set ) : 'none' ) . "\n" .
         " \n\n"
     );
 }
@@ -700,7 +852,7 @@ for my $name_old ( qw( reset fucsial fucsiam fucsiad ) )
 }
 
 # #
-#   Color.t › Tests › Not Terminal
+#   Colors › Tests › Not Terminal
 #   
 #   Pipes and files should not be detected as a terminal; colors 
 #   should be off.
@@ -739,14 +891,14 @@ for my $name_old ( qw( reset fucsial fucsiam fucsiad ) )
     Test::More::is( ConfigServer::Colors::enabled( ), $stdout_tty, "default handle is STDOUT" );
 
     note(
-        _note_field( 'STDOUT tty', $stdout_tty ? 'Yes' : 'No' ) . "\n" .
-        _note_field( 'enabled( )', ConfigServer::Colors::enabled( ) ) . "\n" .
+        _field_note( 'STDOUT tty', $stdout_tty ? 'Yes' : 'No' ) . "\n" .
+        _field_note( 'enabled( )', ConfigServer::Colors::enabled( ) ) . "\n" .
         " \n\n"
     );
 }
 
 # #
-#   Color.t › Tests › Terminal
+#   Colors › Tests › Terminal
 #   
 #   In terminal, colors are on and all values have escape codes.
 #   Skipped when no terminal is detected (cron/mail, cwp).
@@ -772,16 +924,16 @@ SKIP:
     Test::More::is( $colors_on->{bgInfo},   "\e[1;38;5;15;48;5;27m", "bgInfo has the expected code" );
 
     note(
-        _note_field( 'end', _esc_show( $colors_on->{end} ) ) . "\n" .
-        _note_field( 'bluel', _esc_show( $colors_on->{bluel} ) ) . "\n" .
-        _note_field( 'bgInfo', _esc_show( $colors_on->{bgInfo} ) ) . "\n" .
-        _note_field( 'Bad', @names_bad ? join( ', ', sort @names_bad ) : 'none' ) . "\n" .
+        _field_note( 'end', _esc_show( $colors_on->{end} ) ) . "\n" .
+        _field_note( 'bluel', _esc_show( $colors_on->{bluel} ) ) . "\n" .
+        _field_note( 'bgInfo', _esc_show( $colors_on->{bgInfo} ) ) . "\n" .
+        _field_note( 'Bad', @names_bad ? join( ', ', sort @names_bad ) : 'none' ) . "\n" .
         " \n\n"
     );
 }
 
 # #
-#   Color.t › Tests › Return a Copy
+#   Colors › Tests › Return a Copy
 #   
 #   Changing returned hash must NOT change the next call
 # #
@@ -797,7 +949,7 @@ SKIP:
 }
 
 # #
-#   Color.t › Tests › No Warnings
+#   Colors › Tests › No Warnings
 #   
 #   Colors subroutines enabled() and colors() run without warnings/
 #   errors, even with the handle being undef
@@ -815,7 +967,7 @@ SKIP:
 }
 
 # #
-#   Color.t › Tests › No Dependencies
+#   Colors › Tests › No Dependencies
 #   
 #   Colors should NOT load other ConfigServer modules. Logger loads
 #   DebugLocal, and both use Colors. 
@@ -828,13 +980,13 @@ SKIP:
     Test::More::is_deeply( \@modules_other, [ ], "Detect circular module dependencies; Colors loads no other ConfigServer modules" );
 
     note(
-        _note_field( 'Loaded', join( ', ', @modules_csf ) ) . "\n" .
+        _field_note( 'Loaded', join( ', ', @modules_csf ) ) . "\n" .
         " \n\n"
     );
 }
 
 # #
-#   Color.t › Tests › Callers Use Known Names
+#   Colors › Tests › Callers Use Known Names
 #   
 #   Scan the entirety of CSF for $C{name}, make sure every name is
 #   in the color table. 
@@ -888,14 +1040,14 @@ SKIP:
     Test::More::is_deeply( [ sort keys %names_unknown ], [ ], "every \$C{name} used in CSF exists in the table" );
 
     note(
-        _note_field( 'Files', "$files_checked_i checked" ) . "\n" .
-        _note_field( 'Unknown', %names_unknown ? join( "\n", sort keys %names_unknown ) : 'none' ) . "\n" .
+        _field_note( 'Files', "$files_checked_i checked" ) . "\n" .
+        _field_note( 'Unknown', %names_unknown ? join( "\n", sort keys %names_unknown ) : 'none' ) . "\n" .
         " \n\n"
     );
 }
 
 # #
-#   Color.t › Core › Summary (Output)
+#   Colors › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -915,18 +1067,25 @@ SKIP:
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   Color.t › Core › Text Colors
+#   Colors › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .

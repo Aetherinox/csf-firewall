@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.22.2026
+#   @updated            12.23.2026
+#   @file               sub_displayui_csrf.t
 #
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -157,7 +158,7 @@ use constant
     RUNTIME_MODULE      => "ConfigServer/DisplayUI.pm",
     RUNTIME_INSTALLED   => "/usr/local/csf/lib/ConfigServer/DisplayUI.pm",
     RUNTIME_PACKAGE     => "main",
-    RUNTIME_TEST        => "DisplayUI-CSRF.t",
+    RUNTIME_TEST        => "sub_displayui_csrf.t",
     RUNTIME_TOKEN_FILE  => "/var/lib/csf/ui.token",
     RUNTIME_TOKEN_REGEX => qr/\A[0-9a-f]{64}\z/,
 };
@@ -169,7 +170,7 @@ BEGIN
 }
 
 # #
-#   DisplayUI-CSRF.t › Modules › List
+#   DisplayUI CSRF › Modules › List
 #
 #   Add project root to the front of Perl's module search path before
 #   loading the CSF module.
@@ -214,11 +215,32 @@ BEGIN
         if !-d "$module_dir/ConfigServer";
 
     unshift @INC, $module_dir;
+
+    # #
+    #   Test the csf files within this repo (source files), not the
+    #   csf files installed on the server.
+    #   
+    #   Every csf module tells perl to look in /usr/local/csf/lib
+    #   first. This makes perl ignore that folder.
+    # #
+
+    if ( $runtime eq "source" )
+    {
+        require lib;
+        my $lib_import = \&lib::import;
+
+        no warnings 'redefine';
+        *lib::import = sub
+        {
+            my ( $class, @dirs ) = @_;
+            $lib_import->( $class, grep { $_ ne '/usr/local/csf/lib' } @dirs );
+        };
+    }
 }
 
 # #
-#   DisplayUI-CSRF.t › Modules › Load
-#
+#   DisplayUI CSRF › Modules › Load
+#   
 #   Load and verify all required Perl modules.
 #   Abort testing if any required module cannot be loaded.
 # #
@@ -273,12 +295,11 @@ BEGIN
 }
 
 # #
-#   DisplayUI-CSRF.t › Core › Colors
+#   DisplayUI CSRF › Core › Colors
 #   
-#   Colors for test output. Same names / values as the table in
-#   ConfigServer::Colors; kept here so that the test output does not
-#   depend on the module being tested, and is not turned off when
-#   prove captures STDOUT.
+#   Colors for the output. Same names / values as the table in
+#   ConfigServer::Colors; kept here so that the output does not depend
+#   on the file being tested.
 #   
 #   @ref        https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797
 # #
@@ -333,7 +354,82 @@ my %C =
 );
 
 # #
-#   DisplayUI-CSRF.t › Core › Stubs
+#   DisplayUI CSRF › Core › Colors › On / Off
+#   
+#   Colored output is turned off when:
+#       -   Env var NO_COLOR set
+#       -   Output sent to a file or another cmd. No check when ran
+#           by 'prove', since prove always captures output.
+#       -   Old Windows terminal that can't show any colors
+# #
+
+our @WIN_CONSOLE;       # keep; if removed, perl closes the output
+
+# #
+#   DisplayUI CSRF › Core › Colors › Windows
+#   
+#   Older Win terminals (cmd prompt) print color codes as text, until
+#   color support is enabled.
+#   
+#   Also try STDERR, since 'prove' captures STDOUT.
+#   
+#   @return                     bool        If terminal can show colors
+#                                               1               Can show colors
+#                                               0               Can not show colors
+# #
+
+sub _win_ansi
+{
+    return 1
+        if $ENV{WT_SESSION}
+        or $ENV{ANSICON}
+        or ( defined( $ENV{ConEmuANSI} ) and $ENV{ConEmuANSI} eq 'ON' )
+        or ( defined( $ENV{TERM_PROGRAM} ) and $ENV{TERM_PROGRAM} eq 'vscode' );
+
+    my $enabled = eval
+    {
+        require Win32::Console;
+
+        for my $id ( Win32::Console::STD_OUTPUT_HANDLE( ), Win32::Console::STD_ERROR_HANDLE( ) )
+        {
+            my $console = Win32::Console->new( $id );
+            next
+                if !$console;
+
+            push( @WIN_CONSOLE, $console );
+
+            my $mode    = $console->Mode( );
+            next
+                if !$mode;
+
+            # #
+            #   0x0004 = ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            # #
+
+            $console->Mode( $mode | 0x0004 );
+            $mode       = $console->Mode( );
+
+            return 1
+                if $mode and $mode & 0x0004;
+        }
+
+        return 0;
+    };
+
+    return $enabled ? 1 : 0;
+}
+
+if (
+    ( defined( $ENV{NO_COLOR} ) and $ENV{NO_COLOR} ne '' )
+    or ( !$ENV{HARNESS_ACTIVE} and !-t STDOUT )
+    or ( $^O eq 'MSWin32' and !_win_ansi( ) )
+)
+{
+    $C{$_} = '' for keys( %C );
+}
+
+# #
+#   DisplayUI CSRF › Core › Stubs
 #
 #   Globals that copied DisplayUI subs expect to exist.
 #
@@ -351,13 +447,13 @@ our $CSRF_TOKEN_FILE = RUNTIME_TOKEN_FILE;
 our $CSRF_TOKEN_TTL;
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Note Field
+#   DisplayUI CSRF › Helpers › Field › Note
 #   
 #   Formats the text that will show details about each test being ran.
 #   Adds indentations relative to main test job.
 #   
-#   @usage      note( _note_field( 'Input', "$uuid_v4_input" ) );
-#               note( _note_field( 'Result', "$uuid_v4_res" ) . " \n\n" );
+#   @usage      note( _field_note( 'Input', "$uuid_v4_input" ) );
+#               note( _field_note( 'Result', "$uuid_v4_res" ) . " \n\n" );
 #   
 #   @eg         ok 124 - [Secrets] UUID4 tokens are redacted
 #                   Input:    550e8400-e29b-41d4-a716-446655440000
@@ -368,7 +464,7 @@ our $CSRF_TOKEN_TTL;
 #   @return                     str         Formatted note field
 # #
 
-sub _note_field
+sub _field_note
 {
     my ( $name, $value ) = @_;
 
@@ -385,7 +481,7 @@ sub _note_field
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Parsed Field
+#   DisplayUI CSRF › Helpers › Field › Parse Value
 #   
 #   Return parsed field as text for test notes.
 #   
@@ -396,8 +492,8 @@ sub _note_field
 #                   family          => 'ipv4',
 #               };
 #   
-#               my $complete = _parsed_field( $parsed, 'addr_zone_cidr' );
-#               my $family   = _parsed_field( $parsed, 'family' );
+#               my $complete = _field_parse( $parsed, 'addr_zone_cidr' );
+#               my $family   = _field_parse( $parsed, 'family' );
 #   
 #               # $complete has "192.0.2.0/24"
 #               # $family has "ipv4"
@@ -407,7 +503,7 @@ sub _note_field
 #   @return     value           str         Field value or "undef"
 # #
 
-sub _parsed_field
+sub _field_parse
 {
     my ( $parsed, $field ) = @_;
 
@@ -418,7 +514,63 @@ sub _parsed_field
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Show Escapes
+#   DisplayUI CSRF › Helpers › Field › Show Value
+#   
+#   Show value in test notes with quotes, ensures empty strings and
+#   whitespace are visible.
+#   
+#   @usage      _field_show( " 1\r\n" )
+#                   >   ' 1\r\n'
+#   
+#   @params     val             scalar      Value
+#   @return                     str         Quoted value, or "undef"
+# #
+
+sub _field_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    ( my $out = $val ) =~ s/\\/\\\\/g;
+    $out =~ s/\t/\\t/g;
+    $out =~ s/\r/\\r/g;
+    $out =~ s/\n/\\n/g;
+
+    return "'$out'";
+}
+
+# #
+#   DisplayUI CSRF › Helpers › Show Text
+#   
+#   Show text in test notes with quotes. Chars that can't be printed,
+#   and chars outside English, are shown as their code.
+#   
+#   @usage      _text_show( "a\x{1F600}" )
+#                   >   'a\x{1F600}'
+#   
+#   @params     val             scalar      Text
+#   @return                     str         Quoted text, or "undef"
+# #
+
+sub _text_show
+{
+    my ( $val ) = @_;
+
+    return 'undef'
+        if !defined( $val );
+
+    $val        = substr( $val, 0, 60 ) . '...'
+        if length( $val ) > 60;
+
+    ( my $out = $val ) =~ s/([^\x20-\x7E])/sprintf( '\\x{%02X}', ord( $1 ) )/ge;
+
+    return "'$out'";
+}
+
+# #
+#   DisplayUI CSRF › Helpers › Show Escapes
 #   
 #   Make escape codes show up in test notes, so that a note does not
 #   change the color of the terminal.
@@ -446,7 +598,7 @@ sub _esc_show
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Run Sub
+#   DisplayUI CSRF › Helpers › Run Sub
 #   
 #   Run callback; get results, err, and warning.
 #   
@@ -483,18 +635,7 @@ sub _runsub
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Run Sub
-#   
-#   Run callback; get results, err, and warning.
-#   
-#   @params     cb              coderef     Test callback
-#   @return     res             scalar      Callback result
-#               err             str         Exception text
-#               warn            str         Warning text
-# #
-
-# #
-#   DisplayUI-CSRF.t › Helpers › Capture Output
+#   DisplayUI CSRF › Helpers › Capture Output
 #   
 #   Run callback; get everything it prints to STDOUT.
 #   
@@ -520,7 +661,7 @@ sub _capture
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Write Token
+#   DisplayUI CSRF › Helpers › Write Token
 #   
 #   Write temp token file, point $CSRF_TOKEN_FILE at it.
 #   Pass undef to delete file.
@@ -548,7 +689,7 @@ sub _write_token_file
 }
 
 # #
-#   DisplayUI-CSRF.t › Helpers › Request Allowed
+#   DisplayUI CSRF › Helpers › Request Allowed
 #   
 #   Set %FORM, run _csrf_request_allowed(), print notes, check that
 #   it didn't die / warn, and returned the expected status.
@@ -577,14 +718,14 @@ sub _check_request
                     : 'invalid';
 
     note(
-        _note_field( 'UI_CSRF', defined( $config{UI_CSRF} ) ? $config{UI_CSRF} : 'not set' ) . "\n" .
-        _note_field( 'Action', defined( $FORM{action} ) ? $FORM{action} : 'undef' ) . "\n" .
-        ( defined( $FORM{fix} ) ? _note_field( 'Fix', $FORM{fix} ) . "\n" : '' ) .
-        _note_field( 'Token', $token_label ) . "\n" .
-        _note_field( 'Expect', $expect ? 'allowed (1)' : 'blocked (0)' ) . "\n" .
-        _note_field( 'Result', defined( $res ) ? ( $res ? 'allowed (1)' : 'blocked (0)' ) : 'undef' ) . "\n" .
-        ( $err  ? _note_field( 'Error', $err ) . "\n" : '' ) .
-        ( $warn ? _note_field( 'Warning', $warn ) . "\n" : '' ) .
+        _field_note( 'UI_CSRF', defined( $config{UI_CSRF} ) ? $config{UI_CSRF} : 'not set' ) . "\n" .
+        _field_note( 'Action', defined( $FORM{action} ) ? $FORM{action} : 'undef' ) . "\n" .
+        ( defined( $FORM{fix} ) ? _field_note( 'Fix', $FORM{fix} ) . "\n" : '' ) .
+        _field_note( 'Token', $token_label ) . "\n" .
+        _field_note( 'Expect', $expect ? 'allowed (1)' : 'blocked (0)' ) . "\n" .
+        _field_note( 'Result', defined( $res ) ? ( $res ? 'allowed (1)' : 'blocked (0)' ) : 'undef' ) . "\n" .
+        ( $err  ? _field_note( 'Error', $err ) . "\n" : '' ) .
+        ( $warn ? _field_note( 'Warning', $warn ) . "\n" : '' ) .
         " \n\n"
     );
 
@@ -596,7 +737,7 @@ sub _check_request
 }
 
 # #
-#   DisplayUI-CSRF.t › Core › Module List
+#   DisplayUI CSRF › Core › Module List
 #   
 #   Print file being tested, and full list of all CSF modules and paths.
 #   
@@ -663,7 +804,7 @@ for my $module ( @modules_csf )
 }
 
 # #
-#   DisplayUI-CSRF.t › Core › Load DisplayUI.pm CSRF Code
+#   DisplayUI CSRF › Core › Load DisplayUI.pm CSRF Code
 #   
 #   Copy %CSRF_ACTIONS_READONLY, and all the needed subs from
 #   DisplayUI.pm, swap the CSRF_TOKEN_FILE / CSRF_TOKEN_TTL consts
@@ -770,7 +911,7 @@ for my $sub_name (
 }
 
 # #
-#   DisplayUI-CSRF.t - CSRF Integration
+#   DisplayUI CSRF - CSRF Integration
 #   
 #   See DisplayUI and make sure it:
 #       - Check the request before running action
@@ -815,7 +956,7 @@ Test::More::like(
 Test::More::like( $module_src, qr{/dev/urandom}, "token is generated from /dev/urandom" );
 
 # #
-#   DisplayUI-CSRF.t › Module › API
+#   DisplayUI CSRF › Module › API
 #   
 #   Make sure module has all subs and consts we need for tests
 # #
@@ -840,13 +981,13 @@ for my $sub_name (
     ok( $sub_ref, RUNTIME_PACKAGE() . " provides $sub_name()" );
 
     note(
-        _note_field( 'Package', RUNTIME_PACKAGE() ) . "\n" .
-        _note_field( 'Sub', "$sub_name( )" ) . "\n" .
-        _note_field(
+        _field_note( 'Package', RUNTIME_PACKAGE() ) . "\n" .
+        _field_note( 'Sub', "$sub_name( )" ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $sub_available",
         ) . "\n" .
-        _note_field(
+        _field_note(
             'Reference',
             "Expect:    CODE\nActual:    $sub_ref_type",
         ) . "\n" .
@@ -867,9 +1008,9 @@ for my $constant_name (
     ok( $const_found eq 'Yes', RUNTIME_MODULE() . " declares constant $constant_name" );
 
     note(
-        _note_field( 'Module', RUNTIME_MODULE() ) . "\n" .
-        _note_field( 'Constant', $constant_name ) . "\n" .
-        _note_field(
+        _field_note( 'Module', RUNTIME_MODULE() ) . "\n" .
+        _field_note( 'Constant', $constant_name ) . "\n" .
+        _field_note(
             'Available',
             "Expect:    Yes\nActual:    $const_found",
         ) . "\n" .
@@ -878,7 +1019,7 @@ for my $constant_name (
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Enabled Setting
+#   DisplayUI CSRF › Tests › Enabled Setting
 #   
 #   UI_CSRF in csf.conf; missing / empty means disabled.
 # #
@@ -906,7 +1047,7 @@ for my $item ( @enabled_cases )
 %config = ( UI_CSRF => '1' );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Token Create
+#   DisplayUI CSRF › Tests › Token Create
 #
 #   Missing token file creates a new 64 hex token, saved root only.
 # #
@@ -938,7 +1079,7 @@ Test::More::ok( -e "$CSRF_TOKEN_FILE.lock", "token lock file is created" );
 Test::More::is( ( stat( "$CSRF_TOKEN_FILE.lock" ) )[2] & 07777, 0600, "token lock file permissions are 0600 (root only)" );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Token Reuse
+#   DisplayUI CSRF › Tests › Token Reuse
 #   
 #   Existing valid token returned unchanged
 # #
@@ -946,7 +1087,7 @@ Test::More::is( ( stat( "$CSRF_TOKEN_FILE.lock" ) )[2] & 07777, 0600, "token loc
 Test::More::is( _csrf_token_get( ), $token, "existing token is reused on the next page load" );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Token Rotate
+#   DisplayUI CSRF › Tests › Token Rotate
 #   
 #   Deleting the token file creates a different (new) token
 # #
@@ -958,7 +1099,7 @@ Test::More::like( $token_new, RUNTIME_TOKEN_REGEX, "rotated token is 64 lowercas
 Test::More::isnt( $token_new, $token, "deleting the token file creates a different token" );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Bad Token Files
+#   DisplayUI CSRF › Tests › Bad Token Files
 #   
 #   Replace bad token with new one if:
 #       -   Token file is empty
@@ -992,7 +1133,7 @@ for my $item ( @bad_tokens )
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Token Lifetime / Rotation
+#   DisplayUI CSRF › Tests › Token Lifetime / Rotation
 #   
 #   Token replaced after CSRF_TOKEN_TTL secs.
 #   
@@ -1018,7 +1159,7 @@ for my $item ( @bad_tokens )
     };
 
     note(
-        _note_field( 'TTL', "$CSRF_TOKEN_TTL secs" ) . "\n" .
+        _field_note( 'TTL', "$CSRF_TOKEN_TTL secs" ) . "\n" .
         " \n\n"
     );
 
@@ -1095,7 +1236,7 @@ for my $item ( @bad_tokens )
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Compare
+#   DisplayUI CSRF › Tests › Compare
 #
 #   _csrf_equal() only matches exact same str
 # #
@@ -1121,7 +1262,7 @@ for my $item ( @equal_cases )
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Requests
+#   DisplayUI CSRF › Tests › Requests
 #   
 #   Valid token used for request tests below
 # #
@@ -1130,7 +1271,7 @@ _write_token_file( undef );
 my $token_valid = _csrf_token_get( );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Read Only Actions
+#   DisplayUI CSRF › Tests › Read Only Actions
 #   
 #   Every action in %CSRF_ACTIONS_READONLY should load w/o a token
 # #
@@ -1143,7 +1284,7 @@ for my $act ( sort keys %CSRF_ACTIONS_READONLY )
 _check_request( "read only: undef action (home)", { }, 1 );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Write Actions
+#   DisplayUI CSRF › Tests › Write Actions
 #   
 #   Actions that modify the server / settings, requires a valid token.
 # #
@@ -1172,7 +1313,7 @@ for my $act ( @actions_write )
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Bad Tokens
+#   DisplayUI CSRF › Tests › Bad Tokens
 #   
 #   Only exact token should be accepted
 # #
@@ -1195,7 +1336,7 @@ for my $item ( @bad_sent )
 }
 
 # #
-#   DisplayUI-CSRF.t › Tests › Unknown Action
+#   DisplayUI CSRF › Tests › Unknown Action
 #   
 #   Actions that does not exist should require a valid token as well.
 # #
@@ -1203,7 +1344,7 @@ for my $item ( @bad_sent )
 _check_request( "unknown action: no token", { action => 'doesnotexist' }, 0 );
 
 # #
-#   DisplayUI-CSRF.t › Tests › Server Check Fix
+#   DisplayUI CSRF › Tests › Server Check Fix
 #   
 #   'servercheck' has two different types of page action:
 #       -   View only
@@ -1221,7 +1362,7 @@ _check_request( "servercheck: fix, wrong token", { action => 'servercheck', fix 
 _check_request( "servercheck: fix, valid token", { action => 'servercheck', fix => 'services_disable', csf_token => $token_valid }, 1 );
 
 # #
-#   DisplayUI-CSRF.t › Tests › CSRF Disabled
+#   DisplayUI CSRF › Tests › CSRF Disabled
 #   
 #   Check that UI_CSRF = "0" allows request without valid token.
 #   Check that missing UI_CSRF setting does not kill / disable
@@ -1240,7 +1381,7 @@ _check_request( "UI_CSRF not set: saveconf, no token", { action => 'saveconf' },
 %config = ( UI_CSRF => '1' );
 
 # #
-#   DisplayUI-CSRF.t › Tests › JS Output
+#   DisplayUI CSRF › Tests › JS Output
 #   
 #   _csrf_init() prints token script when enabled, nothing when
 #   disabled
@@ -1249,10 +1390,10 @@ _check_request( "UI_CSRF not set: saveconf, no token", { action => 'saveconf' },
 my ( $js, $js_err, $js_warn ) = _capture( sub { _csrf_init( ) } );
 
 note(
-    _note_field( 'UI_CSRF', $config{UI_CSRF} ) . "\n" .
-    _note_field( 'Length', length( $js ) ) . "\n" .
-    ( $js_err  ? _note_field( 'Error', $js_err ) . "\n" : '' ) .
-    ( $js_warn ? _note_field( 'Warning', $js_warn ) . "\n" : '' ) .
+    _field_note( 'UI_CSRF', $config{UI_CSRF} ) . "\n" .
+    _field_note( 'Length', length( $js ) ) . "\n" .
+    ( $js_err  ? _field_note( 'Error', $js_err ) . "\n" : '' ) .
+    ( $js_warn ? _field_note( 'Warning', $js_warn ) . "\n" : '' ) .
     " \n\n"
 );
 
@@ -1292,7 +1433,7 @@ Test::More::is( $js, '', "[UI_CSRF 0] _csrf_init( ) prints nothing" );
 %config = ( UI_CSRF => '1' );
 
 # #
-#   DisplayUI-CSRF.t - Live Token File
+#   DisplayUI CSRF - Live Token File
 #   
 #   If the real token file is readable, check:
 #       -   Token and line formats
@@ -1339,7 +1480,7 @@ SKIP:
 }
 
 # #
-#   DisplayUI-CSRF.t › Core › Summary (Output)
+#   DisplayUI CSRF › Core › Summary (Output)
 #   
 #   Display final test info and either remove or retain the temp log
 #   files created during testing.
@@ -1359,18 +1500,25 @@ SKIP:
 my $tests_i = Test::More->builder->current_test;
 
 # #
-#   DisplayUI-CSRF.t › Core › Text Colors
+#   DisplayUI CSRF › Core › Text Colors
 #   
-#   Windows does not use the same terminal text colors as Linux, and
-#   on windows, these can screw up.
+#   Colors used by the summary.
+#   
+#   On Windows, 'prove --color' only knows the 16 basic colors, and
+#   reads the others wrong:
+#       greenl      \e[38;5;47m         47 = white background
+#       bluem       \e[38;5;33m         33 = yellow text
+#   
+#   Windows must use the basic colors here.
 # #
 
-my $clr_orange  = $^O eq 'MSWin32' ? "\e[93m" : $C{orangel};
-my $clr_yellow  = $^O eq 'MSWin32' ? "\e[93m" : $C{yellowm};
-my $clr_grey    = $^O eq 'MSWin32' ? "\e[90m" : $C{greyl};
-my $clr_green   = $^O eq 'MSWin32' ? "\e[92m" : $C{greenl};
-my $clr_blue    = $^O eq 'MSWin32' ? "\e[94m" : $C{bluem};
-my $clr_red     = $^O eq 'MSWin32' ? "\e[91m" : $C{redl};
+my $win_color   = ( $^O eq 'MSWin32' and $C{end} ne '' ) ? 1 : 0;
+my $clr_orange  = $win_color ? "\e[93m" : $C{orangel};
+my $clr_yellow  = $win_color ? "\e[93m" : $C{yellowm};
+my $clr_grey    = $win_color ? "\e[90m" : $C{greyl};
+my $clr_green   = $win_color ? "\e[92m" : $C{greenl};
+my $clr_blue    = $win_color ? "\e[94m" : $C{bluem};
+my $clr_red     = $win_color ? "\e[91m" : $C{redl};
 my $clr_end     = $C{end};
 
 my $summary = "$clr_orange" . "Test Summary$clr_end\n" .
