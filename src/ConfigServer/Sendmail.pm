@@ -146,7 +146,7 @@ sub relay
     {
         local $SIG{CHLD} = 'DEFAULT';
         my $error = 0;
-        open (my $MAIL, "|-", "$config{SENDMAIL} -f $from -t")
+        open( my $MAIL, "|-", $config{SENDMAIL}, "-f", $from, "-t" )
             or Carp::carp("Unable to send SENDMAIL alert via [$config{SENDMAIL}]: $!");
 
         print $MAIL $data;
