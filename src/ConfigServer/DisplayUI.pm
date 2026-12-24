@@ -3731,7 +3731,8 @@ EOF
 
         &_getethdev;
         my ( $childin, $childout);
-        my $pid 		= IPC::Open3::open3( $childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n");
+        my @wait        = split( ' ', $config{IPTABLESWAIT} );
+        my $pid         = IPC::Open3::open3( $childin, $childout, $childout, $config{IPTABLES}, @wait, "-L", "LOCALINPUT", "-n" );
         my @iptstatus 	= <$childout>;
 
         waitpid ( $pid, 0 );

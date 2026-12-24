@@ -889,7 +889,8 @@ sub check_firewall
     if ( -x $config{IPTABLES} )
     {
         my ( $childin, $childout );
-        my $mypid       = IPC::Open3::open3( $childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -L INPUT -n" );
+        my @wait        = split( ' ', $config{IPTABLESWAIT} );
+        my $mypid       = IPC::Open3::open3( $childin, $childout, $childout, $config{IPTABLES}, @wait, "-L", "INPUT", "-n" );
         my @iptstatus   = <$childout>;
 
         waitpid ( $mypid, 0 );
