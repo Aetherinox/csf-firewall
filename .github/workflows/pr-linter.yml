@@ -1,0 +1,206 @@
+# #
+#   @type               github workflow
+#   @author             Aetherinox
+#   @url                https://github.com/Aetherinox
+#   @usage              runs the csf linter on each pr
+#                           check all files in src/, with changes from the pr.
+#                           Shows the errors, or says that all checks passed.
+#
+#   @notes              Linter runs code from the pr.
+#                       NEVER use secrets, DON'T change to 'pull_request_target'.
+#                       PR lint result comment is posted by issues-scan.yml
+#   
+#   @warn               Never add secrets here.
+# #
+
+name: '🔖 PR › Linter'
+run-name: '🔖 PR › Linter'
+
+# #
+#   triggers
+# #
+
+on:
+    pull_request:
+        branches:
+            - main
+
+# #
+#   permissions
+#       RO; code from pr can't change the repo files
+# #
+
+permissions:
+    contents: read
+
+# #
+#   jobs
+# #
+
+jobs:
+
+    # #
+    #   Job › Linter
+    # #
+
+    job-pr-linter:
+        name: >-
+            PR › Linter
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+
+            # #
+            #   PR › Linter › Checkout
+            #   
+            #   Gets code with the changes from the pr
+            # #
+
+            - name: >-
+                  ☑️ Checkout
+              uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            # #
+            #   PR › Linter › Use Linter From Main
+            #   
+            #   PR could change the linter so that it always passes
+            # #
+
+            - name: >-
+                  🔄 Use Linter From Main
+              run: |
+                  git fetch --depth 1 origin main
+                  git checkout FETCH_HEAD -- tests/perl/csf_linter.pl
+
+            # #
+            #   PR › Linter › Setup
+            # #
+
+            - name: >-
+                  ⚙️ Setup
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq libwww-perl
+                  sudo mkdir -p /etc/csf /usr/local/csf/lib /usr/local/csf/bin
+                  sudo cp src/csf.generic.conf /etc/csf/csf.conf
+                  sudo cp src/sanity.txt /usr/local/csf/lib/
+                  sudo cp src/regex.custom.pm /usr/local/csf/bin/
+                  sudo chmod g-w /var/log
+
+            # #
+            #   PR › Linter › Create Script
+            #   
+            #   Both linter steps below use this script.
+            #       lint.sh <name> <checks>
+            #   
+            #   Shows the result in the log and on summary page, saves
+            #   it for issues-scan.yml.
+            # #
+
+            - name: >-
+                  📄 Create Script
+              id: script
+              run: |
+                  cat > "$RUNNER_TEMP/lint.sh" <<'EOF'
+                  name="$1"
+                  checks="$2"
+                  result="$RUNNER_TEMP/$name.txt"
+
+                  sudo env CSF_SOURCE=source CHECKSUBS_PERL=5.10.1 CHECKSUBS_FAIL="$checks" \
+                      perl tests/perl/csf_linter.pl ConfigServer src/csf.pl src/lfd.pl src/csget.pl \
+                      > "$result" 2>&1
+                  code=$?
+
+                  cat "$result"
+
+                  # #
+                  #   Remove colors, long path in front of each file, and the
+                  #   line that says that no code was ran (next step runs it)
+                  # #
+
+                  sed -i -e 's/\x1b\[[0-9;]*m//g' -e "s#$GITHUB_WORKSPACE/##g" \
+                      -e '/^Stopped\. None of the files/d' "$result"
+
+                  if [ "$code" -eq 0 ]; then
+                      status="All checks passed."
+                  else
+                      status="Issues were found. They must be fixed before this can be merged."
+                  fi
+
+                  {
+                      echo "## CSF Linter: $checks"
+                      echo "$status"
+                      echo "<pre>"
+                      head -c 50000 "$result" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+                      echo "</pre>"
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+                  echo ""
+                  echo "$status"
+
+                  exit "$code"
+                  EOF
+
+            # #
+            #   PR › Linter › Network › Run
+            #   
+            #   Run NETWORK check through linter first, save result
+            #   right away. Code from the pr is not ran if something
+            #   is found, therefore, it can't hide the result.
+            # #
+
+            - name: >-
+                  🧪 Linter › Network › Run
+              run: |
+                  bash "$RUNNER_TEMP/lint.sh" network "NETWORK"
+
+            # #
+            #   PR › Linter › Network › Save Results
+            #   
+            #   Save result immediately as artifact
+            # #
+
+            - name: >-
+                  💾 Linter › Network › Save Result
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: linter-network
+                  path: ${{ runner.temp }}/network.txt
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 5
+
+            # #
+            #   PR › Linter › Code › Run
+            #   
+            #   After NETWORK check in linter runs, then run the other
+            #   checks, even if NETWORK check failed.
+            #   
+            #   Ensures pr gets all errors at once.
+            # #
+
+            - name: >-
+                  🧪 Linter › Code › Run
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              run: |
+                  bash "$RUNNER_TEMP/lint.sh" code "MISSING EXPORT STRICT COMPAT DUPE"
+
+            # #
+            #   PR › Linter › Code › Save Result
+            #   
+            #   Save results to file as artifact
+            # #
+
+            - name: >-
+                  💾 Linter › Code › Save Result
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: linter-code
+                  path: ${{ runner.temp }}/code.txt
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 5
