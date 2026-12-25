@@ -101,6 +101,20 @@ env:
           { "name": "AC › Review Required",         "color": "8F1784", "description": "PR needs to be reviewed by another person, after the requested changes have been made" },
           { "name": "AC › Security Warning",        "color": "761620", "description": "Does not conform to developer policies, or includes potentially dangerous code" },
           { "name": "AC › Skipped Scan",            "color": "8F1784", "description": "Author has skipped code scan" },
+          { "name": "LINT › MISSING",                "color": "b5562a", "description": "Calls a sub that does not exist" },
+          { "name": "LINT › FQN",                    "color": "b5562a", "description": "Calls a sub from another module without its full name" },
+          { "name": "LINT › USE",                    "color": "b5562a", "description": "Loads a module without ( ) at the end" },
+          { "name": "LINT › ISA",                    "color": "b5562a", "description": "Module inherits subs from another module" },
+          { "name": "LINT › EXPORT",                 "color": "b5562a", "description": "Module adds its subs to every file that loads it" },
+          { "name": "LINT › AMPCALL",                "color": "b5562a", "description": "Calls a sub with & in front" },
+          { "name": "LINT › COMPAT",                 "color": "b5562a", "description": "Requires a newer version of Perl" },
+          { "name": "LINT › PARENS",                 "color": "b5562a", "description": "Calls a Perl func without ( )" },
+          { "name": "LINT › QUOTES",                 "color": "b5562a", "description": "Hash key has quotes that are not needed" },
+          { "name": "LINT › OPEN",                   "color": "b5562a", "description": "Opens a file the old way" },
+          { "name": "LINT › SHELL",                  "color": "b5562a", "description": "Runs a command through shell" },
+          { "name": "LINT › NETWORK",                "color": "b5562a", "description": "Can contact an unknown server, or hide code" },
+          { "name": "LINT › DUPE",                   "color": "b5562a", "description": "Sub declared in the same file twice" },
+          { "name": "LINT › STRICT",                 "color": "b5562a", "description": "File does not have 'use strict'" },
           { "name": "Status › Duplicate",           "color": "75536b", "description": "Issue or pull request already exists" },
           { "name": "Status › Accepted",            "color": "2e7539", "description": "This pull request has been accepted" },
           { "name": "Status › Autoclosed",          "color": "3E0915", "description": "Originally stale and was autoclosed for no activity" },
@@ -305,42 +319,46 @@ jobs:
                   echo "‎"
 
             # #
-            #   [ Create Labels ] Verify Existing Labels
+            #   Labels › Create / Verify
+            #   
+            #   Creates labels from LABELS_JSON that the repo does not have yet.
             # #
 
             - name: >-
-                  🏷️ Verify Existing Labels
-              id: task_label_create_verify
+                  🏷️ Verify Labels
               uses: actions/github-script@v7
               with:
-                  github-token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
+                  github-token: ${{ github.token }}
                   script: |
-                      const labels = JSON.parse( process.env.LABELS_JSON );
+                      const repo        = { owner: context.repo.owner, repo: context.repo.repo };
+                      const existing    = await github.paginate( github.rest.issues.listLabelsForRepo, { ...repo, per_page: 100 } );
+                      const names       = existing.map( ( item ) => item.name.toLowerCase( ) );
+
+                      const labels      = JSON.parse( process.env.LABELS_JSON );
+                      const count       = { added: 0, skipped: 0, failed: 0 };
+
                       for ( const label of labels )
                       {
+                          if ( names.includes( label.name.toLowerCase( ) ) )
+                          {
+                              count.skipped++;
+                              continue;
+                          }
+
                           try
                           {
-                              await github.rest.issues.createLabel(
-                              {
-                                  owner:        context.repo.owner,
-                                  repo:         context.repo.repo,
-                                  name:         label.name,
-                                  description:  label.description || 'No Description',
-                                  color:        label.color
-                              });
+                              await github.rest.issues.createLabel( { ...repo, ...label } );
+                              console.log( `Added label '${ label.name }'` );
+                              count.added++;
                           }
                           catch ( err )
                           {
-                              if ( err.status === 422 )
-                              {
-                                  console.log( `Label '${label.name}' already exists. Skipping.` );
-                              }
-                              else
-                              {
-                                  console.error( `Error creating label '${label.name}': ${err}` );
-                              }
+                              console.error( `Error creating label '${ label.name }': ${ err }` );
+                              count.failed++;
                           }
                       }
+
+                      console.log( `Labels: ${ count.added } added, ${ count.skipped } already exist, ${ count.failed } failed, ${ labels.length } total` );
 
     # #
     #   Job [ Assign Labels ]

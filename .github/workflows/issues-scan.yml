@@ -3,13 +3,20 @@
 #   @author             Aetherinox
 #   @url                https://github.com/Aetherinox
 #   @usage              pull request auto-scan
-#                           scans all of the files related to a particular pull request
-#                           if the code in the files being submitted contains code that is forbidden,
+#                           waits until pr-linter.yml has checked a pull request, then:
+#                               - posts a comment with info about the pull request, and the result
+#                               - adds labels
+#                               - adds the pull request number to the title
+#                           `!rescan` in a pull request comment runs the linter again
+#   
 #                           a report is generated and posted as a comment in the PR.
+#   
 #                       sends notifications to discord using webhooks
 #
-#   @notes              skips title changes if the author of the PR is renovate[bat]
-#
+#   @notes              this workflow can edit pr, it must NEVER run or checkout
+#                       code from a pr. it only reads the linter result as text.
+#                       skips title changes if the author of the PR is renovate[bot]
+#   
 #   @secrets            secrets.SELF_TOKEN                                          self github personal access token (fine-grained)
 #                       secrets.SELF_TOKEN_CL                                       self github personal access token (classic)
 #                       secrets.NPM_TOKEN                                           self npmjs access token
@@ -38,7 +45,7 @@
 #                           https://github.com/nektos/act
 #                       Extract act to folder
 #                       Add system env var with path to act.exe
-#                       Run the commands:
+#                       Run cmds:
 #                           git pull https://github.com/username/repo
 #                           act -W .github/workflows/issues-scan.yml -P ubuntu-latest=catthehacker/ubuntu:full-22.04
 #                           act -W .github/workflows/issues-scan.yml -s TOKEN_CL=XXXXXXXXXX --pull=false
@@ -50,17 +57,26 @@ run-name: '🎫 PR › Scan'
 # #
 #   triggers
 #       conditions:
-#           - if PR created targeting branch `main`
+#           - if 'PR › Linter' is done; name must match the name in pr-linter.yml
 #           - if user `Aetherinox` types `!rescan`
 # #
 
 on:
-    pull_request_target:
-        branches:
-            - main
+    workflow_run:
+        workflows:
+            - '🔖 PR › Linter'
+        types:
+            - completed
     issue_comment:
         types:
             - created
+
+# #
+#   permissions
+#       each job sets its own
+# #
+
+permissions: { }
 
 # #
 #   environment variables
@@ -76,6 +92,7 @@ env:
     LABEL_CHECK_SECURITY_ERR:       AC › Security Warning
     LABEL_CHECK_STATUS_CHGMADE:     AC › Changes Made
     LABEL_CHECK_SCAN_SKIPPED:       AC › Skipped Scan
+    LABEL_LINT_PREFIX:              'LINT › '
     LABEL_TYPE_PR:                  Type › Pull Request
     LABEL_TYPE_DEPENDENCY:          Type › Dependency
     LABEL_TYPE_GITACTION:           Type › Git Action
@@ -99,6 +116,20 @@ env:
           { "name": "AC › Review Required",         "color": "8F1784", "description": "PR needs to be reviewed by another person, after the requested changes have been made" },
           { "name": "AC › Security Warning",        "color": "761620", "description": "Does not conform to developer policies, or includes potentially dangerous code" },
           { "name": "AC › Skipped Scan",            "color": "8F1784", "description": "Author has skipped code scan" },
+          { "name": "LINT › MISSING",                "color": "b5562a", "description": "Calls a sub that does not exist" },
+          { "name": "LINT › FQN",                    "color": "b5562a", "description": "Calls a sub from another module without its full name" },
+          { "name": "LINT › USE",                    "color": "b5562a", "description": "Loads a module without ( ) at the end" },
+          { "name": "LINT › ISA",                    "color": "b5562a", "description": "Module inherits subs from another module" },
+          { "name": "LINT › EXPORT",                 "color": "b5562a", "description": "Module adds its subs to every file that loads it" },
+          { "name": "LINT › AMPCALL",                "color": "b5562a", "description": "Calls a sub with & in front" },
+          { "name": "LINT › COMPAT",                 "color": "b5562a", "description": "Requires a newer version of Perl" },
+          { "name": "LINT › PARENS",                 "color": "b5562a", "description": "Calls a Perl func without ( )" },
+          { "name": "LINT › QUOTES",                 "color": "b5562a", "description": "Hash key has quotes that are not needed" },
+          { "name": "LINT › OPEN",                   "color": "b5562a", "description": "Opens a file the old way" },
+          { "name": "LINT › SHELL",                  "color": "b5562a", "description": "Runs a command through shell" },
+          { "name": "LINT › NETWORK",                "color": "b5562a", "description": "Can contact an unknown server, or hide code" },
+          { "name": "LINT › DUPE",                   "color": "b5562a", "description": "Sub declared in the same file twice" },
+          { "name": "LINT › STRICT",                 "color": "b5562a", "description": "File does not have 'use strict'" },
           { "name": "Status › Duplicate",           "color": "75536b", "description": "Issue or pull request already exists" },
           { "name": "Status › Accepted",            "color": "2e7539", "description": "This pull request has been accepted" },
           { "name": "Status › Autoclosed",          "color": "3E0915", "description": "Originally stale and was autoclosed for no activity" },
@@ -117,7 +148,7 @@ env:
           { "name": "Type › Lock Maintenance",      "color": "FBCA04", "description": "Sync package-lock.json" },
           { "name": "Type › Docs",                  "color": "0e588d", "description": "Improvements or modifications to docs" },
           { "name": "Type › Feature",               "color": "3c4e93", "description": "Feature request" },
-          { "name": "Type › Git Action",            "color": "030406", "description": "GitHub Action / workflow" },
+          { "name": "Type › Git Action",            "color": "030406", "description": "Github Action / workflow" },
           { "name": "Type › Pull Request",          "color": "8F1784", "description": "Normal pull request" },
           { "name": "Type › Roadmap",               "color": "8F1784", "description": "Accepted feature or bug currently planned for implementation" },
           { "name": "Type › Internal",              "color": "A51994", "description": "Assigned items are for internal developer use" },
@@ -170,757 +201,506 @@ env:
 jobs:
 
     # #
+    #   Job › PR Rescan
+    # #
+
+    job-pr-rescan:
+        name: >-
+            PR › Rescan
+        if: >-
+            github.event_name == 'issue_comment' &&
+            github.event.issue.pull_request &&
+            github.event.comment.user.login == 'Aetherinox' &&
+            startsWith( github.event.comment.body, '!rescan' )
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            actions: write
+            issues: write
+            pull-requests: write
+        outputs:
+            run: ${{ steps.rescan.outputs.run }}
+            sha: ${{ steps.rescan.outputs.sha }}
+        steps:
+
+            # #
+            #   PR › Rescan › React
+            #   
+            #   Shows in pr that cmd was seen. Skipped if the comment was deleted.
+            # #
+
+            - name: >-
+                  React
+              uses: actions/github-script@v7
+              with:
+                  github-token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
+                  script: |
+                      try
+                      {
+                          await github.rest.reactions.createForIssueComment(
+                          {
+                              owner:        context.repo.owner,
+                              repo:         context.repo.repo,
+                              comment_id:   context.payload.comment.id,
+                              content:      'eyes'
+                          });
+                      }
+                      catch ( err )
+                      {
+                          console.log( `Reaction skipped; ${ err.status === 404 ? 'comment was deleted' : err }` );
+                      }
+
+            # #
+            #   PR › Rescan › Run Linter
+            #   
+            #   Uses gh's own token, bot is not needed to start workflow.
+            # #
+
+            - name: >-
+                  Run Linter
+              id: rescan
+              uses: actions/github-script@v7
+              with:
+                  github-token: ${{ github.token }}
+                  script: |
+                      const repo        = { owner: context.repo.owner, repo: context.repo.repo };
+                      const id          = String( context.payload.comment.id );
+                      const linter      = 'pr-linter.yml';
+
+                      const { data: pull } = await github.rest.pulls.get( { ...repo, pull_number: context.issue.number } );
+
+                      console.log( `Pull request:   #${ pull.number } ${ pull.title }` );
+                      console.log( `Commit:         ${ pull.head.sha }` );
+
+                      if ( pull.state !== 'open' )
+                          return core.setFailed( 'This pull request is closed.' );
+
+                      // #
+                      //  Start the linter
+                      // #
+
+                      await github.rest.actions.createWorkflowDispatch(
+                      {
+                          ...repo,
+                          workflow_id:      linter,
+                          ref:              'main',
+                          inputs:           { number: String( pull.number ), sha: pull.head.sha, id }
+                      });
+
+                      console.log( 'Linter:         started; waiting for the result' );
+
+                      // #
+                      //  Wait until done. Checks every 10 sec for 13 min
+                      // #
+
+                      let status = '';
+                      for ( let i = 0; i < 78; i++ )
+                      {
+                          await new Promise( ( done ) => setTimeout( done, 10000 ) );
+
+                          const { data } = await github.rest.actions.listWorkflowRuns( { ...repo, workflow_id: linter, event: 'workflow_dispatch', per_page: 30 } );
+                          const run = data.workflow_runs.find( ( item ) => item.display_title.includes( `( ${ id } )` ) );
+
+                          if ( !run )
+                              continue;
+
+                          if ( run.status !== status )
+                          {
+                              status = run.status;
+                              console.log( `Linter:         ${ status }; ${ run.html_url }` );
+                          }
+
+                          if ( status === 'completed' )
+                          {
+                              console.log( `Result:         ${ run.conclusion }` );
+                              core.setOutput( 'run', run.id );
+                              core.setOutput( 'sha', pull.head.sha );
+                              return;
+                          }
+                      }
+
+                      core.setFailed( 'The linter did not finish in 13 minutes.' );
+
+    # #
     #   Job › PR Scan
-    #
-    #   automatically scan a pull request once it is submitted
+    #   
+    #   Posts the result of the linter in the pr
     # #
 
     job-pr-scan:
         name: >-
-            🎫 Issues › Autoscan
+            PR › Scan
+        needs: job-pr-rescan
+        if: >-
+            !cancelled() &&
+            (
+                needs.job-pr-rescan.result == 'success' ||
+                (
+                    github.event_name == 'workflow_run' &&
+                    github.event.workflow_run.event == 'pull_request' &&
+                    (
+                        github.event.workflow_run.conclusion == 'success' ||
+                        github.event.workflow_run.conclusion == 'failure'
+                    )
+                )
+            )
         runs-on: ubuntu-latest
-        # runs-on: apollo-x64
         timeout-minutes: 5
         permissions:
-            contents: read
             actions: read
             issues: write
-            pull-requests: read
+            pull-requests: write
         steps:
 
             # #
-            #   PR › Scan › Prerequisites › Check
+            #   PR › Scan › Get Result
+            #   
+            #   No result means the linter couldn't start
             # #
 
             - name: >-
-                  ☑️ Prerequisites › Check
-              id: pr_scan_prerequisites
-              run: |
-                  if [[ "$GITHUB_EVENT_NAME" != "pull_request_target" ]] && \
-                    { [[ "$GITHUB_EVENT_NAME" != "issue_comment" ]] || \
-                      [[ "$GITHUB_ACTOR" != "$ASSIGN_USER" ]] || \
-                      [[ "$(jq -r .comment.body "$GITHUB_EVENT_PATH")" != "!rescan"* ]]; }; then
-                      echo "Prerequisite conditions not met. Skipping job."
-                      echo "PRECHECK_RESULT=abort" >> $GITHUB_OUTPUT
-                  else
-                      echo "Prerequisite conditions met. Running job."
-                      echo "PRECHECK_RESULT=run" >> $GITHUB_OUTPUT
-                  fi
-
-            # #
-            #   PR › Scan › Prerequisites › Abort
-            # #
-
-            - name: >-
-                  ❌ Prerequisites › Abort
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'abort'
-              run: |
-                  echo "Stopping job gracefully — prerequisites not met."
-              env:
-                  GH_TOKEN: ${{ secrets.SELF_TOKEN_CL }}
-
-            # #
-            #   PR › Scan › Checkout
-            # #
-
-            - name: >-
-                  ☑️ Checkout
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: actions/checkout@v4
+                  Get Result
+              continue-on-error: true
+              uses: actions/download-artifact@v4
               with:
-                  fetch-depth: 0
+                  pattern: linter-*
+                  merge-multiple: true
+                  path: ${{ runner.temp }}/linter
+                  run-id: ${{ needs.job-pr-rescan.outputs.run || github.event.workflow_run.id }}
+                  github-token: ${{ github.token }}
 
             # #
-            #   PR › Scan › Job Information
-            # #
-
-            - name: >-
-                  🔄 Load Job
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: qoomon/actions--context@v4
-              id: 'context'
-
-            # #
-            #   PR › Scan › Start
-            # #
-
-            - name: >-
-                  ✅ Start
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              run: |
-                  echo "‎"
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-                  echo " Starting Job ${{ steps.context.outputs.job_name }}"
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-
-                  YEAR="$(date +'%Y')"
-                  echo "YEAR=${YEAR}" >> $GITHUB_ENV
-
-                  NOW="$(date +'%m-%d-%Y %H:%M:%S')"                                                #  02-25-2025 12:49:48
-                  echo "NOW=${NOW}" >> $GITHUB_ENV
-
-                  NOW_SHORT="$(date +'%m-%d-%Y')"                                                   #  02-25-2025
-                  echo "NOW_SHORT=${NOW_SHORT}" >> $GITHUB_ENV
-
-                  NOW_LONG="$(date +'%m-%d-%Y %H:%M')"                                              #  02-25-2025 12:49
-                  echo "NOW_LONG=${NOW_LONG}" >> $GITHUB_ENV
-
-                  NOW_DOCKER="$(date +'%Y%m%d')"                                                    #  20250225
-                  echo "NOW_DOCKER=${NOW_DOCKER}" >> $GITHUB_ENV
-
-                  NOW_DOCKER_TS="$(date -u +'%FT%T.%3NZ')"                                          #  2025-02-25T12:50:11.569Z
-                  echo "NOW_DOCKER_TS=${NOW_DOCKER_TS}" >> $GITHUB_ENV
-
-                  SHA1="$(git rev-parse HEAD)"                                                      #  71fad013cfce9116ec62779e4a7e627fe4c33627
-                  echo "SHA1=${SHA1}" >> $GITHUB_ENV
-
-                  SHA1_GH="$(echo ${GITHUB_SHA})"                                                   #  71fad013cfce9116ec62779e4a7e627fe4c33627
-                  echo "SHA1_GH=${SHA1_GH}" >> $GITHUB_ENV
-
-                  PKG_VER_1DIGIT="$(echo ${{ env.IMAGE_VERSION }} | cut -d '.' -f1-1)"              #  15.52.35 > 15
-                  echo "PKG_VER_1DIGIT=${PKG_VER_1DIGIT}" >> $GITHUB_ENV
-
-                  PKG_VER_2DIGIT="$(echo ${{ env.IMAGE_VERSION }} | cut -d '.' -f1-2)"              #  15.52.35 > 15.52
-                  echo "PKG_VER_2DIGIT=${PKG_VER_2DIGIT}" >> $GITHUB_ENV
-
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-                  echo "‎"
-                  echo "‎"
-                  sudo apt -qq update
-                  sudo apt -qq install tree
-                  echo "‎"
-                  echo "‎"
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-                  echo "‎"
-                  echo "‎"
-                  echo " Runner .............. ${{ runner.name }}"
-                  echo " Workflow ............ ${{ github.workflow }} (#${{ github.workflow_ref }})"
-                  echo " Run Number .......... ${{ github.run_number }}"
-                  echo " Ref ................. ${{ github.ref }}"
-                  echo " Ref Name ............ ${{ github.ref_name }}"
-                  echo " Event Name .......... ${{ github.event_name }}"
-                  echo " Repo ................ ${{ github.repository }}"
-                  echo " Repo Owner .......... ${{ github.repository_owner }}"
-                  echo " Run ID .............. https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-                  echo " Triggered By ........ ${{ github.actor }}"
-                  echo " SHA 1 (GITHUB_SHA) .. ${GITHUB_SHA}"
-                  echo " SHA 2 (github.sha) .. ${{ github.sha }}"
-                  echo " SHA 3 (env.SHA1) .... ${SHA1}"
-                  echo " SHA 4 (env.SHA1_GH) . ${SHA1_GH}"
-                  echo " Workspace ........... ${{ github.workspace }}"
-                  echo " PWD ................. ${PWD}"
-                  echo " Job Name ............ ${{ steps.context.outputs.job_name }}"
-                  echo " Job ID .............. ${{ steps.context.outputs.job_id }}"
-                  echo " Job URL ............. ${{ steps.context.outputs.job_url }}"
-                  echo " Run ID .............. ${{ steps.context.outputs.run_id }}"
-                  echo " Run Attempt ......... ${{ steps.context.outputs.run_attempt }}"
-                  echo " Run Number .......... ${{ steps.context.outputs.run_number }}"
-                  echo " Run URL ............. ${{ steps.context.outputs.run_url }}"
-                  echo " Run Env ............. ${{ steps.context.outputs.environment }}"
-                  echo " Run Env URL ......... ${{ steps.context.outputs.environment_url }}"
-                  echo " Run Deployment ...... ${{ steps.context.outputs.deployment_id }}"
-                  echo " Run Deployment URL .. ${{ steps.context.outputs.deployment_url }}"
-                  echo " Run Deployment ...... ${{ steps.context.outputs.deployment_id }}"
-                  echo " Run Runner Name ..... ${{ steps.context.outputs.runner_name }}"
-                  echo " Run Runner ID ....... ${{ steps.context.outputs.runner_id }}"
-                  echo " Year ................ ${YEAR}"
-                  echo " Now ................. ${NOW}"
-                  echo " Now (Short) ......... ${NOW_SHORT}"
-                  echo " Now (Long) .......... ${NOW_LONG}"
-                  echo " Now (Docker) ........ ${NOW_DOCKER}"
-                  echo " Now (Docker TS) ..... ${NOW_DOCKER_TS}"
-                  echo "‎"
-                  echo "‎"
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-                  echo "‎"
-                  echo "‎"
-                  tree -I node_modules -I .git
-                  echo "‎"
-                  echo "‎"
-                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
-                  echo "‎"
-                  echo "‎"
-
-            # #
-            #   PR Scan › Labels › Verify Existing
+            #   PR › Scan › Create/Verify Labels
             #   
-            #   check if repo has all of the needed issue / pr labels; create label if not exists
-            #   
-            #   action needed if using 'pull_request' and 'issue_comment'
-            #   to get the pull request, you would normally use ${{ github.event.number }}
-            #   however this isnt available for 'issue_comment'
+            #   Creates labels from LABELS_JSON that the repo does not have yet.
             # #
 
             - name: >-
-                  🎫 Labels › Verify Existing
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
+                  🏷️ Verify Labels
               uses: actions/github-script@v7
               with:
                   github-token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
                   script: |
-                      const labels = JSON.parse( process.env.LABELS_JSON );
+                      const repo        = { owner: context.repo.owner, repo: context.repo.repo };
+                      const existing    = await github.paginate( github.rest.issues.listLabelsForRepo, { ...repo, per_page: 100 } );
+                      const names       = existing.map( ( item ) => item.name.toLowerCase( ) );
+
+                      const labels      = JSON.parse( process.env.LABELS_JSON );
+                      const count       = { added: 0, skipped: 0, failed: 0 };
+
                       for ( const label of labels )
                       {
-                          try
+                          if ( names.includes( label.name.toLowerCase( ) ) )
                           {
-                              await github.rest.issues.createLabel(
-                              {
-                                  owner:        context.repo.owner,
-                                  repo:         context.repo.repo,
-                                  name:         label.name,
-                                  description:  label.description || 'No Description',
-                                  color:        label.color
-                              });
-                          }
-                          catch ( err )
-                          {
-                              if ( err.status === 422 )
-                              {
-                                  console.log( `Label '${label.name}' already exists. Skipping.` );
-                              }
-                              else
-                              {
-                                  console.error( `Error creating label '${label.name}': ${err}` );
-                              }
-                          }
-                      }
-
-            # #
-            #   PR Scan › Assign Pull Request ID to variable
-            #
-            #   get id (number) for pr when submitted
-            # #
-
-            - name: >-
-                  #️⃣ Pull-Request ID › Set
-              id: task_prscan_issue_num_set
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: actions/github-script@v7
-              with:
-                  github-token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
-                  script: |
-                      if ( context.issue.number )
-                      {
-                          // Return issue number if present
-                          return context.issue.number;
-                      }
-                      else
-                      {
-                          const data = (
-                              await github.rest.repos.listPullRequestsAssociatedWithCommit(
-                              {
-                                    commit_sha: context.sha,
-                                    owner:      context.repo.owner,
-                                    repo:       context.repo.repo,
-                              })
-                          ).data[0];
-
-                          if (data) {
-                              return data.number;
-                          } else {
-                              return '32';
-                          }
-                      }
-                  result-encoding: string
-
-            # #
-            #   PR Scan › Pull-Request ID › Print
-            #
-            #   prints the pr number detected
-            # #
-
-            - name: >-
-                  #️⃣ Pull-Request ID › Print
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              run: |
-                  echo '${{ steps.task_prscan_issue_num_set.outputs.result }}'
-
-            # #
-            #   PR Scan › Checkout
-            # #
-
-            - name: >-
-                  ☑️ Checkout
-              uses: actions/checkout@v4
-              if: |
-                  steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run' &&
-                  (
-                      github.event_name == 'pull_request_target' ||
-                      github.event_name == 'pull_request' ||
-                      (
-                          github.event_name == 'issue_comment' &&
-                          contains(github.event.comment.html_url, '/pull/') &&
-                          contains(github.event.comment.body, '/rescan')
-                      )
-                  )
-              with:
-                  token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
-                  fetch-depth: 0
-                  ref: "refs/pull/${{ steps.task_prscan_issue_num_set.outputs.result }}/merge"
-
-            # #
-            #   PR Scan › Setup NodeJS
-            # #
-
-            - name: >-
-                  ⚙️ Setup Node
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: actions/setup-node@v4
-
-            # #
-            #     PR Scan › Get List of Changed Files
-            #
-            #     Effortlessly track all changed files and directories relative to a target branch,
-            #     the current branch (preceding commit or the last remote commit), multiple branches,
-            #     or custom commits returning relative paths from the project root using this
-            #     GitHub action.
-            # #
-
-            - name: >-
-                  📄 Get changed files
-              id: task_prscan_changed_files_get
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: tj-actions/changed-files@v46
-              with:
-                  separator: ","
-
-            # #
-            #   PR Scan › List All Changed Files
-            # #
-
-            - name: >-
-                  📄 List all added files
-              id: task_prscan_added_files_get
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              run: |
-                  for file in ${CHANGED_FILES}; do
-                      echo "$file was changed"
-                  done
-              env:
-                  ADDED_FILES:      ${{ steps.task_prscan_changed_files_get.outputs.added_files }}
-                  MODIFIED_FILES:   ${{ steps.task_prscan_changed_files_get.outputs.modified_files }}
-                  CHANGED_FILES:    ${{ steps.task_prscan_changed_files_get.outputs.all_changed_files }}
-                  COUNT_ADDED:      ${{ steps.task_prscan_changed_files_get.outputs.added_files_count }}
-                  COUNT_MODIFIED:   ${{ steps.task_prscan_changed_files_get.outputs.modified_files_count }}
-                  COUNT_DELETED:    ${{ steps.task_prscan_changed_files_get.outputs.deleted_files_count }}
-                  COUNT_RENAMED:    ${{ steps.task_prscan_changed_files_get.outputs.renamed_files_count }}
-                  COUNT_COPIED:     ${{ steps.task_prscan_changed_files_get.outputs.copied_files_count }}
-
-            # #
-            #   PR Scan › List Directories / File Structure
-            # #
-
-            - name: >-
-                  📂 List Directories
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              run: |
-                  ls
-
-            # #
-            #   PR Scan › Autocheck
-            # #
-
-            - name: >-
-                  ☑️ Run Autocheck
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              uses: actions/github-script@v7
-              with:
-                  github-token: ${{ secrets.ADMINSERV_TOKEN_CL }}
-                  script: |
-                      console.log('Running Autoscan')
-                      console.log(JSON.stringify(context, null, 4));
-                      console.log(JSON.stringify(github, null, 4));
-                      let ct = context;
-
-                      if (!ct) {
-                        ct = context;
-                      }
-
-                      const fs                = require( 'fs' );
-                      const escape_html       = ( unsafe ) => unsafe.replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' ).replace( /"/g, '&quot;' ).replace( /'/g, '&#039;' );
-                      const labels            = [];
-
-                      const files_List  = `${{ steps.task_prscan_changed_files_get.outputs.all_changed_files }}` || ''
-                      const files_Array = files_List.split(',')
-
-                      let branch_ref    = '';
-                      let base_ref      = '';
-                      let pr_created_at = '';
-                      let pr_title      = '';
-                      let pr_number     = 0;
-                      let pr_html_url   = '';
-                      let pr_author     = '';
-
-                      if (ct.payload.pull_request) {
-                          branch_ref    = ct.payload.pull_request.head.ref;
-                          base_ref      = ct.payload.pull_request.base.ref;
-                          pr_created_at = ct.payload.pull_request.created_at;
-                          pr_title      = ct.payload.pull_request.title;
-                          pr_number     = ct.payload.pull_request.number;
-                          pr_html_url   = ct.payload.pull_request.html_url;
-                          pr_author     = ct.payload.pull_request.user.login;
-                      } else if (ct.payload.comment && ct.issue) {
-                          const pr_num_from_issue = ct.issue.number;
-                          const { data: pr } = await github.rest.pulls.get({
-                              owner: ct.repo.owner,
-                              repo: ct.repo.repo,
-                              pull_number: pr_num_from_issue
-                          });
-                          branch_ref    = pr.head.ref;
-                          base_ref      = pr.base.ref;
-                          pr_created_at = pr.created_at;
-                          pr_title      = pr.title;
-                          pr_number     = pr.number;
-                          pr_html_url   = pr.html_url;
-                          pr_author     = pr.user.login;
-                      } else {
-                          branch_ref    = 'unknown';
-                          base_ref      = 'unknown';
-                          pr_created_at = '';
-                          pr_title      = 'unknown';
-                          pr_number     = 0;
-                          pr_html_url   = '';
-                          pr_author     = 'unknown';
-                      }
-
-                      const prLabelsData = await github.rest.issues.listLabelsOnIssue({
-                          issue_number: pr_number,
-                          owner: ct.repo.owner,
-                          repo: ct.repo.repo
-                      });
-                      const existingLabelNames = prLabelsData.data.map(label => label.name);
-
-                      let message             = [ "\n<br />\n" ]
-                      message.push            ( "## Automatic Self-Check - #" + ct.issue.number + "\n" );
-                      message.push            ( `The details of our automated scan for your pull request are listed below. If our scan detected errors, they must be corrected before this pull request will be advanced to the review stage:\n` );
-                      message.push            ( "\n<br />\n\n---\n\n<br />\n\n" );
-                      message.push            ( "### About\nThis pull request includes the following information:" );
-
-                      let bHasError           = false;
-                      let bHasWarning         = false;
-
-                      let date                = new Date( `${ pr_created_at }` );
-                      date.toISOString( )
-
-                      const actor             = '${{ github.actor }}';
-
-                      const dateTimeformat = ( date ) =>
-                      {
-                          let month           = date.getMonth( ) + 1;
-                          month               = month.toString( ).padStart( 2, '0' );
-                          let day             = date.getDate( ).toString( ).padStart( 2, '0' );
-                          let year            = date.getFullYear( ).toString( ).padStart( 2, '0' );
-
-                          let hours           = date.getHours();
-                          let minutes         = date.getMinutes();
-                          let x               = hours >= 12 ? 'PM' : 'AM';
-                          hours               = hours % 12;
-                          hours               = hours ? hours : 12;
-                          minutes             = minutes.toString( ).padStart( 2, '0' );
-
-                          let mergeTime       = month + '.' + day + '.' + year + ' ' + hours + ':' + minutes + ' ' + x;
-
-                          return mergeTime;
-                      }
-
-                      let date_created        = dateTimeformat( date ) + " UTC";
-
-                      let md_table =
-                      `
-                      | Category | Value |
-                      | --- | --- |
-                      | Title | [ ` + pr_title + ` ](https://github.com/` + ct.repo.owner + `/` + ct.repo.repo + `/pull/` + pr_number + `) |
-                      | Created | [ ` + date_created + ` ](https://worldtimebuddy.com) |
-                      | ID | ` + pr_html_url + ` |
-                      | Author | [ ` + pr_author + ` ](https://github.com/` + ct.repo.owner + `/) |
-                      | Repo | [ ` + ct.repo.repo + ` ](https://github.com/` + ct.repo.owner + `/` + ct.repo.repo + `) |
-                      | Branch | [ ` + branch_ref + `](https://github.com/` + ct.repo.owner + `/` + ct.repo.repo + `/tree/` + branch_ref + `) ⇁ [ ` + base_ref + `](https://github.com/` + ct.repo.owner + `/` + ct.repo.repo + `/tree/` + base_ref + `) |
-                      | Added Files | ${{ steps.task_prscan_changed_files_get.outputs.added_files_count }} |
-                      | Modified Files | ${{ steps.task_prscan_changed_files_get.outputs.all_modified_files_count }} |
-                      | Renamed Files | ${{ steps.task_prscan_changed_files_get.outputs.renamed_files_count }} |
-                      | Copied Files | ${{ steps.task_prscan_changed_files_get.outputs.deleted_files_count }} |
-                      | Deleted Files | ${{ steps.task_prscan_changed_files_get.outputs.deleted_files_count }} |
-                      `;
-
-                      message.push        ( md_table );
-
-                      let error_Generic = "\n" +
-                      "- `MyPlugin`\n" +
-                      "- `MyPluginSettings`\n" +
-                      "- `SampleSettings`\n" +
-                      "- `SampleSettingTab`\n" +
-                      "- `SampleModal`\n"
-
-                      let warn_BadWords = "\n" +
-                      "- `General`\n" +
-                      "- `Settings`\n"
-
-                      const files_skipped = [];
-
-                      const type_dependency =
-                      [
-                          "dependabot/npm_and_yarn",
-                          "renovate/github_actions",
-                          "renovate/testing-library",
-                          "renovate/electron",
-                          "renovate/aetherinox/noxenv",
-                          "renovate/playwright",
-                          "renovate/types",
-                          "renovate/@types",
-                          "renovate/eslint",
-                          "renovate/stylistic",
-                          "renovate/jimp",
-                          "renovate/custom-electron-prompt",
-                          "renovate/moment",
-                          "renovate/semver",
-                          "renovate/toasted",
-                          "renovate/uuid"
-                      ];
-
-                      const type_gitaction =
-                      [
-                          "dependabot/github_actions",
-                          "renovate/github_actions"
-                      ];
-
-                      const type_maint =
-                      [
-                          "renovate/lock-file-maintenance"
-                      ];
-
-                      const files_skipList =
-                      [
-                          ".github",
-                          ".gitea",
-                          ".gitignore",
-                          "LICENSE",
-                          ".md",
-                          ".yml",
-                          "plugins.json",
-                          "package.json",
-                          "package-lock.json",
-                          "rollup.config.js",
-                          "index.js",
-                          "gistr.js",
-                          "Docs/",
-                          "tests/"
-                      ];
-
-                      for ( const file of files_Array )
-                      {
-
-                          const errors      = [];
-                          const addError    = ( error ) =>
-                          {
-                              errors.push   ( `:x: ${error}` );
-                              console.log   ( 'Found Issues: ' + error );
-
-                              bHasError     = true;
-                          };
-
-                          const warnings    = [];
-                          const addWarning  = ( warning ) =>
-                          {
-                              warnings.push ( `:warning: ${warning}` );
-                              console.log   ( 'Found Warnings: ' + warning );
-
-                              bHasWarning   = true;
-                          }
-
-                          const file_current                  = file;
-                          const filesData                     = fs.readFileSync( file_current, 'utf8' );
-                          const bContainsStyle                = /([A-Za-z]+\.style\.[A-Za-z]+)/gi.test( filesData );
-                          const bFuncFetch                    = /(fetch)\((.*)\)(\[([^\]]*)\])?/gim.test( filesData );
-                          const bVar                          = /^(?:var|)\s(\w+)\s*=\s*/gm.test( filesData );
-                          const bLookBehind                   = /\(\?<[=!].*?\)/gmi.test( filesData );
-                          const bMarkdownHtmlNode             = /new\s+NodeHtmlMarkdown/gmi.test( filesData );
-                          const bAsTFile                      = /as\s+TFile/g.test( filesData );
-                          const bAsTFolder                    = /as\s+TFolder/g.test( filesData );
-                          const bAsAny                        = /\((.*? as Any\s*)\)/gi.test( filesData );
-                          const bInnerHTML                    = /^\s?.*[a-zA-Z0-9_]+\.innerHTML*\s?.*$/gm.test( filesData );
-                          const bOuterHTML                    = /^\s?.*[a-zA-Z0-9_]+\.outerHTML*\s?.*$/gm.test( filesData );
-                      //  const bFuncConsoleLog               = /(console.log)\((.*)\)(\[([^\]]*)\])?/gim.test( filesData );
-                          const bFuncSetTimeout               = /(setTimeout)\((.*)\)(\[([^\]]*)\])?/gim.test( filesData );
-                          const bFuncFS_Chk1                  = /(require)\s?\((\s?(?:'|")fs(?:'|"))\s?\)?/gim.test( filesData );
-                          const bFuncFS_Chk2                  = /from\s+(?:'|")fs(?:'|")\s?/gim.test( filesData );
-                          const bFuncFS_ExistsSync            = /(fs.existsSync)\((.*)\)(\[([^\]]*)\])?/gm.test( filesData );
-                          const bFuncFS_MkdirSync             = /(fs.mkdirSync)\((.*)\)(\[([^\]]*)\])?/gm.test( filesData );
-                          const bFoundBadWord                 = /(?:'|").*(Settings|General).*(?:'|")?/gmi.test( filesData );
-                          const bContainsGeneric              = /(?:^|(?<= ))(MyPlugin|MyPluginSettings|SampleSettings|SampleSettingTab|SampleModal|Sample Plugin|my-plugin)(?:(?= )|$)/gim.test( filesData );
-
-                          const bFileSkip                     = files_skipList.some( s => s.includes( file_current ) || file_current.includes( s ) );
-
-                          if ( bFileSkip == true )
-                          {
-                              files_skipped.push( file_current );
+                              count.skipped++;
                               continue;
                           }
 
-                          message.push        ( "\n<br />\n\n---\n\n<br />\n" );
-                          message.push        ( "### 📄 " + file_current + "\n" );
-                          message             = message.concat( warnings );
-
-                          if ( bContainsStyle == true )
-                              addError( "Avoid assigning `inline styles` via JavaScript or in HTML. Move these styles to CSS so that they are adaptable by themes and other plugins." );
-
-                          if ( bFuncFetch == true )
-                              addError( "Do not handle http data with `fetch( )`. Use the Obsidian API -> `requestUrl` method instead, which will make sure that network requests work on every platform." );
-
-                          if ( bVar == true )
-                              addError( "Change all instances of `var` to **const** or **let**. var has function-level scope, and leads to bugs." );
-
-                          if ( bLookBehind == true )
-                              addError( "Lookbehinds are not supported in iOS < 16.4" );
-
-                          if ( bMarkdownHtmlNode == true )
-                              addError( "Do not use `NodeHtmlMarkdown`. Use Obsidian API -> `htmlToMarkdown` instead." );
-
-                          if ( bAsTFile == true )
-                              addError( "Do not cast `as TFile`, use `instanceof` instead to check if the item is actually a file / folder" );
-
-                          if ( bAsTFolder == true )
-                              addError( "Do not cast `as TFolder`, use `instanceof` instead to check if the item is actually a file / folder" );
-
-                          if ( bAsAny == true )
-                              addError( "Do not cast to `Any`" );
-
-                          if ( bInnerHTML == true )
-                              addError( `Using \`innerHTML\` is a security risk.` );
-
-                          if ( bOuterHTML == true )
-                              addError( `Using \`outerHTML\` is a security risk.` );
-
-                          if ( bFuncSetTimeout == true )
-                              addError( "Do not utilize `setTimeout`, utilize Obsidian API -> `sleep`. E.g: `await sleep( X )`" );
-
-                          if ( bFuncFS_Chk1 == true || bFuncFS_Chk2 == true  )
-                              addError( "`fs` import only available from Node.js runtime, this will throw errors for users running on mobile" );
-
-                          if ( bFuncFS_ExistsSync == true  )
-                              addError( "`fs` import only available from Node.js runtime, this will throw errors for users running on mobile." );
-
-                          if ( bFuncFS_MkdirSync == true  )
-                              addError( "`fs` import only available from Node.js runtime, this will throw errors for users running on mobile." );
-
-                          if ( bContainsGeneric == true )
-                              addError( "Rename sample classes to something that makes sense. You are not allowed to have names such as: " + error_Generic );
-
-                          if ( bFoundBadWord == true && file != "package.json" && file != "manifest.json" )
-                              addWarning( "A restricted word was found in your code. Generic words are not allowed in strings such as: " + warn_BadWords );
-
-                          if ( errors.length > 0 || warnings.length > 0 )
+                          try
                           {
-
-                              if ( errors.length > 0 )
-                              {
-                                  message.push    ( "\n\n\n> [!CAUTION]\n> Errors must be fixed prior to a pull request being reviewed and accepted.<br />The file `" + file + "` contains the following errors:\n\n<br>\n\n" );
-                                  message         = message.concat( errors );
-                              }
-
-                              if ( warnings.length > 0 )
-                              {
-                                  if ( errors.length > 0 )
-                                  {
-                                      message.push    ( "\n<br />\n<br />\n" )
-                                  }
-                                  message.push    ( "\n\n\n> [!WARNING]\n> Warnings are suggestions that do not require fixing, but are recommended before this pull request is reviewed and accepted.<br />The file `" + file + "` contains the following warnings:\n\n<br>\n\n" );
-                                  message         = message.concat( warnings );
-                              }
+                              await github.rest.issues.createLabel( { ...repo, ...label } );
+                              console.log( `Added label '${ label.name }'` );
+                              count.added++;
                           }
-                          else
+                          catch ( err )
                           {
-                              message.push    ( "\n\n\n> [!NOTE]\n> The file `" + file + "` contains no errors\n\n<br>\n\n" );
+                              console.error( `Error creating label '${ label.name }': ${ err }` );
+                              count.failed++;
                           }
                       }
 
-                      if ( files_skipped.length > 0 )
-                      {
-                          message.push        ( "\n<br />\n\n---\n<br />\n" );
-                          message.push        ( "### ❌ Skipped Files\n" );
+                      console.log( `Labels: ${ count.added } added, ${ count.skipped } already exist, ${ count.failed } failed, ${ labels.length } total` );
 
-                          message.push    ( "\n\n\n> [!TIP]\n> The following file(s) have been skipped:\n\n<br>\n\n" );
-
-                          for ( const file_skipped of files_skipped )
-                          {
-                              message.push    ( "- " + file_skipped );
-                          }
-                      }
-
-                      message.push    ( "\n<br />\n\n---\n<br />\n" );
-                      message.push    ( `<sup>This check was done automatically. Do <b>NOT</b> open a new PR for re-validation. Instead, to trigger this check again, make a change to your PR and wait a few minutes, or close and re-open it.</sup>` );
-
-                      if ( bHasError == true )
-                      {
-                          labels.push( "${{ env.LABEL_CHECK_STATUS_FAILED }}" );
-                          core.setFailed( "Pull Request Failed Autocheck: " + ct.issue.number + ": " + pr_title + "." );
-                      }
-
-                      if (bHasError == false) {
-                          const pr_title_append = `PR ${ct.issue.number}:`;
-
-                          if (pr_title !== 'unknown' && !pr_title.startsWith(pr_title_append) && actor != "${{ env.BOT_NAME_RENOVATE }}") {
-                              await github.rest.pulls.update({
-                                  owner: ct.repo.owner,
-                                  repo: ct.repo.repo,
-                                  pull_number: ct.issue.number,
-                                  title: `${pr_title_append} ${pr_title}`
-                              });
-                          }
-
-                          if (!existingLabelNames.includes("${{ env.LABEL_CHECK_CHANGES_REQ }}")) {
-                              labels.push("${{ env.LABEL_CHECK_REVIEW_READY }}");
-                          }
-                      }
-
-                      const bGitaction    = type_gitaction.some( s => s.includes( branch_ref ) || branch_ref.includes( s ) );
-                      const bDependency   = type_dependency.some( s => s.includes( branch_ref ) || branch_ref.includes( s ) );
-                      const bMaintenance  = type_maint.some( s => s.includes( branch_ref ) || branch_ref.includes( s ) );
-
-                      if ( actor ==  "${{ env.BOT_NAME_DEPENDABOT }}" && bDependency || actor ==  "${{ env.BOT_NAME_RENOVATE }}" && bDependency )
-                          labels.push( "${{ env.LABEL_TYPE_DEPENDENCY }}" );
-                      else if ( actor ==  "${{ env.BOT_NAME_DEPENDABOT }}" && bGitaction || actor ==  "${{ env.BOT_NAME_RENOVATE }}" && bGitaction )
-                          labels.push( "${{ env.LABEL_TYPE_GITACTION }}" );
-                      else if ( actor ==  "${{ env.BOT_NAME_DEPENDABOT }}" && bMaintenance || actor ==  "${{ env.BOT_NAME_RENOVATE }}" && bMaintenance )
-                          labels.push( "${{ env.LABEL_TYPE_MAINTENANCE }}" );
-
-                      for (const labelName of [
-                          "${{ env.LABEL_CHECK_CHANGES_REQ }}",
-                          "${{ env.LABEL_CHECK_REBASE_REQ }}",
-                          "${{ env.LABEL_CHECK_SECURITY_ERR }}",
-                          "${{ env.LABEL_CHECK_STATUS_CHGMADE }}",
-                          "${{ env.LABEL_CHECK_SCAN_SKIPPED }}"
-                      ]) {
-                          if (existingLabelNames.includes(labelName)) {
-                              labels.push(labelName);
-                          }
-                      }
-
-                      labels.push( "${{ env.LABEL_TYPE_PR }}" );
-
-                      await github.rest.issues.setLabels(
-                      {
-                          issue_number:   ct.issue.number,
-                          owner:          ct.repo.owner,
-                          repo:           ct.repo.repo,
-                          labels,
-                      } );
-
-                      await github.rest.issues.createComment(
-                      {
-                          issue_number:   ct.issue.number,
-                          owner:          ct.repo.owner,
-                          repo:           ct.repo.repo,
-                          body:           message.join('\n'),
-                      } );
 
             # #
-            #   Autoscan › Get Weekly Commits
+            #   PR › Scan › Post Result
             # #
 
             - name: >-
-                🕛 Get Weekly Commit List
-              if: steps.pr_scan_prerequisites.outputs.PRECHECK_RESULT == 'run'
-              run: |
-                  echo 'WEEKLY_COMMITS<<EOF' >> $GITHUB_ENV
-                  git log --format="[\`%h\`](${{ github.server_url }}/${{ github.repository }}/commit/%H) %s - %an" --since=7.days >> $GITHUB_ENV
-                  echo 'EOF' >> $GITHUB_ENV
+                  Post Result
+              uses: actions/github-script@v7
+              env:
+                  RESCAN_RUN: ${{ needs.job-pr-rescan.outputs.run }}
+                  RESCAN_SHA: ${{ needs.job-pr-rescan.outputs.sha }}
+              with:
+                  github-token: ${{ secrets.ADMINSERV_TOKEN_CL || github.token }}
+                  script: |
+                      const fs          = require( 'fs' );
+                      const repo        = { owner: context.repo.owner, repo: context.repo.repo };
+                      const is_rescan   = context.eventName === 'issue_comment';
+                      const run         = is_rescan
+                                              ? ( await github.rest.actions.getWorkflowRun( { ...repo, run_id: Number( process.env.RESCAN_RUN ) } ) ).data
+                                              : context.payload.workflow_run;
+                      const sha         = is_rescan ? process.env.RESCAN_SHA : run.head_sha;
+                      const url_repo    = `https://github.com/${ repo.owner }/${ repo.repo }`;
+                      const marker      = '<!-- csf-pr-scan -->';
+
+                      // #
+                      //  Text from a pr can't add html or mention users
+                      // #
+
+                      const escape_text = ( text ) => String( text ).replace( /[^\p{L}\p{N}\s.,:()\/-]/gu, ( char ) => `&#${ char.codePointAt( 0 ) };` );
+                      const escape_html = ( text ) => text.replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' );
+
+                      // #
+                      //  Find pr. Github doesn't give its num if it comes
+                      //  from a fork, look for branch and commit.
+                      // #
+
+                      let number = is_rescan ? context.issue.number : 0;
+                      if ( !is_rescan )
+                      {
+                          const { data: pulls } = await github.rest.pulls.list(
+                          {
+                              ...repo,
+                              state:    'open',
+                              head:     `${ run.head_repository.owner.login }:${ run.head_branch }`
+                          });
+
+                          number = pulls.find( ( item ) => item.head.sha === sha )?.number || 0;
+                      }
+
+                      const pull = number ? ( await github.rest.pulls.get( { ...repo, pull_number: number } ) ).data : null;
+                      if ( !pull || pull.state !== 'open' || pull.head.sha !== sha )
+                      {
+                          console.log( 'Pull request is closed, or has a newer commit; nothing posted.' );
+                          return;
+                      }
+
+                      // #
+                      //  Linter result
+                      // #
+
+                      const read_file   = ( name ) =>
+                      {
+                          const file = `${ process.env.RUNNER_TEMP }/linter/${ name }.txt`;
+                          return fs.existsSync( file ) && fs.lstatSync( file ).isFile( ) ? fs.readFileSync( file, 'utf8' ).trim( ) : '';
+                      };
+
+                      const results     = [ read_file( 'network' ), read_file( 'code' ) ];
+                      const result      = results.join( '\n\n' ).trim( );
+
+                      // #
+                      //  Num of files; missing if linter didn't finish
+                      //      Network:     252 files checked
+                      //      37 of 37 modules passed
+                      // #
+
+                      const files_net   = results[ 0 ].match( /^Network: +(\d+) files checked/m );
+                      const files_perl  = results[ 1 ].match( /^(\d+) of (\d+) modules passed/m );
+                      const finished    = Boolean( files_net && files_perl );
+                      const passed      = finished && run.conclusion === 'success';
+
+                      // #
+                      //  Checks that have ran, and how many issues each one found
+                      //      Checks:      MISSING EXPORT STRICT
+                      // #
+
+                      const prefix_lint = process.env.LABEL_LINT_PREFIX;
+                      const checks_all  = JSON.parse( process.env.LABELS_JSON ).filter( ( item ) => item.name.startsWith( prefix_lint ) );
+                      const checks      = checks_all.map( ( item ) =>
+                      {
+                          const name    = item.name.slice( prefix_lint.length );
+                          const i       = results.findIndex( ( text ) => ( text.match( /^Checks: +(.*)$/m )?.[ 1 ] || '' ).split( ' ' ).includes( name ) );
+                          const num     = [ files_net?.[ 1 ], files_perl?.[ 2 ] ][ i ];
+                          const issues  = ( result.match( new RegExp( `^${ name } +line \\d+ `, 'gm' ) ) || [ ] ).length;
+                          const status  = issues ? 'Failed' : num ? 'Passed' : 'Did not finish';
+
+                          return { name, ran: i !== -1, num: num || '-', issues, status, description: item.description };
+                      });
+
+                      // #
+                      //  Files with syntax err; the checks above can't look at these
+                      // #
+
+                      const compile     = new Set( results[ 1 ].match( /^(?:Could not compile|CSF Linter stopped before) .*/gm ) || [ ] ).size;
+                      checks.unshift(
+                      {
+                          name:             'COMPILE',
+                          ran:              results[ 1 ] !== '',
+                          num:              files_perl?.[ 2 ] || '-',
+                          issues:           compile,
+                          status:           compile ? 'Failed' : files_perl ? 'Passed' : 'Did not finish',
+                          description:      'Perl can not run the file, such as a syntax error'
+                      });
+
+                      const checks_ran  = checks.filter( ( item ) => item.ran );
+                      const checks_ok   = checks_ran.filter( ( item ) => item.status === 'Passed' ).length;
+                      const checks_not  = checks.filter( ( item ) => !item.ran ).map( ( item ) => `\`${ item.name }\`` );
+
+                      // #
+                      //  Count changed files
+                      // #
+
+                      const files       = await github.paginate( github.rest.pulls.listFiles, { ...repo, pull_number: pull.number, per_page: 100 } );
+                      const count       = ( status ) => files.filter( ( item ) => item.status === status ).length;
+
+                      // #
+                      //  Comment
+                      // #
+
+                      const author      = pull.user.login;
+                      const created     = pull.created_at.replace( 'T', ' ' ).replace( 'Z', ' UTC' );
+                      const lines       =
+                      [
+                          marker,
+                          `## Automatic Self-Check - #${ pull.number }`,
+                          '',
+                          '### About',
+                          '',
+                          '| Category | Value |',
+                          '| --- | --- |',
+                          `| Title | ${ escape_text( pull.title ) } |`,
+                          `| Created | ${ created } |`,
+                          `| Author | [${ escape_text( author ) }](${ pull.user.html_url }) |`,
+                          `| Branch | ${ escape_text( pull.head.label ) } to ${ escape_text( pull.base.ref ) } |`,
+                          `| Commit | [${ sha.slice( 0, 7 ) }](${ url_repo }/pull/${ pull.number }/commits/${ sha }) |`,
+                          `| Files Added | ${ count( 'added' ) } |`,
+                          `| Files Modified | ${ count( 'modified' ) } |`,
+                          `| Files Renamed | ${ count( 'renamed' ) } |`,
+                          `| Files Deleted | ${ count( 'removed' ) } |`,
+                          '',
+                          '<br><br>',
+                          '',
+                          '### Linter',
+                          '',
+                          'The **CSF linter** checks all of `src/` with the changes from this ' +
+                          'pull request applied. It ensures that the code follows CSF coding ' +
+                          'standards and flags errors, such as calls to undefined subroutines, ' +
+                          'and potentially risky behavior, such as requests to external websites. ' +
+                          '<br><br>' +
+                          'The table below shows each check, how many files it scanned, and how ' +
+                          'many issues it detected. All issues listed below must be fixed before ' +
+                          'the pull request can be reviewed or accepted.',
+                          ''
+                      ];
+
+                      if ( passed )
+                      {
+                          lines.push( '> [!NOTE]', `> All checks passed ( ${ checks_ok } of ${ checks_ran.length } ).` );
+                      }
+                      else if ( finished )
+                      {
+                          lines.push( '> [!CAUTION]', `> Issues were found; ${ checks_ok } of ${ checks_ran.length } checks passed. They must be fixed before this can be merged.` );
+                      }
+                      else if ( pull.mergeable === false )
+                      {
+                          lines.push( '> [!WARNING]', '> The linter could not run, because this pull request has conflicts with `main`. They must be fixed first.' );
+                      }
+                      else
+                      {
+                          lines.push( '> [!WARNING]', '> The linter could not finish. See the log for the reason.' );
+                      }
+
+                      if ( checks_ran.length > 0 )
+                      {
+                          lines.push( '', '| Check | Looks for | Files | Issues | Result |', '| --- | --- | --- | --- | --- |' );
+                          lines.push( ...checks_ran.map( ( item ) => `| \`${ item.name }\` | ${ item.description } | ${ item.num } | ${ item.issues } | ${ item.status } |` ) );
+
+                          if ( files_perl )
+                              lines.push( '', `Perl files: **${ files_perl[ 1 ] } of ${ files_perl[ 2 ] }** passed.` );
+
+                          if ( checks_not.length > 0 )
+                              lines.push( '', `<sup>Checks that are turned off: ${ checks_not.join( ', ' ) }</sup>` );
+                      }
+
+                      if ( !passed && result !== '' )
+                          lines.push( '', '<pre>', escape_html( result.slice( 0, 30000 ) ), '</pre>' );
+
+                      // #
+                      //  A pr that changes the linter workflow can fake the result
+                      // #
+
+                      if ( !is_rescan && files.some( ( item ) => item.filename === '.github/workflows/pr-linter.yml' ) )
+                          lines.push( '', '> [!WARNING]', '> This pull request changes `pr-linter.yml`, so this result can be fake. Check that file first.' );
+
+                      lines.push( '', `[Full log](${ run.html_url })` );
+                      lines.push( '', '<sup>This check was done automatically. Do <b>NOT</b> open a new PR to check again. Add a new commit to this PR, and this comment will be updated.</sup>' );
+
+                      const body        = lines.join( '\n' );
+                      const comments    = await github.paginate( github.rest.issues.listComments, { ...repo, issue_number: pull.number, per_page: 100 } );
+
+                      // #
+                      //  Name of bot that owns token. Gh's own token can't
+                      //  ask for its name (it's always github-actions[bot])
+                      // #
+
+                      const bot     = await github.rest.users.getAuthenticated( ).then( ( res ) => res.data.login, ( ) => 'github-actions[bot]' );
+                      const old     = comments.find( ( item ) => item.user?.login === bot && item.body.startsWith( marker ) );
+
+                      const { data: posted } = old ? await github.rest.issues.updateComment( { ...repo, comment_id: old.id, body } )
+                                                  : await github.rest.issues.createComment( { ...repo, issue_number: pull.number, body } );
+
+                      // #
+                      //  Labels
+                      //      Passed                no issues found
+                      //      Failed                issues found, or linter could not run
+                      //      Security Warning      code that can contact unknown servers
+                      //      LINT > NAME           one for each check that found something
+                      //
+                      //  Other labels kept. 'Security Warning' is only removed if the
+                      //  last scan added it, not if manually added.
+                      // #
+
+                      const env         = process.env;
+                      const existing    = pull.labels.map( ( item ) => item.name );
+                      const branch      = pull.head.ref;
+                      const labels      = [ env.LABEL_TYPE_PR ];
+
+                      const lint_all    = JSON.parse( env.LABELS_JSON ).map( ( item ) => item.name ).filter( ( name ) => name.startsWith( env.LABEL_LINT_PREFIX ) );
+                      const lint_net    = `${ env.LABEL_LINT_PREFIX }NETWORK`;
+                      const found       = [ ...result.matchAll( /^([A-Z]+) +line \d+ /gm ) ].map( ( match ) => env.LABEL_LINT_PREFIX + match[ 1 ] );
+                      const remove      = [ env.LABEL_CHECK_STATUS_FAILED, env.LABEL_CHECK_REVIEW_READY, ...lint_all ];
+
+                      labels.push( ...lint_all.filter( ( name ) => found.includes( name ) ) );
+
+                      if ( labels.includes( lint_net ) )
+                          labels.push( env.LABEL_CHECK_SECURITY_ERR );
+
+                      if ( existing.includes( lint_net ) )
+                          remove.push( env.LABEL_CHECK_SECURITY_ERR );
+
+                      if ( !passed )
+                          labels.push( env.LABEL_CHECK_STATUS_FAILED );
+                      else if ( !existing.includes( env.LABEL_CHECK_CHANGES_REQ ) )
+                          labels.push( env.LABEL_CHECK_REVIEW_READY );
+
+                      if ( [ env.BOT_NAME_DEPENDABOT, env.BOT_NAME_RENOVATE ].includes( author ) )
+                      {
+                          if ( branch.includes( 'lock-file-maintenance' ) )
+                              labels.push( env.LABEL_TYPE_MAINTENANCE );
+                          else if ( /github[_-]actions/.test( branch ) )
+                              labels.push( env.LABEL_TYPE_GITACTION );
+                          else
+                              labels.push( env.LABEL_TYPE_DEPENDENCY );
+                      }
+
+                      for ( const name of remove )
+                      {
+                          if ( existing.includes( name ) && !labels.includes( name ) )
+                              await github.rest.issues.removeLabel( { ...repo, issue_number: pull.number, name } );
+                      }
+
+                      await github.rest.issues.addLabels( { ...repo, issue_number: pull.number, labels } );
+
+                      console.log( `Pull request:   #${ pull.number } ${ pull.title }` );
+                      console.log( `Commit:         ${ sha }` );
+                      console.log( `Result:         ${ passed ? 'passed' : 'failed' }` );
+                      console.log( `Checks:         ${ checks_ok } of ${ checks_ran.length } passed` );
+                      console.log( `Labels:         ${ labels.join( ', ' ) }` );
+                      console.log( `Comment:        ${ old ? 'updated' : 'posted' } by ${ bot }; ${ posted.html_url }` );
+
+                      // #
+                      //  Text in front of each line; without it a pr could run
+                      //  cmds in this log
+                      // #
+
+                      console.log( ( result || 'The linter has no result.' ).split( '\n' ).map( ( line ) => `| ${ line }` ).join( '\n' ) );
+
+                      // #
+                      //  Add the pr num to the title
+                      // #
+
+                      const prefix = `PR ${ pull.number }:`;
+                      if ( passed && author !== env.BOT_NAME_RENOVATE && !pull.title.startsWith( prefix ) )
+                          await github.rest.pulls.update( { ...repo, pull_number: pull.number, title: `${ prefix } ${ pull.title }` } );

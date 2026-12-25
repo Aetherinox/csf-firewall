@@ -1,0 +1,364 @@
+# #
+#   @type               github workflow
+#   @author             Aetherinox
+#   @url                https://github.com/Aetherinox
+#   @usage              runs the csf linter on each pr
+#                           check all files in src/, with changes from the pr.
+#                           Shows the errors, or says that all checks passed.
+#
+#   @notes              Linter runs code from the pr.
+#                       NEVER use secrets, DON'T change to 'pull_request_target'.
+#                       PR lint result comment is posted by issues-scan.yml
+#   
+#   @warn               Never add secrets here.
+#                       Do not change the name below, it must be changed in
+#                       issues-scan.yml or no comment is posted.
+# #
+
+name: '🔖 PR › Linter'
+run-name: >-
+    🔖 PR › Linter ${{ inputs.number && format( '#{0} ( {1} )', inputs.number, inputs.id ) || '' }}
+
+# #
+#   triggers
+#       pull_request            pr opened, re-opened, or get new commit
+#       workflow_dispatch       started by issues-scan.yml if typed `!rescan`
+# #
+
+on:
+    pull_request:
+        branches:
+            - main
+    workflow_dispatch:
+        inputs:
+            number:
+                description:        'Pull request number'
+                required:           true
+            sha:
+                description:        'Commit to check'
+                required:           true
+            id:
+                description:        'Name for run; issues-scan.yml uses it to find the run'
+                required:           true
+
+# #
+#   permissions
+#       RO; code from pr can't change the repo files
+# #
+
+permissions:
+    contents: read
+
+# #
+#   jobs
+# #
+
+jobs:
+
+    # #
+    #   Job › Linter
+    # #
+
+    job-pr-linter:
+        name: >-
+            PR › Linter
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        cache-mode: none
+        env:
+            PR_NUMBER: ${{ inputs.number || github.event.pull_request.number }}
+            PR_SHA: ${{ inputs.sha || github.event.pull_request.head.sha }}
+        steps:
+
+            # #
+            #   PR › Linter › Checkout
+            #   
+            #   Gets the newest code from main
+            # #
+
+            - name: >-
+                  ☑️ Checkout
+              uses: actions/checkout@v4
+              with:
+                  ref: main
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            # #
+            #   PR › Linter › Add Changes From PR
+            #   
+            #   Not saved anywhere; the pr and main are not changed
+            # #
+
+            - name: >-
+                  🔄 Add Changes From PR
+              run: |
+                  git config user.name "github-actions"
+                  git config user.email "github-actions@users.noreply.github.com"
+                  git fetch origin "refs/pull/$PR_NUMBER/head"
+
+                  if ! git merge --no-edit "$PR_SHA"; then
+                      echo "This pull request has conflicts with main. Fix them first."
+                      echo "This pull request has conflicts with \`main\`. Fix them first." >> "$GITHUB_STEP_SUMMARY"
+                      exit 1
+                  fi
+
+                  echo "Files changed by this pull request:"
+                  git diff --stat origin/main HEAD
+
+            # #
+            #   PR › Linter › Use Linter From Main
+            #   
+            #   PR could change the linter so that it always passes
+            # #
+
+            - name: >-
+                  🔄 Use Linter From Main
+              run: |
+                  git checkout origin/main -- tests/perl/csf_linter.pl
+
+            # #
+            #   PR › Linter › Setup
+            # #
+
+            - name: >-
+                  ⚙️ Setup
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq libwww-perl
+                  sudo mkdir -p /etc/csf /usr/local/csf/lib /usr/local/csf/bin
+                  sudo cp src/csf.generic.conf /etc/csf/csf.conf
+                  sudo cp src/sanity.txt /usr/local/csf/lib/
+                  sudo cp src/regex.custom.pm /usr/local/csf/bin/
+                  sudo chmod g-w /var/log
+
+            # #
+            #   PR › Linter › Create Script
+            #   
+            #   Both linter steps below use this script.
+            #       lint.sh <name> <checks>
+            #   
+            #   Shows the result in the log, saves it for issues-scan.yml and
+            #   for summary page.
+            # #
+
+            - name: >-
+                  📄 Create Script
+              id: script
+              run: |
+                  cat > "$RUNNER_TEMP/lint.sh" <<'EOF'
+                  name="$1"
+                  checks="$2"
+                  result="$RUNNER_TEMP/$name.txt"
+
+                  # #
+                  #   issues-scan.yml reads this line to know which checks ran
+                  # #
+
+                  echo "Checks:      $checks" > "$result"
+
+                  sudo env CSF_SOURCE=source CHECKSUBS_PERL=5.10.1 CHECKSUBS_FAIL="$checks" \
+                      perl tests/perl/csf_linter.pl ConfigServer src/csf.pl src/lfd.pl src/csget.pl \
+                      >> "$result" 2>&1
+                  code=$?
+
+                  cat "$result"
+
+                  # #
+                  #   Remove colors, long path in front of each file, and the
+                  #   line that says that no code was ran (next step runs it)
+                  # #
+
+                  sed -i -e 's/\x1b\[[0-9;]*m//g' -e "s#$GITHUB_WORKSPACE/##g" \
+                      -e '/^Stopped\. None of the files/d' "$result"
+
+                  if [ "$code" -eq 0 ]; then
+                      status="All checks passed."
+                  else
+                      status="Issues were found. They must be fixed before this can be merged."
+                  fi
+
+                  echo ""
+                  echo "$status"
+
+                  exit "$code"
+                  EOF
+
+            # #
+            #   PR › Linter › Network › Run
+            #   
+            #   Run NETWORK check through linter first, save result
+            #   right away. Code from the pr is not ran if something
+            #   is found, therefore, it can't hide the result.
+            # #
+
+            - name: >-
+                  🧪 Linter › Network › Run
+              run: |
+                  bash "$RUNNER_TEMP/lint.sh" network "NETWORK"
+
+            # #
+            #   PR › Linter › Network › Save Results
+            #   
+            #   Save result immediately as artifact
+            # #
+
+            - name: >-
+                  💾 Linter › Network › Save Result
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: linter-network
+                  path: ${{ runner.temp }}/network.txt
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 5
+
+            # #
+            #   PR › Linter › Code › Run
+            #   
+            #   After NETWORK check in linter runs, then run the other
+            #   checks, even if NETWORK check failed.
+            #   
+            #   Ensures pr gets all errors at once.
+            # #
+
+            - name: >-
+                  🧪 Linter › Code › Run
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              run: |
+                  bash "$RUNNER_TEMP/lint.sh" code "MISSING EXPORT STRICT COMPAT DUPE"
+
+            # #
+            #   PR › Linter › Code › Save Result
+            #   
+            #   Save results to file as artifact
+            # #
+
+            - name: >-
+                  💾 Linter › Code › Save Result
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: linter-code
+                  path: ${{ runner.temp }}/code.txt
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 5
+
+            # #
+            #   PR › Linter › Summary
+            #   
+            #   Show each check on the summary page. Uses same table as
+            #   comment that issues-scan posts in each pr.
+            #   
+            #   If a new check is added to the linter, also add it below
+            # #
+
+            - name: >-
+                  📄 Linter › Summary
+              if: ${{ !cancelled() && steps.script.outcome == 'success' }}
+              uses: actions/github-script@v7
+              with:
+                  script: |
+                      const checks_all =
+                      {
+                          MISSING:          'Calls a sub that does not exist',
+                          FQN:              'Calls a sub from another module without its full name',
+                          USE:              'Loads a module without ( ) at the end',
+                          ISA:              'Module inherits subs from another module',
+                          EXPORT:           'Module adds its subs to every file that loads it',
+                          AMPCALL:          'Calls a sub with & in front',
+                          COMPAT:           'Requires a newer version of Perl',
+                          PARENS:           'Calls a Perl func without ( )',
+                          QUOTES:           'Hash key has quotes that are not needed',
+                          OPEN:             'Opens a file the old way',
+                          SHELL:            'Runs a command through shell',
+                          NETWORK:          'Can contact an unknown server, or hide code',
+                          DUPE:             'Sub declared in the same file twice',
+                          STRICT:           "File does not have 'use strict'"
+                      };
+
+                      const fs          = require( 'fs' );
+                      const env         = process.env;
+                      const read_file   = ( name ) =>
+                      {
+                          const file = `${ env.RUNNER_TEMP }/${ name }.txt`;
+                          return fs.existsSync( file ) ? fs.readFileSync( file, 'utf8' ).trim( ) : '';
+                      };
+
+                      // #
+                      //  Num of files; missing if the linter did not finish
+                      //      Network:     252 files checked
+                      //      37 of 37 modules passed
+                      // #
+
+                      const results     = [ read_file( 'network' ), read_file( 'code' ) ];
+                      const result      = results.join( '\n\n' ).trim( );
+                      const files_net   = results[ 0 ].match( /^Network: +(\d+) files checked/m );
+                      const files_perl  = results[ 1 ].match( /^(\d+) of (\d+) modules passed/m );
+                      const nums        = [ files_net?.[ 1 ], files_perl?.[ 2 ] ];
+
+                      // #
+                      //  Files with a syntax error; the other checks can't look at these
+                      // #
+
+                      const compile     = new Set( results[ 1 ].match( /^(?:Could not compile|CSF Linter stopped before) .*/gm ) || [ ] ).size;
+                      const rows        = [ ];
+                      const skipped     = [ ];
+                      let passed        = 0;
+
+                      const add_row     = ( name, about, num, issues ) =>
+                      {
+                          const status = issues ? 'Failed' : num ? 'Passed' : 'Did not finish';
+                          rows.push( `| \`${ name }\` | ${ about } | ${ num || '-' } | ${ issues } | ${ status } |` );
+
+                          if ( status === 'Passed' )
+                              passed++;
+                      };
+
+                      add_row( 'COMPILE', 'Perl can not run the file, such as a syntax error', nums[ 1 ], compile );
+
+                      for ( const [ name, about ] of Object.entries( checks_all ) )
+                      {
+                          const i       = results.findIndex( ( text ) => ( text.match( /^Checks: +(.*)$/m )?.[ 1 ] || '' ).split( ' ' ).includes( name ) );
+                          const issues  = ( result.match( new RegExp( `^${ name } +line \\d+ `, 'gm' ) ) || [ ] ).length;
+
+                          if ( i === -1 )
+                              skipped.push( `\`${ name }\`` );
+                          else
+                              add_row( name, about, nums[ i ], issues );
+                      }
+
+                      // #
+                      //  Write the page
+                      // #
+
+                      const finished    = Boolean( files_net && files_perl );
+                      const is_ok       = finished && passed === rows.length && files_perl[ 1 ] === files_perl[ 2 ];
+                      const lines       = [ `## CSF Linter - #${ env.PR_NUMBER }`, '' ];
+
+                      if ( is_ok )
+                          lines.push( '> [!NOTE]', `> All checks passed ( ${ passed } of ${ rows.length } ).` );
+                      else if ( finished )
+                          lines.push( '> [!CAUTION]', `> Issues were found; ${ passed } of ${ rows.length } checks passed. They must be fixed before this can be merged.` );
+                      else
+                          lines.push( '> [!WARNING]', '> The linter could not finish. See the log for the reason.' );
+
+                      lines.push( '', '| Check | Looks for | Files | Issues | Result |', '| --- | --- | --- | --- | --- |', ...rows );
+
+                      if ( files_perl )
+                          lines.push( '', `Perl files: **${ files_perl[ 1 ] } of ${ files_perl[ 2 ] }** passed.` );
+
+                      if ( skipped.length > 0 )
+                          lines.push( '', `<sup>Checks that are turned off: ${ skipped.join( ', ' ) }</sup>` );
+
+                      if ( !is_ok && result !== '' )
+                      {
+                          const text = result.slice( 0, 100000 ).replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' );
+                          lines.push( '', '### Errors', '', '<pre>', text, '</pre>' );
+                      }
+
+                      lines.push( '', `Commit: \`${ env.PR_SHA }\`` );
+                      fs.appendFileSync( env.GITHUB_STEP_SUMMARY, lines.join( '\n' ) + '\n' );
+
