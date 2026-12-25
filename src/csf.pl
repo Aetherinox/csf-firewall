@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.20.2026
+#   @updated            12.25.2026
 #   @file               csf.pl
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -127,7 +127,7 @@ our
 our 
 (
     %input,             %config,                %ips,                   %ifaces,                %messengerports,
-    %sanitydefault,     %blocklists,            %cxsports
+    %sanitydefault,     %blocklists,            %cxsports,              %rollback
 );
 
 our 
@@ -303,6 +303,38 @@ if ( $input{command} !~ /^--(stop|initdown|initup)$/ )
 }
 
 # #
+#   Command List › SSH Log
+#   
+#   Write lfd.log with who ended up starting/restarting/stopped
+#   csf over ssh.
+#   
+#   Shows the name they logged in with, even if using sudo.
+#       Eg:     csf -r was run over SSH by user bob from 203.0.113.5
+# #
+
+if ( $input{command} =~ /\A(?:-s|--start|-r|--restart|-ra|--restartall)\z/ or $input{command} =~ /\A(?:-f|--stop|-e|--enable|-x|--disable)\z/ )
+{
+    my $ssh_ip = rollback_session( );
+
+    if ( $ssh_ip ne '' )
+    {
+        my ( $ssh_uid ) = ConfigServer::Slurp::slurp( "/proc/self/loginuid" );
+        my $ssh_user;
+
+        $ssh_user = getpwuid( $ssh_uid )
+            if defined( $ssh_uid ) and $ssh_uid =~ /\A\d+\z/;
+
+        $ssh_user = getpwuid( $< )
+            if !defined( $ssh_user );
+
+        ConfigServer::Logger::logfile(
+            "info",
+            "csf $input{command} was run over SSH by user $ssh_user from $ssh_ip"
+        );
+    }
+}
+
+# #
 #	Command List
 # #
 
@@ -405,7 +437,9 @@ or ( $input{command} eq "-s" )
 or ( $input{command} eq "--restart" )
 or ( $input{command} eq "-r" )
 or ( $input{command} eq "--restartall" )
-or ( $input{command} eq "-ra" ) )
+or ( $input{command} eq "-ra" )
+or ( $input{command} eq "--enable" )
+or ( $input{command} eq "-e" ) )
 {
 
     # #
@@ -1006,9 +1040,22 @@ sub doinitup
             close $childin;
             my @results = <$childout>;
             waitpid ($cmdpid, 0);
+            my $failed = $?;
             chomp @results;
 
             unlink "/var/lib/csf/csf.4.saved";
+
+            # #
+            #   Saved rules didn't load; start csf normally, or the
+            #   server wouldn't have a firewall after reboot
+            # #
+
+            if ( $failed )
+            {
+                &dostop(1);
+                &dostart;
+                exit 0;
+            }
         } else {
             &dostop(1);
             &dostart;
@@ -1030,9 +1077,17 @@ sub doinitup
                 close $childin;
                 my @results = <$childout>;
                 waitpid ($cmdpid, 0);
+                my $failed = $?;
                 chomp @results;
 
                 unlink "/var/lib/csf/csf.6.saved";
+
+                if ( $failed )
+                {
+                    &dostop(1);
+                    &dostart;
+                    exit 0;
+                }
             } else {
                 &dostop(1);
                 &dostart;
@@ -1058,12 +1113,8 @@ sub doinitdown
         {
             ConfigServer::Logger::logpart( "(saving iptables) " );
 
-            my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_SAVE});
-            close $childin;
-            my @results = <$childout>;
-            waitpid ($cmdpid, 0);
-            chomp @results;
+            my ( $ok, $out ) = rollback_run( [ $config{IPTABLES_SAVE} ], undef, 1 );
+            my @results = split( /\n/, $out );
             open (my $OUT, ">", "/var/lib/csf/csf.4.saved");
             flock ($OUT, Fcntl::LOCK_EX( ));
             print $OUT join("\n",@results)."\n";
@@ -1075,12 +1126,8 @@ sub doinitdown
                 {
                     ConfigServer::Logger::logpart( "(saving ipsets) " );
 
-                    my ($childin, $childout);
-                    my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET}, "save");
-                    close $childin;
-                    my @results = <$childout>;
-                    waitpid ($cmdpid, 0);
-                    chomp @results;
+                    my ( $ok, $out ) = rollback_run( [ $config{IPSET}, "save" ], undef, 1 );
+                    my @results = split( /\n/, $out );
                     open (my $OUT, ">", "/var/lib/csf/csf.4.ipsets");
                     flock ($OUT, Fcntl::LOCK_EX( ));
                     print $OUT join("\n",@results)."\n";
@@ -1093,12 +1140,8 @@ sub doinitdown
         {
             ConfigServer::Logger::logpart( "(saving ip6tables) " );
 
-            my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_SAVE});
-            close $childin;
-            my @results = <$childout>;
-            waitpid ($cmdpid, 0);
-            chomp @results;
+            my ( $ok, $out ) = rollback_run( [ $config{IP6TABLES_SAVE} ], undef, 1 );
+            my @results = split( /\n/, $out );
             open (my $OUT, ">", "/var/lib/csf/csf.6.saved");
             flock ($OUT, Fcntl::LOCK_EX( ));
             print $OUT join("\n",@results)."\n";
@@ -1416,9 +1459,7 @@ sub clustersend {
     }
     return;
 }
-# end clustersend
-###############################################################################
-# lfdstart
+
 sub lfdstart
 {
     open (my $FH, ">", "/var/lib/csf/csf.restart") or die "Failed to create csf.restart - $!";
@@ -1427,115 +1468,174 @@ sub lfdstart
     print "lfd will restart csf within the next $config{LF_PARSE} seconds\n";
     return;
 }
-# lfdstart
-###############################################################################
-# start dostop
+
 sub dostop
 {
-    ConfigServer::Logger::loginfo( "Flushing firewall rules$C{end}" );
-
     my $restart = shift;
 
-    &syscommand(__LINE__,"$config{IPTABLES} $verbose --policy INPUT ACCEPT");
-    &syscommand(__LINE__,"$config{IPTABLES} $verbose --policy OUTPUT ACCEPT");
-    &syscommand(__LINE__,"$config{IPTABLES} $verbose --policy FORWARD ACCEPT");
-    &syscommand(__LINE__,"$config{IPTABLES} $verbose --flush");
-    &syscommand(__LINE__,"$config{IPTABLES} $verbose --delete-chain");
+    ConfigServer::Logger::loginfo( "Flushing firewall rules$C{end}" );
 
-    if ($config{NAT})
+    # #
+    #   Save running firewall before being flushed for a restart;
+    #   if restart fails, throw error(), and put back the list
+    # #
+
+    rollback_save( )
+        if $restart;
+
+    # #
+    #   Flush iptable rules; set policies back to 'ACCEPT'
+    # #
+
+    ConfigServer::Logger::loginfo( "Flushing iptable rules$C{end}" );
+
+    syscommand( __LINE__, "$config{IPTABLES} $verbose --policy INPUT ACCEPT" );
+    syscommand( __LINE__, "$config{IPTABLES} $verbose --policy OUTPUT ACCEPT" );
+    syscommand( __LINE__, "$config{IPTABLES} $verbose --policy FORWARD ACCEPT" );
+    syscommand( __LINE__, "$config{IPTABLES} $verbose --flush" );
+    syscommand( __LINE__, "$config{IPTABLES} $verbose --delete-chain" );
+
+    if ( $config{NAT} )
     {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t nat --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t nat --delete-chain");
-    }
-    if ($config{RAW})
-    {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t raw --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t raw --delete-chain");
-    }
-    if ($config{MANGLE})
-    {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t mangle --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t mangle --delete-chain");
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t nat --flush" );
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t nat --delete-chain" );
     }
 
-    if ($config{IPV6})
+    if ( $config{RAW} )
     {
-        &syscommand(__LINE__,"$config{IP6TABLES} $verbose --policy INPUT ACCEPT");
-        &syscommand(__LINE__,"$config{IP6TABLES} $verbose --policy OUTPUT ACCEPT");
-        &syscommand(__LINE__,"$config{IP6TABLES} $verbose --policy FORWARD ACCEPT");
-        &syscommand(__LINE__,"$config{IP6TABLES} $verbose --flush");
-        &syscommand(__LINE__,"$config{IP6TABLES} $verbose --delete-chain");
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t raw --flush" );
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t raw --delete-chain" );
+    }
 
-        if ($config{NAT6})
+    if ( $config{MANGLE} )
+    {
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t mangle --flush" );
+        syscommand( __LINE__, "$config{IPTABLES} $verbose -t mangle --delete-chain" );
+    }
+
+    if ( $config{IPV6} )
+    {
+        syscommand( __LINE__, "$config{IP6TABLES} $verbose --policy INPUT ACCEPT" );
+        syscommand( __LINE__, "$config{IP6TABLES} $verbose --policy OUTPUT ACCEPT" );
+        syscommand( __LINE__, "$config{IP6TABLES} $verbose --policy FORWARD ACCEPT" );
+        syscommand( __LINE__, "$config{IP6TABLES} $verbose --flush" );
+        syscommand( __LINE__, "$config{IP6TABLES} $verbose --delete-chain" );
+
+        if ( $config{NAT6} )
         {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t nat --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t nat --delete-chain");
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t nat --flush" );
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t nat --delete-chain" );
         }
 
-        if ($config{RAW6})
+        if ( $config{RAW6} )
         {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t raw --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t raw --delete-chain");
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t raw --flush" );
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t raw --delete-chain" );
         }
 
-        if ($config{MANGLE6})
+        if ( $config{MANGLE6} )
         {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t mangle --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t mangle --delete-chain");
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t mangle --flush" );
+            syscommand( __LINE__, "$config{IP6TABLES} $verbose -t mangle --delete-chain" );
         }
     }
 
-    if ($config{LF_IPSET}) {
-        &syscommand(__LINE__,"$config{IPSET} flush");
-        &syscommand(__LINE__,"$config{IPSET} destroy");
+    if ( $config{LF_IPSET} )
+    {
+        syscommand( __LINE__, "$config{IPSET} flush" );
+        syscommand( __LINE__, "$config{IPSET} destroy" );
     }
 
-    if ($config{TESTING}) {&crontab("remove")}
+    if ( $config{TESTING} )
+    {
+        crontab( "remove" );
+    }
+
     return;
 
 }
-# end dostop
-###############################################################################
-# start dostart
-sub dostart {
-    if (ConfigServer::Service::type() eq "systemd") {
-        my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{SYSTEMCTL},"is-active","firewalld");
-        my @reply = <$childout>;
-        waitpid ($cmdpid, 0);
+
+sub dostart
+{
+
+    # #
+    #   Triggered with 'csf -e', enables CSF without calling dostop().
+    #   
+    #   Save here as well so that error( ) knows csf is starting, prevents
+    #   us from having a half built firewall running.
+    # #
+
+    rollback_save( )
+        if !$rollback{saved};
+
+    if ( ConfigServer::Service::type( ) eq "systemd" )
+    {
+        my ( $childin, $childout );
+
+        my $cmdpid      = IPC::Open3::open3($childin, $childout, $childout, $config{SYSTEMCTL},"is-active","firewalld");
+        my @reply       = <$childout>;
+
+        waitpid ( $cmdpid, 0 );
         chomp @reply;
-        if ($reply[0] eq "active" or $reply[0] eq "activating") {
-            &error(__LINE__,"*Error* firewalld found to be running. You must stop and disable firewalld when using csf");
+
+        if ( $reply[ 0 ] eq "active" or $reply[ 0 ] eq "activating" )
+        {
+            &error( __LINE__, "*Error* firewalld found to be running. You must stop and disable firewalld when using csf" );
             exit 1;
         }
     }
 
-    if ($config{TESTING}) {&crontab("add")} else {&crontab("remove")}
-    if (-e "/etc/csf/csf.error") {unlink ("/etc/csf/csf.error")}
+    if ( $config{TESTING} )
+    {
+        &crontab( "add" );
+    }
+    else
+    {
+        &crontab( "remove" );
+    }
+
+    if ( -e "/etc/csf/csf.error" )
+    {
+        unlink ( "/etc/csf/csf.error" );
+    }
 
     &getethdev;
     &modprobe;
 
     $noowner = 0;
-    if ($config{VPS} and $config{SMTP_BLOCK})
+    if ( $config{VPS} and $config{SMTP_BLOCK} )
     {
-        my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES} $config{IPTABLESWAIT} -I OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j $accept");
+        my ( $childin, $childout );
+
+        my $cmdpid = IPC::Open3::open3(
+            $childin,
+            $childout,
+            $childout,
+            $config{IPTABLES},
+            split( ' ', $config{IPTABLESWAIT} ),
+            qw( -I OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j ),
+            $accept
+        );
+
         my @ipdata = <$childout>;
 
-        waitpid ($cmdpid, 0);
+        waitpid ( $cmdpid, 0 );
         chomp @ipdata;
 
-        if ($ipdata[0] =~ /# Warning: iptables-legacy tables present/) {shift @ipdata}
-        if ($ipdata[0] =~ /^iptables/)
+        if ( $ipdata[ 0 ] =~ /# Warning: iptables-legacy tables present/ )
         {
-            $warning .= "*WARNING* Cannot use SMTP_BLOCK on this VPS as the Monolithic kernel does not support the iptables module ipt_owner/xt_owner - SMTP_BLOCK disabled\n";
-            $config{SMTP_BLOCK} = 0;
-            $noowner = 1;
+            shift @ipdata;
+        }
+    
+        if ( $ipdata[ 0 ] =~ /^iptables/ )
+        {
+            $warning                .= "*WARNING* Cannot use SMTP_BLOCK on this VPS as the Monolithic kernel does not support the iptables module ipt_owner/xt_owner - SMTP_BLOCK disabled\n";
+            $config{SMTP_BLOCK}     = 0;
+            $noowner                = 1;
         }
         else
         {
-            &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j $accept",0);
+            syscommand( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} -D OUTPUT -p tcp --dport 9999 -m owner --uid-owner 0 -j $accept", 0 );
         }
     }
 
@@ -1543,9 +1643,9 @@ sub dostart {
     #	Define › csfpre/post › Defaults
     # #
 
-    my $path = "PATH=\$PATH:/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin";
-    my @csfpre  = ();
-    my @csfpost = ();
+    my $path        = "PATH=\$PATH:/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin";
+    my @csfpre      = ();
+    my @csfpost     = ();
 
     # #
     #	Define › csfpre/post › Scripts
@@ -1553,32 +1653,32 @@ sub dostart {
     #	All possible pre/post script paths (if exists)
     # #
 
-    push @csfpre,  "/usr/local/csf/bin/csfpre.sh"  if -e "/usr/local/csf/bin/csfpre.sh";
-    push @csfpre,  "/etc/csf/csfpre.sh"            if -e "/etc/csf/csfpre.sh";
-    push @csfpost, "/usr/local/csf/bin/csfpost.sh" if -e "/usr/local/csf/bin/csfpost.sh";
-    push @csfpost, "/etc/csf/csfpost.sh"           if -e "/etc/csf/csfpost.sh";
+    push @csfpre,   "/usr/local/csf/bin/csfpre.sh"      if -e "/usr/local/csf/bin/csfpre.sh";
+    push @csfpre,   "/etc/csf/csfpre.sh"                if -e "/etc/csf/csfpre.sh";
+    push @csfpost,  "/usr/local/csf/bin/csfpost.sh"     if -e "/usr/local/csf/bin/csfpost.sh";
+    push @csfpost,  "/etc/csf/csfpost.sh"               if -e "/etc/csf/csfpost.sh";
 
     # #
     #	CSFpre › Sanitize and Execute
     #	
-    #	csfpre		Initialize rules BEFORE csf adds its own rulesets
-    #	csfpost		Initialize rules AFTER csf adds its own rulesets
+    #	csfpre      Init rules BEFORE csf adds its own rulesets
+    #	csfpost     Init rules AFTER csf adds its own rulesets
     #	
     #   For each csfpre script found in @csfpre:
-    #       › Ensure executable (chmod 0700)
-    #       › Read contents and verify it starts with  valid shebang(#!/bin/bash).
-    #			If missing; rewrite file + add one.
+    #       › Set exec (chmod 0700)
+    #       › Read contents and verify it starts with valid shebang(#!/bin/bash).
+    #           If missing; rewrite file + add one.
     #       › Clean each line using $cleanreg before writing it back
     #       › Execute the script using syscommand() in a clean PATH
     #	
-    #	@notes		original logic only supported a single csfpre using if/else exists
-    #					csfpre
-    #						/usr/local/csf/bin/csfpre.sh		OR
-    #						/etc/csf/csfpre.sh
-    #					csfpost
-    #						/usr/local/csf/bin/csfpost.sh		OR
-    #						/etc/csf/csfpost.sh
-    #				updated logic supports both csfpre locations
+    #	@notes      original logic only supported a single csfpre using if/else exists
+    #                   csfpre
+    #                       /usr/local/csf/bin/csfpre.sh    OR
+    #                       /etc/csf/csfpre.sh
+    #                   csfpost
+    #                       /usr/local/csf/bin/csfpost.sh   OR
+    #                   /etc/csf/csfpost.sh
+    #               updated logic supports both csfpre locations
     # #
 
     foreach my $pre ( @csfpre )
@@ -1776,13 +1876,16 @@ sub dostart {
     &dopacketfilters;
     &doportfilters;
 
-    my $skipin = 1;
-    my $skipout = 1;
-    my $skipin6 = 1;
-    my $skipout6 = 1;
+    my $skipin      = 1;
+    my $skipout     = 1;
+    my $skipin6     = 1;
+    my $skipout6    = 1;
+    my $dropout     = $config{DROP_OUT};
 
-    my $dropout = $config{DROP_OUT};
-    if ($config{DROP_OUT_LOGGING}) {$dropout = "LOGDROPOUT"}
+    if ( $config{DROP_OUT_LOGGING} )
+    {
+        $dropout = "LOGDROPOUT";
+    }
 
     &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -I INPUT  -i lo -j $accept");
     &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} $verbose -I OUTPUT -o lo -j $accept");
@@ -2167,6 +2270,12 @@ sub dostart {
         }
     }
 
+    # #
+    #   Restart successful; saved firewall no longer needed
+    # #
+
+    %rollback = ( );
+
     license_verify_background();
     return;
 }
@@ -2206,7 +2315,7 @@ sub doadd
             last;
         }
     }
-    if ($hit) {
+    if ( $hit ) {
         print "Removing $ip from csf.deny...\n";
         $input{argument} = $ip;
         &dokill;
@@ -2393,7 +2502,7 @@ sub dodeny
                 for (my $x = 0; $x < ($ipcount - $config{DENY_IP_LIMIT})+1;$x++) {
                     if ($line eq $denyips[$x]) {$hit = 1;}
                 }
-                if ($hit) {next}
+                if ( $hit ) {next}
                 print $DENY $line."\n";
             }
             print "csf: DENY_IP_LIMIT ($config{DENY_IP_LIMIT}), the following IP's were removed from /etc/csf/csf.deny:\n";
@@ -2457,6 +2566,7 @@ sub dokill {
     seek ($DENY, 0, 0);
     truncate ($DENY, 0);
     my $hit = 0;
+    my @remove;
     foreach my $line (@deny) {
         $line =~ s/$cleanreg//g;
         my ($ipd,$commentd) = split (/\s/,$line,2);
@@ -2472,7 +2582,7 @@ sub dokill {
                 $hit = -1;
             } else {
                 print "Removing rule...\n";
-                &linefilter($ipd, "deny", "", 1);
+                push( @remove, $ipd );
                 $hit = 1;
                 next;
             }
@@ -2499,6 +2609,18 @@ sub dokill {
     elsif (!$hit) {
         print "csf: $ip not found in csf.deny\n";
     }
+
+    # #
+    #   Remove rules only after file is saved. If a rule fails, csf
+    #   stops here, and a half written file would lose the ips
+    #   left in it.
+    # #
+
+    for my $ipd ( @remove )
+    {
+        &linefilter( $ipd, "deny", "", 1 );
+    }
+
     return;
 }
 # end dokill
@@ -2516,6 +2638,7 @@ sub dokillall {
     seek ($DENY, 0, 0);
     truncate ($DENY, 0);
     my $hit = 0;
+    my @remove;
     foreach my $line (@deny) {
         $line =~ s/$cleanreg//g;
         if ($line =~ /^(\#|\n|Include)/) {
@@ -2527,10 +2650,23 @@ sub dokillall {
         }
         else {
             my ($ipd,$commentd) = split (/\s/,$line,2);
-            &linefilter($ipd, "deny", "", 1);
+            push( @remove, $ipd );
         }
     }
-    close ($DENY) or &error(__LINE__,"Could not close /etc/csf/csf.deny: $!");
+
+    close ( $DENY ) or &error( __LINE__, "Could not close /etc/csf/csf.deny: $!" );
+
+    # #
+    #   Remove rules only after file is saved. If a rule fails, csf
+    #   stops here, and a half written file would lose the ips
+    #   left in it.
+    # #
+
+    for my $ipd ( @remove )
+    {
+        &linefilter( $ipd, "deny", "", 1 );
+    }
+
     print "csf: all entries removed from csf.deny\n";
     return;
 }
@@ -2557,6 +2693,7 @@ sub doakill
     seek ($ALLOW, 0, 0);
     truncate ($ALLOW, 0);
     my $hit = 0;
+    my @remove;
 
     foreach my $line (@allow)
     {
@@ -2565,7 +2702,7 @@ sub doakill
         ConfigServer::CheckIP::checkip(\$ipd);
         if (uc $ipd eq uc $ip) {
             print "Removing rule...\n";
-            &linefilter($ipd, "allow", "", 1);
+            push( @remove, $ipd );
             $hit = 1;
             next;
         }
@@ -2574,9 +2711,20 @@ sub doakill
     }
 
     close ($ALLOW) or &error(__LINE__,"Could not close /etc/csf/csf.allow: $!");
-    unless ($hit)
+    unless ( $hit )
     {
         print "csf: $ip not found in csf.allow\n";
+    }
+
+    # #
+    #   Remove rules only after file is saved. If a rule fails, csf
+    #   stops here, and a half written file would lose the ips
+    #   left in it.
+    # #
+
+    for my $ipd ( @remove )
+    {
+        &linefilter( $ipd, "allow", "", 1 );
     }
 
     return;
@@ -4151,11 +4299,11 @@ sub crontab {
             push @newcrontab, $line;
         }
     }
-    if (($act eq "add") and !($hit)) {
+    if (($act eq "add") and !( $hit )) {
         push @newcrontab, "*/$config{TESTING_INTERVAL} * * * * root /usr/sbin/csf -f > /dev/null 2>&1";
     }
 
-    if (($act eq "remove") and !($hit)) {
+    if (($act eq "remove") and !( $hit )) {
         # don't do anything
     } else {
         sysopen (my $CRONTAB, "/etc/crontab", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or die "Could not open /etc/crontab: $!";
@@ -4169,55 +4317,119 @@ sub crontab {
     }
     return;
 }
-# end crontab
-###############################################################################
-# start error
-sub error {
+
+sub error
+{
     my $line = shift;
     my $error = shift;
     my $verbose;
-    if ($config{DEBUG} >= 1) {$verbose = "--verbose"}
-    system ("$config{IPTABLES} $verbose --policy INPUT ACCEPT");
-    system ("$config{IPTABLES} $verbose --policy OUTPUT ACCEPT");
-    system ("$config{IPTABLES} $verbose --policy FORWARD ACCEPT");
-    system ("$config{IPTABLES} $verbose --flush");
-    system ("$config{IPTABLES} $verbose --delete-chain");
-    if ($config{NAT}) {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t nat --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t nat --delete-chain");
-    }
-    if ($config{RAW}) {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t raw --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t raw --delete-chain");
-    }
-    if ($config{MANGLE}) {
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t mangle --flush");
-        &syscommand(__LINE__,"$config{IPTABLES} $verbose -t mangle --delete-chain");
+
+    if ( $config{DEBUG} >= 1 )
+    {
+        $verbose = "--verbose";
     }
 
-    if ($config{IPV6}) {
-        system ("$config{IP6TABLES} $verbose --policy INPUT ACCEPT");
-        system ("$config{IP6TABLES} $verbose --policy OUTPUT ACCEPT");
-        system ("$config{IP6TABLES} $verbose --policy FORWARD ACCEPT");
-        system ("$config{IP6TABLES} $verbose --flush");
-        system ("$config{IP6TABLES} $verbose --delete-chain");
-        if ($config{NAT6}) {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t nat --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t nat --delete-chain");
-        }
-        if ($config{RAW6}) {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t raw --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t raw --delete-chain");
-        }
-        if ($config{MANGLE6}) {
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t mangle --flush");
-            &syscommand(__LINE__,"$config{IP6TABLES} $verbose -t mangle --delete-chain");
+    # #
+    #   Error › Single Command
+    #   
+    #   Single command failed (eg: csf -dr / csf -ar).
+    #   CSF not restarting. 
+    #   
+    #   CSF still running, leave it be.
+    #   
+    #   $restart        1           csf was starting or restarting
+    #                   undef       csf was running a single command
+    # #
+
+    my $restart = $rollback{saved};
+    if ( !$restart )
+    {
+        if ( $error !~ /numiptent/ )
+        {
+            print "Error: $error, at line $line\n";
+            print "Only the command above failed. The firewall was not changed.\n";
+
+            ConfigServer::Logger::logfile( "error", "csf command failed; firewall was not changed. Error: $error, at line $line" );
+            exit 1;
         }
     }
 
-    if ($config{LF_IPSET}) {
-        system ("$config{IPSET} flush");
-        system ("$config{IPSET} destroy");
+    # #
+    #   Error › Remove Firewall
+    #   
+    #   Removes all firewall rules; allows all traffic.
+    #   Uses system() and not syscommand(). With FASTSTART, syscommand()
+    #   only adds cmds to a list, and would never run here.
+    # #
+
+    my @verbose     = defined( $verbose ) ? ( $verbose ) : ( );
+    my @firewalls   = ( [ @config{ qw( IPTABLES NAT RAW MANGLE ) } ] );
+
+    push( @firewalls, [ @config{ qw( IP6TABLES NAT6 RAW6 MANGLE6 ) } ] )
+        if $config{IPV6};
+
+    for my $fw ( @firewalls )
+    {
+        my ( $iptables, $nat, $raw, $mangle ) = @{$fw};
+        for my $chain ( "INPUT", "OUTPUT", "FORWARD" )
+        {
+            system( $iptables, @verbose, "--policy", $chain, "ACCEPT" );
+        }
+
+        my @tables = ( "filter" );
+        push( @tables, "nat" )
+            if $nat;
+
+        push( @tables, "raw" )
+            if $raw;
+
+        push( @tables, "mangle" )
+            if $mangle;
+
+        for my $table ( @tables )
+        {
+            system( $iptables, @verbose, "-t", $table, "--flush" );
+            system( $iptables, @verbose, "-t", $table, "--delete-chain" );
+        }
+    }
+
+    if ( $config{LF_IPSET} )
+    {
+        system( $config{IPSET}, "flush" );
+        system( $config{IPSET}, "destroy" );
+    }
+
+    # #
+    #   Error › Rollback
+    #   
+    #   Restart failed, put back the firewall that was running before,
+    #   make sure admin can still connect to the server.
+    #   
+    #   Does NOT create /etc/csf/csf.error, since that would stop lfd.
+    #   
+    #   If there is no firewall to put back, or if putting it back 
+    #   fails, the server would be left open, and the admin can't
+    #   be locked out.
+    # #
+
+    if ( $restart and rollback_usable( $error ) and rollback_restore( ) )
+    {
+        print "Error: $error, at line $line\n";
+        print "*WARNING* Your changes were NOT applied. Previous firewall rules have been restored.\n";
+        print "*WARNING* Fix the error above, then restart csf.\n";
+
+        # #
+        #   Lfd and cron hide messages above, so we additionally write to lfd.log
+        # #
+
+        ConfigServer::Logger::logfile( "error", "csf restart failed; changes were not applied, previous firewall put back. Error: $error, at line $line" );
+
+        if ( $config{TESTING} )
+        {
+            crontab( "add" );
+        }
+
+        exit 1;
     }
 
     print "Error: $error, at line $line\n";
@@ -4228,10 +4440,490 @@ sub error {
     if ($config{TESTING}) {&crontab("remove")}
     exit 1;
 }
-# end error
-###############################################################################
+
+# #
+#   Rollback › Run
+#   
+#   Run single command, get the output.
+#   
+#   Can also send text to the command, which is how the rules are 
+#   given to iptables-restore.
+#   
+#   Doesn't use shell, pecial chars in a rule can't run anything else.
+#   
+#   @params     cmd             arrayref    Cmd and args
+#               input           str|undef   Text to send to the cmd
+#                                               str             Text is sent
+#                                               undef           Nothing is sent
+#               no_warn         bool        (Optional) If warnings are left out of the output
+#                                               1               Left out; use when saving rules, or a
+#                                                               warning ends up in the middle of a rule
+#                                               0               Included (default)
+#   @return     ok              bool        If the cmd worked
+#                                               1               Cmd ran and worked
+#                                               0               Cmd not found, did not start, or failed
+#               output          str         What the cmd printed
+#                                               str             Output, or the reason it failed
+#                                               ''              Cmd printed nothing
+# #
+
+sub rollback_run
+{
+    my ( $cmd, $input, $no_warn ) = @_;
+
+    return ( 0, "command not found" )
+        if !defined( $cmd->[ 0 ] ) or !-x $cmd->[ 0 ];
+
+    # #
+    #   iptables-restore can quit when it hits a bad rule, while csf
+    #   is still sending the rest. Without this line, it would kill csf.
+    # #
+
+    local $SIG{PIPE} = 'IGNORE';
+
+    my ( $childin, $childout );
+    my $childerr;
+
+    local *ROLLBACK_NULL;
+    if ( $no_warn and open( ROLLBACK_NULL, '>', '/dev/null' ) )
+    {
+        $childerr = '>&ROLLBACK_NULL';
+    }
+
+    my $pid = eval { IPC::Open3::open3( $childin, $childout, $childerr, @{ $cmd } ) };
+    return ( 0, "cannot run [ $cmd->[ 0 ] ]: $@" )
+        if !$pid;
+
+    print {$childin} $input
+        if defined( $input );
+    close( $childin );
+
+    my $output = do { local $/; <$childout> };
+    waitpid( $pid, 0 );
+
+    return ( $? == 0 ? 1 : 0, defined( $output ) ? $output : '' );
+}
+
+# #
+#   Rollback › Save
+#   
+#   Saves a copy of the running firewall into memory, so that it
+#   can be restored if something screws up.
+#   
+#   Leave out warnings that iptables can print, since one warning
+#   in the copy makes the restore fail.
+#       Eg:     '# Warning: iptables-legacy tables present'
+#   
+#   Saves to:
+#       $rollback{saved}    1           This sub was run
+#       $rollback{ipv4}     str         Ip4 rules
+#                           undef       Could not get Ip4 rules
+#       $rollback{ipv6}     str         Ip6 rules
+#                           undef       Ip6 is off, or could not get rules
+#       $rollback{ipset}    str         IP lists (ipset)
+#                           undef       LF_IPSET is off, or could not get lists
+#   
+#   @return     void
+# #
+
+sub rollback_save
+{
+    ConfigServer::Logger::loginfo( "Rollback is saving a copy of your current firewall rules.$C{end}" );
+    
+    %rollback       = ( saved => 1 );
+    my $re_rule     = qr/^(?:[*:\[-]|COMMIT)/;
+
+    my ( $ok, $out )        = rollback_run( [ $config{IPTABLES_SAVE} ], undef, 1 );
+    $rollback{ipv4}         = join( '', map { "$_\n" } grep { /$re_rule/ } split( /\n/, $out ) )
+                                if $ok;
+
+    if ( $config{IPV6} )
+    {
+        ( $ok, $out )       = rollback_run( [ $config{IP6TABLES_SAVE} ], undef, 1 );
+        $rollback{ipv6}     = join( '', map { "$_\n" } grep { /$re_rule/ } split( /\n/, $out ) )
+                                if $ok;
+    }
+
+    if ( $config{LF_IPSET} )
+    {
+        ( $ok, $out )       = rollback_run( [ $config{IPSET}, 'save' ], undef, 1 );
+        $rollback{ipset}    = join( '', map { "$_\n" } grep { /^(?:create|add) / } split( /\n/, $out ) )
+                                if $ok;
+    }
+
+    return;
+}
+
+# #
+#   Rollback › Usable
+#   
+#   Check if the saved firewall can be used.
+#   
+#   It can NOT be used if:
+#       -   ROLLBACK_ENABLE = "0" in csf.conf.
+#       -   It's not the csf firewall. A csf firewall always has the
+#           chain LOCALINPUT; rules from docker or firewalld do not.
+#       -   The VPS has no room for more iptable rules (numiptent).
+#           Server must be left open, or all connections get blocked.
+#       -   Rules are already being restored, another try would loop.
+#   
+#   @params     error           str         The err that csf stopped on
+#   @return                     bool        If saved firewall can be used
+#                                               1               Can be used
+#                                               0               Can't be used
+# #
+
+sub rollback_usable
+{
+    my ( $error ) = @_;
+
+    return 0
+        if !$config{ROLLBACK_ENABLE};
+
+    return 0
+        if $rollback{restoring} or ( defined( $error ) and $error =~ /numiptent/ );
+
+    return ( defined( $rollback{ipv4} ) and $rollback{ipv4} =~ /^:LOCALINPUT /m ) ? 1 : 0;
+}
+
+# #
+#   Rollback › Open
+#   
+#   Remove all rules, allow all traffic.
+#   
+#   Used when putting the firewall back ends up failing part way.
+#   Without this, the server could block everything, including the
+#   admin.
+#   
+#   @params     save            str         Saved rules; show which tables are used
+#               restore         str         Path to iptables-restore or ip6tables-restore
+#   @return     void
+# #
+
+sub rollback_open
+{
+    my ( $save, $restore ) = @_;
+
+    my %chains =
+    (
+        filter  => [ qw( INPUT FORWARD OUTPUT ) ],
+        nat     => [ qw( PREROUTING INPUT OUTPUT POSTROUTING ) ],
+        mangle  => [ qw( PREROUTING INPUT FORWARD OUTPUT POSTROUTING ) ],
+        raw     => [ qw( PREROUTING OUTPUT ) ],
+    );
+
+    for my $table ( qw( filter nat mangle raw ) )
+    {
+        next
+            if $table ne 'filter' and $save !~ /^\*$table$/m;
+
+        rollback_run( [ $restore ], "*$table\n" . join( '', map { ":$_ ACCEPT [0:0]\n" } @{ $chains{ $table } } ) . "COMMIT\n" );
+    }
+
+    return;
+}
+
+# #
+#   Rollback › Ports
+#   
+#   Open ports that are in csf.conf, but not in the firewall that was
+#   put back.
+#       Eg:     Admin changes the ssh port to '2222', and the restart
+#               fails. The old firewall does not know port 2222, so 
+#               admin would be locked out.
+#   
+#   Ports are added after the block list, so blocked ips would stay
+#   blocked.
+#   
+#   @params     save            str         Saved rules
+#               iptables        str         Path to iptables / ip6tables
+#               ports           str         Ports from TCP_IN / TCP6_IN
+#               type            str         Name shown in messages
+#                                               IPv4            Ports are from TCP_IN
+#                                               IPv6            Ports are from TCP6_IN
+#   @return     void
+# #
+
+sub rollback_ports
+{
+    my ( $save, $iptables, $ports, $type ) = @_;
+
+    my @wait = split( ' ', defined( $config{IPTABLESWAIT} ) ? $config{IPTABLESWAIT} : '' );
+    for my $port ( split( /,/, defined( $ports ) ? $ports : '' ) )
+    {
+        $port =~ s/\s//g;
+
+        next
+            if $port !~ /\A\d+(?::\d+)?\z/;
+
+        next
+            if $save =~ /^-A (?:INPUT|LOCALINPUT) (?!.*-s ).*-p tcp .*--dport $port .*-j (?:LOG)?ACCEPT$/m;
+
+        my ( $ok, $out ) = rollback_run( [ $iptables, @wait, qw( -A LOCALINPUT ! -i lo -p tcp --dport ), $port, qw( -j ACCEPT ) ] );
+        print $ok
+            ? "Opened $type TCP port $port from csf.conf; the previous firewall did not have it.\n"
+            : "*WARNING* Could not open $type TCP port $port: $out\n";
+    }
+
+    return;
+}
+
+# #
+#   Rollback › Session
+#   
+#   Fetch the IP for the admin who ran csf over ssh.
+#   
+#   Looks at the app that started csf, then the app that started
+#   that one, and so on, until it finds the ssh server.
+#   
+#   Does NOT use the env var SSH_CONNECTION, since sudo removes it
+#   and any user can change it.
+#   
+#   @return     ip              str         IP of the admin
+#                                               str             IP addr
+#                                               ''              Not ran over SSH (cron, lfd, web ui, tmux, screen)
+# #
+
+sub rollback_session
+{
+    my $pid = getppid( );
+
+    # #
+    #   This usually takes 3 - 6 steps; 50 is a limit so that it
+    #   can't loop forever.
+    # #
+
+    for ( 1 .. 50 )
+    {
+        last
+            if !$pid or $pid !~ /\A\d+\z/ or $pid <= 1;
+
+        open( my $fh, '<', "/proc/$pid/stat" )
+            or last;
+    
+        my $stat = <$fh>;
+        close( $fh );
+
+        my ( $name, $parent ) = defined( $stat ) ? $stat =~ /\A\d+ \((.*)\) \S (\d+) /s : ( );
+        last
+            if !defined( $parent );
+
+        if ( $name =~ /\A(?:sshd|dropbear)/ )
+        {
+            my $ip = rollback_peer( $pid );
+            return $ip
+                if $ip ne '';
+        }
+
+        $pid = $parent;
+    }
+
+    return '';
+}
+
+# #
+#   Rollback › Peer
+#   
+#   Get the ip that is associated to a program. Used on SSH server to 
+#   figure out who is logged in
+#   
+#   @params     pid             int         PID of program
+#   @return     ip              str         IP on the other end of a connection
+#                                               str             IP addr
+#                                               ''              No connection found
+# #
+
+sub rollback_peer
+{
+    my ( $pid ) = @_;
+
+    my %conns;
+
+    for my $file ( '/proc/net/tcp', '/proc/net/tcp6' )
+    {
+        open( my $fh, '<', $file ) or next;
+
+        while ( my $line = <$fh> )
+        {
+            my @f = split( ' ', $line );
+
+            next
+                if @f < 10 or $f[ 3 ] ne '01';
+
+            my ( $hex ) = split( /:/, $f[ 2 ] );
+            $conns{ $f[ 9 ] } = $hex;
+        }
+
+        close( $fh );
+    }
+
+    opendir( my $dh, "/proc/$pid/fd" ) or return '';
+    my @fds = sort { $a <=> $b } grep { /\A\d+\z/ } readdir( $dh );
+    closedir( $dh );
+
+    for my $fd ( @fds )
+    {
+        my $link = readlink( "/proc/$pid/fd/$fd" );
+
+        next
+            if !defined( $link ) or $link !~ /\Asocket:\[(\d+)\]\z/ or !defined( $conns{ $1 } );
+
+        # #
+        #   Linux lists the ip as hex; turn it into normal text
+        # #
+
+        my $ip = ConfigServer::CheckIP::addr_hex_to_ip( $conns{ $1 }, undef, { host_order => 1 } );
+
+        return ConfigServer::CheckIP::addr_normalize( $ip )
+            if defined( $ip );
+    }
+
+    return '';
+}
+
+# #
+#   Rollback › Allow
+#   
+#   Make sure admin can still connect after the old firewall is
+#   restored.
+#   
+#   Allows:
+#       -   admin IP who ran csf over ssh. Allows every tcp port,
+#           that way it works even if the ssh port is changed.
+#       -   Ips in csf.allow that the old firewall does not have yet
+#   
+#   Rules are added one at a time, a bad one does not stop the rest.
+#   
+#   @note   An IP is allowed through an iptables rule, no IPs are
+#           added to any of the CSF allow/whitelist files.
+#   
+#   @return     void
+# #
+
+sub rollback_allow
+{
+    my @wait    = split( ' ', defined( $config{IPTABLESWAIT} ) ? $config{IPTABLESWAIT} : '' );
+    my $ip      = rollback_session( );
+
+    if ( $ip ne '' and ( $ip !~ /:/ or $config{IPV6} ) )
+    {
+        my $iptables    = $ip =~ /:/ ? $config{IP6TABLES} : $config{IPTABLES};
+        my @rule        = ( qw( ! -i lo -s ), $ip, qw( -p tcp -j ACCEPT ) );
+
+        # #
+        #   Remove rules first, in case an earlier failed restart added them
+        # #
+
+        rollback_run( [ $iptables, @wait, qw( -D LOCALINPUT ), @rule ] );
+
+        my ( $ok, $out ) = rollback_run( [ $iptables, @wait, qw( -I LOCALINPUT 1 ), @rule ] );
+        print $ok
+            ? "Your IP $ip stays allowed until the next restart of csf.\n"
+            : "*WARNING* Could not allow your IP $ip: $out\n";
+    }
+
+    # #
+    #   Ips that the old firewall already allows; don't need to add them again
+    # #
+
+    my %have;
+    for my $line ( split( /\n/, join( "\n", map { defined( $_ ) ? $_ : '' } @rollback{ qw( ipv4 ipv6 ipset ) } ) ) )
+    {
+        $have{ $1 } = 1
+            if $line =~ /^-A ALLOWIN (?!.*--dport)(?!.*--sport).*-s (\S+?)(?:\/32|\/128)? /
+            or $line =~ /^add chain_(?:6_)?ALLOW (\S+)/;
+    }
+
+    my @allow = ConfigServer::Slurp::slurp( "/etc/csf/csf.allow" );
+    for my $line ( @allow )
+    {
+        push( @allow, ConfigServer::Slurp::slurp( $1 ) )
+            if $line =~ /^Include\s*(.*)$/;
+    }
+
+    # #
+    #   Change these settings; only while adding the ips below:
+    #       faststart   0       Add each rule now, not as a single batch
+    #       TESTING     0       Skip a bad rule, do not stop with an err
+    #       LF_IPSET    0       Add as normal rule; old firewall might not have 
+    #                           ipsets.
+    # #
+
+    $faststart              = 0;
+    local $config{TESTING}  = 0;
+    local $config{LF_IPSET} = 0;
+
+    for my $line ( @allow )
+    {
+        $line =~ s/$cleanreg//g;
+        next
+            if $line eq '' or $line =~ /^\s*\#|Include/;
+
+        my ( $entry ) = split( /\s/, $line, 2 );
+        linefilter( $entry, "allow" )
+            if defined( $entry ) and $entry ne '' and !$have{ lc( $entry ) };
+    }
+
+    return;
+}
+
+# #
+#   Rollback › Restore
+#   
+#   Restore the firewall that was saved by our rollback_save() sub.
+#   IP lists (ipsets) should go first, since rules need these to exist.
+#   
+#   @return                     bool        If the IPv4 firewall was put back
+#                                               1               Put back. If ip6 failed, print warning;
+#                                                               ip6 left open
+#                                               0               Failed. Server left open
+# #
+
+sub rollback_restore
+{
+    $rollback{restoring} = 1;
+
+    my @wait = split( ' ', defined( $config{IPTABLESWAIT} ) ? $config{IPTABLESWAIT} : '' );
+
+    if ( defined( $rollback{ipset} ) and $rollback{ipset} =~ /\S/ )
+    {
+        my ( $ok, $out ) = rollback_run( [ $config{IPSET}, 'restore', '-exist' ], $rollback{ipset} );
+        print "*WARNING* Could not restore the previous ipsets: $out\n"
+            if !$ok;
+    }
+
+    my ( $ok, $out ) = rollback_run( [ $config{IPTABLES_RESTORE}, @wait ], $rollback{ipv4} );
+    if ( !$ok )
+    {
+        print "*WARNING* Could not restore the previous IPv4 firewall: $out\n";
+        rollback_open( $rollback{ipv4}, $config{IPTABLES_RESTORE} );
+        return 0;
+    }
+
+    rollback_ports( $rollback{ipv4}, $config{IPTABLES}, $config{TCP_IN}, "IPv4" );
+
+    if ( $config{IPV6} and defined( $rollback{ipv6} ) and $rollback{ipv6} =~ /^:LOCALINPUT /m )
+    {
+        ( $ok, $out ) = rollback_run( [ $config{IP6TABLES_RESTORE}, @wait ], $rollback{ipv6} );
+        if ( $ok )
+        {
+            rollback_ports( $rollback{ipv6}, $config{IP6TABLES}, $config{TCP6_IN}, "IPv6" );
+        }
+        else
+        {
+            print "*WARNING* Could not restore the previous IPv6 firewall; IPv6 is open: $out\n";
+            rollback_open( $rollback{ipv6}, $config{IP6TABLES_RESTORE} );
+        }
+    }
+
+    rollback_allow( );
+
+    return 1;
+}
+
 # start version
-sub version {
+sub version
+{
     open (my $IN, "<", "/etc/csf/version.txt") or die "Unable to open version.txt: $!";
     flock ($IN, Fcntl::LOCK_SH( ));
     my $myv = <$IN>;
@@ -4240,11 +4932,10 @@ sub version {
     return $myv;
 }
 
-
 sub getethdev
 {
     my $ethdev 		= ConfigServer::GetEthDev->new();
-    my %g_ifaces 	= $ethdev->ifaces;
+    my %g_ifaces    = $ethdev->ifaces;
     my %g_ipv4 		= $ethdev->ipv4;
     my %g_ipv6 		= $ethdev->ipv6;
 
@@ -4926,7 +5617,7 @@ $table, $chain, $rest
                 }
             }
         }
-        if ($hit) {
+        if ( $hit ) {
             $rest = $line;
             if ($oldchain ne $chain) {print "\n"}
             write;
@@ -5011,7 +5702,7 @@ $table, $chain, $rest
             my $line = $output[0];
             if ($line =~ /is in set/) {$hit = 1}
 
-            if ($hit) {
+            if ( $hit ) {
                 $rest = $line;
                 if ($oldchain ne $chain) {print "\n"}
                 print "IPSET: Set:$chain Match:$ipmatch";
@@ -5073,7 +5764,7 @@ $table, $chain, $rest
                     }
                 }
             }
-            if ($hit) {
+            if ( $hit ) {
                 $rest = $line;
                 if ($oldchain ne $chain) {print "\n"}
                 write;
@@ -7406,7 +8097,7 @@ sub faststart
     #	Module › IPV4
     # #
 
-    if ( @faststart4 )
+    while ( @faststart4 )
     {
         if ( $verbose )
         {
@@ -7419,19 +8110,47 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart4)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
-        print $childin "*filter\n".join("\n",@faststart4)."\nCOMMIT\n";
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n" );
+        my @lines = ( "*filter", @faststart4, "COMMIT" );
+        print $childin join( "\n", @lines ) . "\n";
         close $childin;
         my @results = <$childout>;
         waitpid ($cmdpid, 0);
         chomp @results;
         if ($results[0] =~ /# Warning: iptables-legacy tables present/) {shift @results}
-        if ($results[0] =~ /^(iptables|ip6tables|xtables|Bad|Another)/) {
+        if ( $results[ 0 ] =~ /^(iptables|ip6tables|xtables|Bad|Another)/ )
+        {
             my $cmd;
-            if ($results[1] =~ /^Error occurred at line: (\d+)$/) {$cmd = $faststart4[$1 - 1]}
-            &error(__LINE__,"FASTSTART: ($text IPv4) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled");
+            if ( $results[ 1 ] =~ /^Error occurred at line: (\d+)$/ )
+            {
+                $cmd = $lines[ $1 - 1 ];
+            }
+
+            # #
+            #   Any bad line in csf.deny only stops that one ip from
+            #   being blocked. Remove the bad rule, load the rest again.
+            #   
+            #   Does not skip rules from csf.allow. A skipped line
+            #   there could lock the admin out, so error( ) puts
+            #   the old firewall back.
+            # #
+
+            my $rules_i = scalar( @faststart4 );
+            @faststart4 = grep { $_ ne $cmd } @faststart4
+                if $text eq "csf.deny" and defined( $cmd );
+
+            if ( scalar( @faststart4 ) < $rules_i )
+            {
+                $warning .= "Skipped a bad rule in /etc/csf/csf.deny: [$cmd] $results[ 0 ]\n";
+                ConfigServer::Logger::logfile( "warn", "Skipped a bad rule in /etc/csf/csf.deny: [$cmd] $results[ 0 ]" );
+                &iptableslock( "unlock", 1 );
+                next;
+            }
+
+            &error( __LINE__, "FASTSTART: ($text IPv4) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled" );
         }
         &iptableslock("unlock",1);
+        last;
     }
 
     # #
@@ -7451,17 +8170,22 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart4nat)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
-        print $childin "*nat\n".join("\n",@faststart4nat)."\nCOMMIT\n";
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n");
+        my @lines = ( "*nat", @faststart4nat, "COMMIT" );
+        print $childin join( "\n", @lines ) . "\n";
         close $childin;
         my @results = <$childout>;
         waitpid ($cmdpid, 0);
         chomp @results;
         if ($results[0] =~ /# Warning: iptables-legacy tables present/) {shift @results}
-        if ($results[0] =~ /^(iptables|ip6tables|xtables|Bad|Another)/) {
+        if ( $results[ 0 ] =~ /^(iptables|ip6tables|xtables|Bad|Another)/ )
+        {
             my $cmd;
-            if ($results[1] =~ /^Error occurred at line: (\d+)$/) {$cmd = $faststart4[$1 - 1]}
-            &error(__LINE__,"FASTSTART: ($text IPv4nat) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled");
+            if ( $results[ 1 ] =~ /^Error occurred at line: (\d+)$/ )
+            {
+                $cmd = $lines[ $1 - 1 ];
+            }
+            &error( __LINE__, "FASTSTART: ($text IPv4nat) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled" );
         }
         &iptableslock("unlock",1);
     }
@@ -7470,7 +8194,7 @@ sub faststart
     #	Module › IPV6
     # #
 
-    if (@faststart6 and $config{IPV6})
+    while (@faststart6 and $config{IPV6})
     {
         if ($verbose)
         {
@@ -7483,19 +8207,46 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart6)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
-        print $childin "*filter\n".join("\n",@faststart6)."\nCOMMIT\n";
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n");
+        my @lines = ( "*filter", @faststart6, "COMMIT" );
+        print $childin join( "\n", @lines ) . "\n";
         close $childin;
         my @results = <$childout>;
         waitpid ($cmdpid, 0);
         chomp @results;
         if ($results[0] =~ /# Warning: iptables-legacy tables present/) {shift @results}
-        if ($results[0] =~ /^(iptables|ip6tables|xtables|Bad|Another)/) {
+        if ( $results[ 0 ] =~ /^(iptables|ip6tables|xtables|Bad|Another)/ )
+        {
             my $cmd;
-            if ($results[1] =~ /^Error occurred at line: (\d+)$/) {$cmd = $faststart4[$1 - 1]}
-            &error(__LINE__,"FASTSTART: ($text IPv6) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled");
+            if ( $results[ 1 ] =~ /^Error occurred at line: (\d+)$/ )
+            {
+                $cmd = $lines[ $1 - 1 ];
+            }
+
+            # #
+            #   A bad line in csf.deny only stops that one IP from being
+            #   blocked. Remove the bad rule, and load the rest again.
+            #   
+            #   Does not skip rules from csf.allow. A skipped line there could
+            #   lock the admin out, so error( ) puts the old firewall back.
+            # #
+
+            my $rules_i = scalar( @faststart6 );
+            @faststart6 = grep { $_ ne $cmd } @faststart6
+                if $text eq "csf.deny" and defined( $cmd );
+
+            if ( scalar( @faststart6 ) < $rules_i )
+            {
+                $warning .= "Skipped a bad rule in /etc/csf/csf.deny: [$cmd] $results[ 0 ]\n";
+                ConfigServer::Logger::logfile( "warn", "Skipped a bad rule in /etc/csf/csf.deny: [$cmd] $results[ 0 ]" );
+                &iptableslock( "unlock", 1 );
+                next;
+            }
+
+            &error( __LINE__, "FASTSTART: ($text IPv6) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled" );
         }
         &iptableslock("unlock",1);
+        last;
     }
 
     # #
@@ -7515,17 +8266,22 @@ sub faststart
         if ($config{DEBUG} >= 2) {print join("\n",@faststart6nat)."\n"};
         &iptableslock("lock");
         my ($childin, $childout);
-        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
-        print $childin "*nat\n".join("\n",@faststart6nat)."\nCOMMIT\n";
+        my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n");
+        my @lines = ( "*nat", @faststart6nat, "COMMIT" );
+        print $childin join( "\n", @lines ) . "\n";
         close $childin;
         my @results = <$childout>;
         waitpid ($cmdpid, 0);
         chomp @results;
         if ($results[0] =~ /# Warning: iptables-legacy tables present/) {shift @results}
-        if ($results[0] =~ /^(iptables|ip6tables|xtables|Bad|Another)/) {
+        if ( $results[ 0 ] =~ /^(iptables|ip6tables|xtables|Bad|Another)/ )
+        {
             my $cmd;
-            if ($results[1] =~ /^Error occurred at line: (\d+)$/) {$cmd = $faststart6[$1 - 1]}
-            &error(__LINE__,"FASTSTART: ($text IPv6nat) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled");
+            if ( $results[ 1 ] =~ /^Error occurred at line: (\d+)$/ )
+            {
+                $cmd = $lines[ $1 - 1 ];
+            }
+            &error( __LINE__, "FASTSTART: ($text IPv6nat) [$cmd] [$results[0]]. Try restarting csf with FASTSTART disabled" );
         }
         &iptableslock("unlock",1);
     }
