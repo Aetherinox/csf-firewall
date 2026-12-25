@@ -101,6 +101,8 @@ This document contains:
 
 29. Control Web Panel (CWP)
 
+30. AbuseIPDB Reporting
+
 
 1. Introduction
 ###############
@@ -1736,7 +1738,7 @@ to a suitable email address. After making any changes, restart csf and then
 lfd.
 
 
-28. Control Web Panel (CWP)
+29. Control Web Panel (CWP)
 ##########################
 
 CWP integration is available for csf. Since CWP already has some custom
@@ -1752,3 +1754,47 @@ will be ignored while this is in place.
 If you want to use the now inbuilt detection you must edit
 /etc/csf/regex.custom.pm and remove the 3 lines that comprise the custom entry
 and then restart lfd.
+
+
+30. AbuseIPDB Reporting
+#######################
+
+lfd can report blocked IP addresses to AbuseIPDB (https://www.abuseipdb.com)
+when a trigger fires. Reports are sent only when the API key file exists and
+the confidence score is above the configured limit, so false positives are not
+reported.
+
+To enable reporting set:
+
+ABUSEIPDB_REPORT = "1"
+
+The following settings control the behaviour:
+
+ABUSEIPDB_APIKEY_FILE = "/root/.credentials/.abuseipdb-token"
+    Path to the AbuseIPDB API key file. The file must contain only the API
+    key on a single line. Keys are available at
+    https://www.abuseipdb.com/account/api
+
+ABUSEIPDB_CONFIDENCE_LIMIT = "25"
+    Minimum confidence score required before a report is sent. Addresses with
+    a score at or below this value are not reported. Set to 0 to disable the
+    check and always report.
+
+ABUSEIPDB_SERVER_IP = ""
+ABUSEIPDB_SERVER_DOMAIN = ""
+    Optional server IP and domain used to scrub these values from report
+    comments before they are sent to AbuseIPDB. Leave blank for no scrubbing.
+
+ABUSEIPDB_RATE_LIMIT = "1000"
+    Maximum number of reports per day (the free tier limit is 1000). The
+    counter resets at midnight UTC. Set to 0 to disable the limit.
+
+Reports are sent in a forked process which terminates after 10 seconds if not
+completed by then, so lfd is never blocked by AbuseIPDB. Errors are logged to
+/var/log/csf/csf.log and never fatal.
+
+If you already run an external reporting script via BLOCK_REPORT, disable its
+AbuseIPDB path (for example set abuseipdb_report="no" in /etc/csf/csf.conf) or
+set BLOCK_REPORT="" so the same IP is not reported twice. X-ARF and MySQL
+logging are unaffected by this setting.
+
