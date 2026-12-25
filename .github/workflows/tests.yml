@@ -1,0 +1,354 @@
+# #
+#   @type               github workflow
+#   @author             Aetherinox
+#   @url                https://github.com/Aetherinox
+#   @updated            12.25.26
+#   @usage              runs all tests for csf
+#
+#   @secrets            secrets.SELF_TOKEN                                          self github personal access token (fine-grained)
+#                       secrets.SELF_TOKEN_CL                                       self github personal access token (classic)
+#                       secrets.NPM_TOKEN                                           self npmjs access token
+#                       secrets.PYPI_API_TOKEN                                      self Pypi API token (production site) - https://pypi.org/
+#                       secrets.PYPI_API_TEST_TOKEN                                 self Pypi API token (test site) - https://test.pypi.org/
+#                       secrets.SELF_DOCKERHUB_TOKEN                                self Dockerhub token
+#                       secrets.CODECOV_TOKEN                                       codecov upload token for nodejs projects
+#                       secrets.API_GEOLITE2_KEY                                    maxmind API token
+#                       secrets.CF_ACCOUNT_ID                                       cloudflare account id
+#                       secrets.CF_ACCOUNT_TOKEN                                    cloudflare account token
+#                       secrets.ARTIFACTS_DOMAIN                                    github artifacts domain name
+#                       secrets.ARTIFACTS_PORT                                      github artifacts port
+#                       secrets.ARTIFACTS_GITHUB_SSH_PRIVATE_KEY                    github artifacts server ssh private key
+#                       secrets.ORG_TOKEN                                           org github personal access token (fine-grained)
+#                       secrets.ORG_TOKEN_CL                                        org github personal access token (classic)
+#                       secrets.ORG_DOCKERHUB_TOKEN                                 org dockerhub secret
+#                       secrets.ORG_GITEA_TOKEN                                     org gitea personal access token (classic) with package:write permission
+#                       secrets.BOT_GPG_KEY_ASC                                     bot gpg private key (armored) | BEGIN PGP PRIVATE KEY BLOCK
+#                       secrets.BOT_GPG_KEY_B64                                     bot gpg private key (binary) converted to base64
+#                       secrets.BOT_GPG_PASSPHRASE                                  bot gpg private key passphrase
+#                       secrets.DISCORD_WEBHOOK_CHAN_GITHUB_RELEASES                discord webhook to report release notifications from github to discord
+#                       secrets.DISCORD_WEBHOOK_CHAN_GITHUB_WORKFLOWS               discord webhook to report workflow notifications from github to discord
+#                       secrets.DISCORD_WEBHOOK_CHAN_GITHUB_UPDATES                 discord webhook to report activity notifications from github to discord
+#
+#   @local              these workflows can be tested locally through the use of `act`
+#                           https://github.com/nektos/act
+#                       Extract act to folder
+#                       Add system env var with path to act.exe
+#                       Run the commands:
+#                           git pull https://github.com/username/repo
+#                           act -W .github/workflows/release.yml -P ubuntu-latest=catthehacker/ubuntu:full-22.04
+#                           act -W .github/workflows/release.yml -s TOKEN_CL=XXXXXXXXXX --pull=false
+# #
+
+name: '🧪 Tests › Run'
+run-name: '🧪 Tests › Run'
+
+on:
+    workflow_dispatch:
+        inputs:
+
+# #
+#   environment variables
+# #
+
+env:
+    ASSIGN_USER:                    Aetherinox
+    BOT_NAME_1:                     BinaryServ
+    BOT_NAME_DEPENDABOT:            dependabot[bot]
+    BOT_NAME_RENOVATE:              renovate[bot]
+    GPG_KEY_BASE64:                 ${{ secrets.ADMINSERV_GPG_KEY_B64 }}
+    GPG_KEY_PASSPHRASE:             ${{ secrets.ADMINSERV_GPG_PASSPHRASE }}
+
+# #
+#   jobs
+# #
+
+jobs:
+
+    # #
+    #   Jobs › Tests
+    # #
+
+    job-tests:
+        name: >-
+            📦 Tests › Run
+        runs-on: ubuntu-latest
+      # runs-on: apollo-x64
+        timeout-minutes: 15
+        permissions:
+            contents: write
+            packages: write
+        outputs:
+            version_csf: ${{ steps.task_build_env.outputs.VERSION_CSF }}
+            version_build: ${{ steps.task_build_env.outputs.VERSION_BUILD }}
+            version_tag_prev: ${{ steps.task_build_env.outputs.VERSION_TAG_PREV }}
+            version_commit_last: ${{ steps.task_build_env.outputs.VERSION_COMMIT_LAST }}
+        steps:
+
+            # #
+            #   Upload › Checkout
+            # #
+
+            - name: >-
+                  ☑️ Checkout
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            # #
+            #   Upload › Job Information
+            # #
+
+            - name: >-
+                  🔄 Load Job
+              uses: qoomon/actions--context@v4
+              id: 'context'
+
+            # #
+            #   Upload › Start
+            # #
+
+            - name: >-
+                  ✅ Start
+              run: |
+                  echo "‎"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo " Starting Job ${{ steps.context.outputs.job_name }}"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+
+                  YEAR="$(date +'%Y')"
+                  echo "YEAR=${YEAR}" >> $GITHUB_ENV
+
+                  NOW="$(date +'%m-%d-%Y %H:%M:%S')"                                                #  02-25-2025 12:49:48
+                  echo "NOW=${NOW}" >> $GITHUB_ENV
+
+                  NOW_SHORT="$(date +'%m-%d-%Y')"                                                   #  02-25-2025
+                  echo "NOW_SHORT=${NOW_SHORT}" >> $GITHUB_ENV
+
+                  NOW_LONG="$(date +'%m-%d-%Y %H:%M')"                                              #  02-25-2025 12:49
+                  echo "NOW_LONG=${NOW_LONG}" >> $GITHUB_ENV
+
+                  NOW_DOCKER="$(date +'%Y%m%d')"                                                    #  20250225
+                  echo "NOW_DOCKER=${NOW_DOCKER}" >> $GITHUB_ENV
+
+                  NOW_DOCKER_TS="$(date -u +'%FT%T.%3NZ')"                                          #  2025-02-25T12:50:11.569Z
+                  echo "NOW_DOCKER_TS=${NOW_DOCKER_TS}" >> $GITHUB_ENV
+
+                  SHA1="$(git rev-parse HEAD)"                                                      #  71fad013cfce9116ec62779e4a7e627fe4c33627
+                  echo "SHA1=${SHA1}" >> $GITHUB_ENV
+
+                  SHA1_GH="$(echo ${GITHUB_SHA})"                                                   #  71fad013cfce9116ec62779e4a7e627fe4c33627
+                  echo "SHA1_GH=${SHA1_GH}" >> $GITHUB_ENV
+
+                  PKG_VER_1DIGIT="$(echo ${{ env.IMAGE_VERSION }} | cut -d '.' -f1-1)"              #  15.52.35 > 15
+                  echo "PKG_VER_1DIGIT=${PKG_VER_1DIGIT}" >> $GITHUB_ENV
+
+                  PKG_VER_2DIGIT="$(echo ${{ env.IMAGE_VERSION }} | cut -d '.' -f1-2)"              #  15.52.35 > 15.52
+                  echo "PKG_VER_2DIGIT=${PKG_VER_2DIGIT}" >> $GITHUB_ENV
+
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo "‎"
+                  sudo apt -qq update
+                  sudo apt -qq install tree
+                  echo "‎"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo "‎"
+                  echo " Runner .............. ${{ runner.name }}"
+                  echo " Workflow ............ ${{ github.workflow }} (#${{ github.workflow_ref }})"
+                  echo " Run Number .......... ${{ github.run_number }}"
+                  echo " Ref ................. ${{ github.ref }}"
+                  echo " Ref Name ............ ${{ github.ref_name }}"
+                  echo " Event Name .......... ${{ github.event_name }}"
+                  echo " Repo ................ ${{ github.repository }}"
+                  echo " Repo Owner .......... ${{ github.repository_owner }}"
+                  echo " Run ID .............. https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                  echo " Triggered By ........ ${{ github.actor }}"
+                  echo " SHA 1 (GITHUB_SHA) .. ${GITHUB_SHA}"
+                  echo " SHA 2 (github.sha) .. ${{ github.sha }}"
+                  echo " SHA 3 (env.SHA1) .... ${SHA1}"
+                  echo " SHA 4 (env.SHA1_GH) . ${SHA1_GH}"
+                  echo " Workspace ........... ${{ github.workspace }}"
+                  echo " PWD ................. ${PWD}"
+                  echo " Job Name ............ ${{ steps.context.outputs.job_name }}"
+                  echo " Job ID .............. ${{ steps.context.outputs.job_id }}"
+                  echo " Job URL ............. ${{ steps.context.outputs.job_url }}"
+                  echo " Run ID .............. ${{ steps.context.outputs.run_id }}"
+                  echo " Run Attempt ......... ${{ steps.context.outputs.run_attempt }}"
+                  echo " Run Number .......... ${{ steps.context.outputs.run_number }}"
+                  echo " Run URL ............. ${{ steps.context.outputs.run_url }}"
+                  echo " Run Env ............. ${{ steps.context.outputs.environment }}"
+                  echo " Run Env URL ......... ${{ steps.context.outputs.environment_url }}"
+                  echo " Run Deployment ...... ${{ steps.context.outputs.deployment_id }}"
+                  echo " Run Deployment URL .. ${{ steps.context.outputs.deployment_url }}"
+                  echo " Run Deployment ...... ${{ steps.context.outputs.deployment_id }}"
+                  echo " Run Runner Name ..... ${{ steps.context.outputs.runner_name }}"
+                  echo " Run Runner ID ....... ${{ steps.context.outputs.runner_id }}"
+                  echo " Year ................ ${YEAR}"
+                  echo " Now ................. ${NOW}"
+                  echo " Now (Short) ......... ${NOW_SHORT}"
+                  echo " Now (Long) .......... ${NOW_LONG}"
+                  echo " Now (Docker) ........ ${NOW_DOCKER}"
+                  echo " Now (Docker TS) ..... ${NOW_DOCKER_TS}"
+                  echo "‎"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo "‎"
+                  tree -I 'node_modules|.git|blocklists' --prune
+                  echo "‎"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo "‎"
+
+            # #
+            #   Upload › Get Previous Tag
+            #   
+            #   @outputs                  steps.task_tag_prev.outputs.tag
+            # #
+
+            - name: >-
+                🏷️ Get Previous tag (Remote)
+              id: task_tag_prev
+              run: |
+                  echo "Fetching remote tags..."
+                  prev_tag=$(git ls-remote --tags origin \
+                    | awk -F/ '{print $3}' \
+                    | grep -E '^[0-9]+\.[0-9]+$' \
+                    | sort -V \
+                    | tail -n 1)
+                  if [ -z "$prev_tag" ]; then
+                      prev_tag="1.0.0"
+                  fi
+                  echo "Found previous tag: $prev_tag"
+                  echo "tag=$prev_tag" >> $GITHUB_OUTPUT
+
+            # #
+            #   Upload › Get Build Variables
+            #   
+            #   Gets the values needed to build csf in the next job
+            # #
+
+            - name: >-
+                  🔨 Get Build Variables
+              id: task_build_env
+              run: |
+                  # #
+                  #  current csf version
+                  # #
+                
+                  version_csf=$(grep -m1 -o '.*' src/version.txt | xargs)
+                  echo "VERSION_CSF=$version_csf" >> $GITHUB_OUTPUT
+
+                  # #
+                  #  build nmber
+                  # #
+  
+                  version_build=$(date -u '+%y%m-%d')
+                  echo "VERSION_BUILD=$version_build" >> $GITHUB_OUTPUT
+
+                  # #
+                  #  previous tag
+                  # #
+  
+                  echo "VERSION_TAG_PREV=${{ steps.task_tag_prev.outputs.tag }}" >> $GITHUB_OUTPUT
+
+                  # #
+                  #   Last commit
+                  # #
+
+                  commit_last=$(git rev-parse HEAD)
+                  echo "VERSION_COMMIT_LAST=$commit_last" >> $GITHUB_OUTPUT
+
+                  # #
+                  #   Output
+                  # #
+
+                  echo -e "CSF Version ........... $version_csf"
+                  echo -e "CSF Build ............. $version_build"
+                  echo -e "Previous Tag .......... ${{ steps.task_tag_prev.outputs.tag }}"
+                  echo -e "Last Commit ........... $commit_last"
+
+            # #
+            #   Upload › Test › Perl
+            #   
+            #   Runs all tests in /tests folder against code in src/.
+            #   Also checks perl syntax.
+            # #
+
+            - name: >-
+                  🧪 Test › Perl › Syntax
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq libwww-perl
+                  sudo mkdir -p /etc/csf /usr/local/csf/lib
+                  sudo cp src/csf.generic.conf /etc/csf/csf.conf
+                  sudo cp src/sanity.txt /usr/local/csf/lib/sanity.txt
+                  sudo chmod g-w /var/log
+
+                  failed=0
+                  while IFS= read -r -d '' file; do
+                      if sudo perl -Isrc -c "$file" > /tmp/perlc.log 2>&1; then
+                          echo "✅ $file"
+                      else
+                          echo "❌ $file"
+                          sed 's/^/      /' /tmp/perlc.log
+                          failed=$((failed + 1))
+                      fi
+                  done < <(find src -type f \( -name '*.pm' -o -name '*.pl' -o -name '*.cgi' \) ! -path 'src/cpanel/Driver/*' -print0 | sort -z)
+
+                  [ "$failed" -eq 0 ] || { echo "❌ $failed file(s) failed perl -c"; exit 1; }
+
+            # #
+            #   Upload › Test › Perl › Linter
+            #   
+            #   Check each perl file for broken code. 
+            #   Check every file in ./src for code that contacts unknown servers
+            # #
+
+            - name: >-
+                  🧪 Test › Perl › Linter
+              run: |
+                  sudo mkdir -p /usr/local/csf/bin
+                  sudo cp src/regex.custom.pm /usr/local/csf/bin/
+                  sudo env CSF_SOURCE=source CHECKSUBS_PERL=5.10.1 \
+                      CHECKSUBS_FAIL="MISSING EXPORT STRICT COMPAT DUPE NETWORK" \
+                      perl tests/perl/csf_linter.pl ConfigServer src/csf.pl src/lfd.pl src/csget.pl
+
+            # #
+            #   Upload › Test › Perl › Units
+            #   
+            #   Runs every .t file in tests/.
+            #   Rollback tests require iptables / ipset.
+            # #
+
+            - name: >-
+                  🧪 Test › Perl › Units
+              run: |
+                  sudo apt-get install -y -qq iptables ipset
+                  sudo env CSF_SOURCE=source CSF_ROLLBACK_NOSKIP=1 prove --color -v -r tests/
+
+            # #
+            #   Upload › Verbose › List Tree
+            # #
+
+            - name: >-
+                  🌲 Verbose › Tree Listing
+              run: |
+                  echo "‎"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo " 🌲 TREE LISTING"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo " PWD ......................................... ${PWD}"
+                  echo " GITHUB.WORKSPACE ............................ ${{ github.workspace }}"
+                  echo "‎"
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  tree -I 'node_modules|.git|blocklists' --prune
+                  echo "―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――"
+                  echo "‎"
+                  echo "‎"
