@@ -12162,7 +12162,9 @@ sub messengerrecaptcha
 
     if ( !-e "$homedir/unblock.txt" )
     {
-        ConfigServer::Logger::logfile( "DEBUG:0", "warn", "$homedir/unblock.txt - File missing" );
+        # The queue file is only created once a visitor submits the form, so
+        # its absence is normal until then - informational, not a warning.
+        ConfigServer::Logger::logfile( "DEBUG:2", "info", "$homedir/unblock.txt - File missing" );
         return
     }
     elsif ( -z "$homedir/unblock.txt" )

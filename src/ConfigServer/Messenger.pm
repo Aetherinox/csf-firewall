@@ -374,68 +374,84 @@ sub messenger
             $messengerports{$serverports} = 1
         }
 
-        foreach my $file ( glob( $config{MESSENGER_HTTPS_CONF} ) )
+        if ( defined $config{MESSENGERV1WEBSERVER} && $config{MESSENGERV1WEBSERVER} eq "nginx" )
         {
-            if (-e $file) {
-                foreach my $line (ConfigServer::Slurp::slurp($file)) {
-                    $line =~ s/\'|\"//g;
-                    if ($line =~ /^\s*<VirtualHost\s+[^\>]+>/) {
-                        $start = 1;
-                    }
+            my ($domains, $keys) = nginx_ssl_domains($config{MESSENGER_HTTPS_CONF}, $ssldir);
+            foreach my $host ( keys %$domains )
+            {
+                $sslcerts{$host} = $domains->{$host}{cert};
+                $sslkeys{$host}  = $domains->{$host}{key};
 
-                    if ( $webserver eq "apache" and $start )
-                    {
-                        if ($line =~ /\s*ServerName\s+(\w+:\/\/)?([a-zA-Z0-9\.\-]+)(:\d+)?/) {$sslhost = $2}
-                        if ($line =~ /\s*ServerAlias\s+(.*)/) {$sslaliases .= " ".$1}
-                        if ($line =~ /\s*SSLCertificateFile\s+(\S+)/) {
-                            my $match = $1;
-                            if (-e $match) {$sslcert = $match}
-                        }
-                        if ($line =~ /\s*SSLCertificateKeyFile\s+(\S+)/) {
-                            my $match = $1;
-                            if (-e $match) {$sslkey = $match}
-                        }
-                    }
-
-                    if ( ( $webserver eq "apache" and $line =~ /^\s*<\/VirtualHost\s*>/ ) )
-                    {
-                        $start = 0;
-                        if ( $sslhost ne "" and !ConfigServer::CheckIP::checkip( $sslhost ) and $sslcert ne "" )
-                        {
-                            $sslcerts{$sslhost}     = $sslcert;
-                            if ( $sslkey eq "" )    { $sslkey = $sslcert }
-                            $sslkeys{$sslhost}      = $sslkey;
-
-                            foreach my $alias ( split( /\s+/, $sslaliases ) )
-                            {
-                                if ( $alias eq "" ) { next }
-                                if ( ConfigServer::CheckIP::checkip( $alias ) ) { next }
-                                if ( $alias =~ /^[a-zA-Z0-9\.\-]+$/ )
-                                {
-                                    if ( $config{MESSENGER_HTTPS_SKIPMAIL} and $alias =~ /^mail\./ ) { next }
-
-                                    $sslcerts{$alias}   = $sslcert;
-                                    $sslkeys{$alias}    = $sslkey;
-                                }
-                            }
-                        }
-
-                        $sslhost    = "";
-                        $sslcert    = "";
-                        $sslkey     = "";
-                        $sslaliases = "";
-                    }
+                # Mirror the Apache path: map every server_name alias to the
+                # same certificate/key so SNI matches them too (skip IPs and,
+                # when MESSENGER_HTTPS_SKIPMAIL is set, mail.* aliases).
+                foreach my $alias ( split( /\s+/, $domains->{$host}{aliases} ) )
+                {
+                    next unless $alias ne "";
+                    next if ConfigServer::CheckIP::checkip( $alias );
+                    next unless $alias =~ /^[a-zA-Z0-9\.\-]+$/;
+                    if ( $config{MESSENGER_HTTPS_SKIPMAIL} and $alias =~ /^mail\./ ) { next }
+                    $sslcerts{$alias} = $domains->{$host}{cert};
+                    $sslkeys{$alias}  = $domains->{$host}{key};
                 }
             }
         }
-
-        # #
-        #	Verify at least one SSL certificate was found
-        # #
-
-        if ( !keys %sslcerts )
+        else
         {
-            return _throw_err( 1, "No SSL certs found in MESSENGER_HTTPS_CONF = \"$config{MESSENGER_HTTPS_CONF}\" (defined in /etc/csf/csf.conf)" );
+            foreach my $file ( glob( $config{MESSENGER_HTTPS_CONF} ) )
+            {
+                if (-e $file) {
+                    foreach my $line (ConfigServer::Slurp::slurp($file)) {
+                        $line =~ s/\'|\"//g;
+                        if ($line =~ /^\s*<VirtualHost\s+[^\>]+>/) {
+                            $start = 1;
+                        }
+
+                        if ( $webserver eq "apache" and $start )
+                        {
+                            if ($line =~ /\s*ServerName\s+(\w+:\/\/)?([a-zA-Z0-9\.\-]+)(:\d+)?/) {$sslhost = $2}
+                            if ($line =~ /\s*ServerAlias\s+(.*)/) {$sslaliases .= " ".$1}
+                            if ($line =~ /\s*SSLCertificateFile\s+(\S+)/) {
+                                my $match = $1;
+                                if (-e $match) {$sslcert = $match}
+                            }
+                            if ($line =~ /\s*SSLCertificateKeyFile\s+(\S+)/) {
+                                my $match = $1;
+                                if (-e $match) {$sslkey = $match}
+                            }
+                        }
+
+                        if ( ( $webserver eq "apache" and $line =~ /^\s*<\/VirtualHost\s*>/ ) )
+                        {
+                            $start = 0;
+                            if ( $sslhost ne "" and !ConfigServer::CheckIP::checkip( $sslhost ) and $sslcert ne "" )
+                            {
+                                $sslcerts{$sslhost} 	= $sslcert;
+                                if ( $sslkey eq "" ) 	{ $sslkey = $sslcert }
+                                $sslkeys{$sslhost} 		= $sslkey;
+
+                                foreach my $alias ( split( /\s+/, $sslaliases ) )
+                                {
+                                    if ( $alias eq "" ) { next }
+                                    if ( ConfigServer::CheckIP::checkip( $alias ) ) { next }
+                                    if ( $alias =~ /^[a-zA-Z0-9\.\-]+$/ )
+                                    {
+                                        if ( $config{MESSENGER_HTTPS_SKIPMAIL} and $alias =~ /^mail\./ ) { next }
+
+                                        $sslcerts{$alias} 	= $sslcert;
+                                        $sslkeys{$alias} 	= $sslkey;
+                                    }
+                                }
+                            }
+
+                            $sslhost 	= "";
+                            $sslcert 	= "";
+                            $sslkey 	= "";
+                            $sslaliases = "";
+                        }
+                    }
+                }
+            }
         }
 
         # #
@@ -466,10 +482,19 @@ sub messenger
         }
 
         # #
-        #   (Debug Only) log SSL cert and key paths
-        #   
-        #   @eg         SSL: [cert_name/index]  [cert_file]                         [priv_key_file]
-        #               SSL: [localhost]        [/etc/pki/tls/certs/localhost.crt]  [/etc/pki/tls/private/localhost.key]
+        #	Verify at least one SSL certificate was found
+        # #
+
+        if ( !keys %sslcerts )
+        {
+            return _throw_err( 1, "No SSL certs found in MESSENGER_HTTPS_CONF = \"$config{MESSENGER_HTTPS_CONF}\" (defined in /etc/csf/csf.conf)" );
+        }
+
+        # #
+        #	Debug Only - log SSL keys
+        #	
+        #	@example		SSL: [certificate name/index] [certificate file] [private key file]
+        #					SSL: [localhost] [/etc/pki/tls/certs/localhost.crt] [/etc/pki/tls/private/localhost.key]
         # #
 
         if ( $config{DEBUG} >= 1 )
@@ -1357,9 +1382,237 @@ sub messengerv2
     return;
 }
 
+# #
+#   Messenger › nginx SSL domains
+#   
+#   Scans nginx configuration files for `server { }` blocks that define both
+#   a `server_name` and an `ssl_certificate`/`ssl_certificate_key` pair,
+#   copies those certificates to /var/lib/csf/ssl/ and returns them keyed by
+#   hostname. Used by both MESSENGER (V1) and MESSENGERV3 (V3) when the web
+#   server is nginx.
+#   
+#   Hosts named `_`, wildcard hosts (`*.example.com`) and blocks without a
+#   readable certificate/key pair are skipped. Hosts are de-duplicated on
+#   first-seen order.
+#   
+#   @param  $glob     Glob pattern for the nginx configuration files
+#   @param  $ssldir   Destination directory for the copied certificates
+#   @return           Hash reference to { host => { cert, key, ca, aliases } },
+#                     or a list of (hashref, arrayref) in list context
+# #
+
+sub nginx_ssl_domains
+{
+    my ( $glob, $ssldir ) = @_;
+
+    $ssldir = defined $ssldir && $ssldir ne "" ? $ssldir : "/var/lib/csf/ssl/";
+
+    my %domains;
+    my @keys;
+
+    foreach my $file ( glob( $glob ) )
+    {
+        next unless -f $file;
+
+        my $depth   = 0;
+        my $block   = "";
+        my $inblock = 0;
+
+        foreach my $line ( ConfigServer::Slurp::slurp($file) )
+        {
+            $line =~ s/#.*//g;
+            next unless length $line;
+            if ($inblock)
+            {
+                $block .= $line . "\n";
+
+                foreach my $ch ( split //, $line )
+                {
+                    if ($ch eq "{") { $depth++ }
+                    elsif ($ch eq "}") { $depth-- }
+                }
+
+                if ($depth <= 0)
+                {
+                    $inblock = 0;
+
+                    my $host;
+                    my $cert;
+                    my $key;
+                    my $ca;
+                    my @aliases;
+
+                    foreach my $bl ( split /\n/, $block )
+                    {
+                        if (!defined $host && $bl =~ /^\s*server_name\s+([^;]+);/)
+                        {
+                            my @names = grep { $_ ne "" } split /\s+/, $1;
+                            $host = $names[0];
+                            push @aliases, grep { $_ ne $host } @names;
+                        }
+                        if ($bl =~ /^\s*ssl_certificate\s+(\S+);/)         { $cert = $1 }
+                        if ($bl =~ /^\s*ssl_certificate_key\s+(\S+);/)     { $key  = $1 }
+                        if ($bl =~ /^\s*ssl_certificate_ca\s+(\S+);/)      { $ca   = $1 }
+                    }
+
+                    next unless defined $host && $host ne "";
+                    next if $host eq "_" || $host =~ /\*/;
+                    next unless defined $cert && $cert ne "" && -e $cert;
+                    next unless defined $key  && $key  ne "" && -e $key;
+                    next if defined $domains{$host};
+
+                    system("mkdir","-p","$ssldir/certs");
+                    system("mkdir","-p","$ssldir/keys");
+                    system("mkdir","-p","$ssldir/ca");
+
+                    File::Copy::copy($cert,"$ssldir/certs/$host.crt") or warn "Messenger nginx: cannot copy certificate [$cert]";
+                    File::Copy::copy($key,"$ssldir/keys/$host.key")  or warn "Messenger nginx: cannot copy key [$key]";
+                    if (defined $ca && $ca ne "" && -e $ca)
+                    {
+                        File::Copy::copy($ca,"$ssldir/ca/$host.ca") or warn "Messenger nginx: cannot copy CA bundle [$ca]";
+                    }
+
+                    $domains{$host}{cert}    = "$ssldir/certs/$host.crt";
+                    $domains{$host}{key}     = "$ssldir/keys/$host.key";
+                    $domains{$host}{ca}      = (defined $ca && $ca ne "" && -e $ca) ? "$ssldir/ca/$host.ca" : "";
+                    $domains{$host}{aliases} = join(" ", @aliases);
+
+                    push @keys, $host;
+
+                    $block = "";
+                    $depth = 0;
+                }
+            }
+            elsif ($line =~ /^\s*server\s*\{/)
+            {
+                $inblock = 1;
+                $depth   = 1;
+                $block   = $line . "\n";
+            }
+        }
+    }
+
+    return wantarray ? ( \%domains, \@keys ) : \%domains;
+}
+
+# #
+#   Messenger › nginx php-fpm pool
+#   
+#   Creates/revalides a dedicated php-fpm pool for the messenger static pages
+#   and returns the fastcgi_pass directive pointing at its socket. Falls back
+#   to the system php-fpm socket when the dedicated pool cannot be created or
+#   validated.
+#   
+#   @return   fastcgi_pass directive string
+# #
+
+sub messengerv3_nginx_phppool
+{
+    my $sockfile = "/run/php-fpm/csf-messenger.sock";
+    my $handler  = "fastcgi_pass unix:$sockfile;";
+    my $user     = $config{MESSENGER_USER} ne "" ? $config{MESSENGER_USER} : "www-data";
+    my $group    = $config{MESSENGERV3GROUP} ne "" ? $config{MESSENGERV3GROUP} : "www-data";
+
+    # Ensure the socket directory exists (it is not guaranteed on every distro)
+    # and is world-traversable so the web server user can reach the socket.
+    system("mkdir","-p","/run/php-fpm");
+    system("chmod","0755","/run/php-fpm");
+
+    # Locate the php-fpm configuration directory and binary. Distro layouts
+    # differ: Debian/Ubuntu use /etc/php/<version>/fpm/pool.d, others use
+    # /etc/php-fpm.d with an unversioned /usr/sbin/php-fpm binary.
+    my ($version, $pooldir, $phpfpm, $svcname);
+    foreach my $bin ( sort { $b cmp $a } glob("/usr/sbin/php-fpm*") )
+    {
+        next unless -x $bin;
+        if ($bin =~ m{/php-fpm([\d.]+)$}) { $version = $1; last }
+    }
+    if (!defined $version)
+    {
+        foreach my $dir ( sort glob("/etc/php/*/fpm/pool.d") )
+        {
+            next unless -d $dir;
+            if ($dir =~ m{/etc/php/(\d+\.\d+)/}) { $version = $1; last }
+        }
+    }
+    if ( defined $version && -d "/etc/php/$version/fpm/pool.d" )
+    {
+        $pooldir = "/etc/php/$version/fpm/pool.d";
+        $phpfpm  = "/usr/sbin/php-fpm$version";
+        $svcname = "php$version-fpm";
+    }
+    elsif ( -d "/etc/php-fpm.d" )
+    {
+        $pooldir = "/etc/php-fpm.d";
+        $phpfpm  = -x "/usr/sbin/php-fpm" ? "/usr/sbin/php-fpm" : "php-fpm";
+        $svcname = "php-fpm";
+    }
+    else
+    {
+        return $handler;
+    }
+
+    my $poolfile = "$pooldir/csf-messenger.conf";
+
+    system("mkdir","-p",$pooldir);
+
+    open(my $POOL, ">", $poolfile) or do
+    {
+        ConfigServer::Logger::logfile( "debug:1", "info", "Messenger nginx: cannot write [$poolfile]: $!" );
+        return $handler;
+    };
+    flock($POOL, Fcntl::LOCK_EX);
+    print $POOL <<EOF;
+[csf-messenger]
+user = $user
+group = $group
+listen = $sockfile
+listen.owner = $user
+listen.group = $group
+listen.mode = 0660
+pm = dynamic
+pm.max_children = 5
+pm.start_servers = 2
+pm.min_spare_servers = 1
+pm.max_spare_servers = 3
+EOF
+    close($POOL);
+
+    # Validate the generated pool. lfd sets $SIG{CHLD}='IGNORE', so waitpid()
+    # returns -1 even when php-fpm ran fine; capture the output instead. php-fpm
+    # writes its NOTICE to stderr, so route both streams into the same handle
+    # (IPC::Open3 does not populate a separate error handle here).
+    my ($cin,$cout);
+    my $pid = IPC::Open3::open3($cin,$cout,$cout,$phpfpm,"-t");
+    my @data = <$cout>;
+    waitpid($pid,0);
+
+    my $ok = 0;
+    foreach (@data) { if ($_ =~ /test is successful/i) { $ok = 1; last } }
+
+    if (!$ok)
+    {
+        ConfigServer::Logger::logfile( "debug:1", "info", "Messenger nginx: php-fpm validation failed for [$phpfpm]; falling back to the system socket" );
+        foreach my $sock ( sort glob("/run/php/*-fpm.sock") )
+        {
+            if (-S $sock) { $handler = "fastcgi_pass unix:$sock;"; last }
+        }
+        return $handler;
+    }
+
+    if (-e "/bin/systemctl") { system("systemctl","restart",$svcname); }
+    elsif (-e "/sbin/service") { system("service",$svcname,"restart"); }
+
+    return $handler;
+}
+
 sub messengerv3
 {
     ConfigServer::Logger::logfile( "debug:1", "info", "[" . MESSENGER_V3_SOURCE . "] Initializing subroutine" );
+
+    # Normalize the include location so the generated path never contains a
+    # double slash when MESSENGERV3LOCATION ends with a slash.
+    if ( defined $config{MESSENGERV3LOCATION} ) { $config{MESSENGERV3LOCATION} =~ s{/+$}{}; }
 
     my ( undef, undef, $uid, $gid, undef, undef, undef, $homedir ) = getpwnam( $config{MESSENGER_USER} );
 
@@ -1465,12 +1718,23 @@ EOF
     {
         $webserver = "litespeed";
     }
+    elsif ($config{MESSENGERV3WEBSERVER} eq "nginx")
+    {
+        $webserver = "nginx";
+    }
+    else
+    {
+        $webserver = "apache";
+    }
 
     open (my $OUT, ">", "/var/lib/csf/csf.conf");
     flock ($OUT, Fcntl::LOCK_EX);
 
     if ($config{MESSENGERV3PHPHANDLER} ne "") {
         $phphandler = $config{MESSENGERV3PHPHANDLER};
+    }
+    elsif ($webserver eq "nginx") {
+        $phphandler = messengerv3_nginx_phppool();
     } else {
         my $file = "/etc/httpd/conf/extra/httpd-hostname.conf";
         if (-e $file) {
@@ -1485,7 +1749,7 @@ EOF
 
     foreach my $line (ConfigServer::Slurp::slurp("/usr/local/csf/tpl/$webserver.main.txt")) {
         $line =~ s/\[PORT\]/$config{MESSENGER_HTML}/g;
-        if ($line =~ /Listen \[::\]:/ and !$config{IPV6}) {next}
+        if ($line =~ /^listen\s+\[\:\]/i and !$config{IPV6}) {next}
         $line =~ s/\[SERVERNAME\]/$hostname/g;
         $line =~ s/\[DOCUMENTROOT\]/$public_html/g;
         $line =~ s/\[DIRECTORY\]/$homedir/g;
@@ -1497,7 +1761,7 @@ EOF
     if ($config{MESSENGER_HTML_IN} ne "") {
         foreach my $line (ConfigServer::Slurp::slurp("/usr/local/csf/tpl/$webserver.http.txt")) {
             $line =~ s/\[PORT\]/$config{MESSENGER_HTML}/g;
-            if ($line =~ /Listen \[::\]:/ and !$config{IPV6}) {next}
+            if ($line =~ /^listen\s+\[\:\]/i and !$config{IPV6}) {next}
             $line =~ s/\[SERVERNAME\]/$hostname/g;
             $line =~ s/\[DOCUMENTROOT\]/$public_html/g;
             $line =~ s/\[DIRECTORY\]/$homedir/g;
@@ -1508,41 +1772,48 @@ EOF
     }
 
     if ($config{MESSENGER_HTTPS_IN} ne "") {
-        if ($webserver eq "litespeed") {
-            if ($config{MESSENGERV3HTTPS_CONF} =~ /(.*\/lsws\/)/) {
-                $serverroot = $1;
-            }
+        if ($webserver eq "nginx") {
+            my ($domains, $keys) = nginx_ssl_domains($config{MESSENGERV3HTTPS_CONF}, $ssldir);
+            %ssldomains     = %$domains;
+            @ssldomainkeys  = @$keys;
         }
-        &conftree($config{MESSENGERV3HTTPS_CONF});
-        if ($webserver eq "litespeed") {
-            if ($sslhost ne "" and $osslcert ne "" and $ssldomains{$sslhost}{cert} eq "") {
-                if (-e $osslcert) {
-                    $sslcert = $ssldir."certs/".$sslhost."\.crt";
-                    File::Copy::copy($osslcert, $ssldir."certs/".$sslhost."\.crt");
+        else {
+            if ($webserver eq "litespeed") {
+                if ($config{MESSENGERV3HTTPS_CONF} =~ /(.*\/lsws\/)/) {
+                    $serverroot = $1;
                 }
-                if (-e $osslkey) {
-                    $sslkey = $ssldir."keys/".$sslhost."\.key";
-                    File::Copy::copy($osslkey, $ssldir."keys/".$sslhost."\.key");
-                }
-                if (-e $osslca) {
-                    $sslca = $ssldir."ca/".$sslhost."\.ca";
-                    File::Copy::copy($osslca, $ssldir."ca/".$sslhost."\.ca");
-                }
-                $sslaliases =~ s/\$VH_NAME/$sslhost/;
-                $ssldomains{$sslhost}{key} = $sslkey;
-                $ssldomains{$sslhost}{aliases} = $sslaliases;
-                $ssldomains{$sslhost}{cert} = $sslcert;
-                $ssldomains{$sslhost}{ca} = $sslca;
-                push @ssldomainkeys, $sslhost;
+            }
+            &conftree($config{MESSENGERV3HTTPS_CONF});
+            if ($webserver eq "litespeed") {
+                if ($sslhost ne "" and $osslcert ne "" and $ssldomains{$sslhost}{cert} eq "") {
+                    if (-e $osslcert) {
+                        $sslcert = $ssldir."certs/".$sslhost."\.crt";
+                        File::Copy::copy($osslcert, $ssldir."certs/".$sslhost."\.crt");
+                    }
+                    if (-e $osslkey) {
+                        $sslkey = $ssldir."keys/".$sslhost."\.key";
+                        File::Copy::copy($osslkey, $ssldir."keys/".$sslhost."\.key");
+                    }
+                    if (-e $osslca) {
+                        $sslca = $ssldir."ca/".$sslhost."\.ca";
+                        File::Copy::copy($osslca, $ssldir."ca/".$sslhost."\.ca");
+                    }
+                    $sslaliases =~ s/\$VH_NAME/$sslhost/;
+                    $ssldomains{$sslhost}{key} = $sslkey;
+                    $ssldomains{$sslhost}{aliases} = $sslaliases;
+                    $ssldomains{$sslhost}{cert} = $sslcert;
+                    $ssldomains{$sslhost}{ca} = $sslca;
+                    push @ssldomainkeys, $sslhost;
 
-                $sslhost = "";
-                $sslcert = "";
-                $sslkey = "";
-                $sslca = "";
-                $osslcert = "";
-                $osslkey = "";
-                $osslca = "";
-                $sslaliases = "";
+                    $sslhost = "";
+                    $sslcert = "";
+                    $sslkey = "";
+                    $sslca = "";
+                    $osslcert = "";
+                    $osslkey = "";
+                    $osslca = "";
+                    $sslaliases = "";
+                }
             }
         }
 
@@ -1555,14 +1826,15 @@ EOF
         my $start = 0;
         my $key = $ssldomainkeys[0];
         foreach my $line (ConfigServer::Slurp::slurp("/usr/local/csf/tpl/$webserver.https.txt")) {
-            if ($line =~ /^\# Virtualhost start/) {$start = 1}
+            if ($line =~ /^\# Virtualhost start/ || $line =~ /^\# >>> CSF Messenger >>>/) {$start = 1}
             if ($start) {
-                if ($line =~ /^\# Virtualhost end/) {$start = 0}
+                if ($line =~ /^\# Virtualhost end/ || $line =~ /^\# <<< CSF Messenger <<</) {$start = 0}
+                if ($webserver eq "nginx" && $line =~ /^\s*listen\s+\[\:\]/i && !$config{IPV6}) {next}
                 push @virtualhost, $line;
                 next;
             }
             $line =~ s/\[SSLPORT\]/$config{MESSENGER_HTTPS}/g;
-            if ($line =~ /Listen \[::\]:/ and !$config{IPV6}) {next}
+            if ($line =~ /^listen\s+\[\:\]/i and !$config{IPV6}) {next}
             $line =~ s/\[SERVERNAME\]/$hostname/g;
             $line =~ s/\[DOCUMENTROOT\]/$public_html/g;
             $line =~ s/\[DIRECTORY\]/$homedir/g;
@@ -1586,12 +1858,6 @@ EOF
             if ($line =~ /\[SSLCERTIFICATEKEYFILE\]/) {
                 if (-e $ssldomains{$key}{key}) {
                     $line =~ s/\[SSLCERTIFICATEKEYFILE\]/$ssldomains{$key}{key}/g;
-                } else {next}
-            }
-
-            if ($line =~ /\[SSLCACERTIFICATEFILE\]/) {
-                if (-e $ssldomains{$key}{ca}) {
-                    $line =~ s/\[SSLCACERTIFICATEFILE\]/$ssldomains{$key}{ca}/g;
                 } else {next}
             }
 
@@ -1632,12 +1898,6 @@ EOF
                         } else {next}
                     }
 
-                    if ($line =~ /\[SSLCACERTIFICATEFILE\]/) {
-                        if (-e $ssldomains{$key}{ca}) {
-                            $line =~ s/\[SSLCACERTIFICATEFILE\]/$ssldomains{$key}{ca}/g;
-                        } else {next}
-                    }
-
                     print $OUT $line."\n";
                 }
             }
@@ -1661,6 +1921,9 @@ EOF
             elsif ($webserver eq "litespeed") {
                 print $FILE "include /var/lib/csf/csf.conf\n";
             }
+            elsif ($webserver eq "nginx") {
+                print $FILE "include /var/lib/csf/csf.conf;\n";
+            }
             close ($FILE);
         }
         $location = $config{MESSENGERV3LOCATION};
@@ -1679,7 +1942,7 @@ EOF
         if (-e "/var/lib/csf/messenger.error") {unlink("/var/lib/csf/messenger.error")}
         my $ok = 0;
         foreach (@data) {
-            if ($_ =~ /^Syntax OK/) {$ok = 1}
+            if ($_ =~ /^Syntax OK/i || $_ =~ /test is successful/i) {$ok = 1}
         }
         if ($ok) {
             system($config{MESSENGERV3RESTART});
