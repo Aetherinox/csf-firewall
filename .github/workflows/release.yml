@@ -2,7 +2,7 @@
 #   @type               github workflow
 #   @author             Aetherinox
 #   @url                https://github.com/Aetherinox
-#   @updated            09.11.26
+#   @updated            12.25.26
 #   @usage              releases a new public copy of ConfigServer Firewall
 #
 #   @secrets            secrets.SELF_TOKEN                                          self github personal access token (fine-grained)
@@ -48,7 +48,7 @@ on:
 
             # #
             #   Name of the plugin to use when creating the release zip filename
-            #     e.g: csf-firewall-v1.0.0.zip
+            #     eg:   csf-firewall-v1.0.0.zip
             # #
 
             PROJECT_NAME:
@@ -365,10 +365,34 @@ jobs:
 
                   [ "$failed" -eq 0 ] || { echo "❌ $failed file(s) failed perl -c"; exit 1; }
 
+            # #
+            #   Upload › Test › Perl › Linter
+            #   
+            #   Check each perl file for broken code. 
+            #   Check every file in ./src for code that contacts unknown servers
+            # #
+
+            - name: >-
+                  🧪 Test › Perl › Linter
+              run: |
+                  sudo mkdir -p /usr/local/csf/bin
+                  sudo cp src/regex.custom.pm /usr/local/csf/bin/
+                  sudo env CSF_SOURCE=source CHECKSUBS_PERL=5.10.1 \
+                      CHECKSUBS_FAIL="MISSING EXPORT STRICT COMPAT DUPE NETWORK" \
+                      perl tests/perl/csf_linter.pl ConfigServer src/csf.pl src/lfd.pl src/csget.pl
+
+            # #
+            #   Upload › Test › Perl › Units
+            #   
+            #   Runs every .t file in tests/.
+            #   Rollback tests require iptables / ipset.
+            # #
+
             - name: >-
                   🧪 Test › Perl › Units
               run: |
-                  sudo env CSF_SOURCE=source prove --color -v -r tests/
+                  sudo apt-get install -y -qq iptables ipset
+                  sudo env CSF_SOURCE=source CSF_ROLLBACK_NOSKIP=1 prove --color -v -r tests/
 
             # #
             #   Upload › Verbose › List Tree
