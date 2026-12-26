@@ -358,14 +358,15 @@ sub abuseipdb_report {
         }
     }
 
-    # Report.
-    my $res = $HTTP->post("https://api.abuseipdb.com/api/v2/report", {
+    # Report. HTTP::Tiny does not form-encode a hashref body (it stringifies
+    # it to HASH(0x...)), which makes AbuseIPDB return 422 "field is required".
+    # post_form() encodes the fields as application/x-www-form-urlencoded.
+    my $res = $HTTP->post_form("https://api.abuseipdb.com/api/v2/report", {
+        ip         => $ip,
+        categories => join(',', @$categories),
+        comment    => $comment,
+    }, {
         headers => { 'Key' => $token, 'Accept' => 'application/json' },
-        content => {
-            ip         => $ip,
-            categories => join(',', @$categories),
-            comment    => $comment,
-        },
     });
 
     if (!$res->{success}) {

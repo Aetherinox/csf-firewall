@@ -188,6 +188,8 @@ package Local::FakeHTTP;
 sub new { my ($class) = @_; return bless {}, $class; }
 sub get  { my ($self,$url)     = @_; return $GET->($url); }
 sub post { my ($self,$url,$args) = @_; return $POST->($url, $args->{content}); }
+# The module reports via post_form(); mirror it so the test sees the form data.
+sub post_form { my ($self,$url,$data,$args) = @_; return $POST->($url, $data); }
 
 package main;
 
