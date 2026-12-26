@@ -11923,7 +11923,7 @@ sub abuseipdb_block_report {
 			local $SIG{'ALRM'} = sub {die};
 			alarm(10);
 			if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("debug: ABUSEIPDB_REPORT triggered")}
-			ConfigServer::AbuseIPDB->abuseipdb_report(
+			ConfigServer::AbuseIPDB::abuseipdb_report(
 				ip        => $report[0],
 				ports     => $report[1],
 				direction => $report[3],
