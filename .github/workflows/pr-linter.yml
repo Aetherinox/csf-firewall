@@ -98,9 +98,21 @@ jobs:
                   git fetch origin "refs/pull/$PR_NUMBER/head"
 
                   if ! git merge --no-edit "$PR_SHA"; then
-                      echo "This pull request has conflicts with main. Fix them first."
-                      echo "This pull request has conflicts with \`main\`. Fix them first." >> "$GITHUB_STEP_SUMMARY"
-                      exit 1
+
+                      # #
+                      #   Conflicts in these files don't matter; scan
+                      #   uses the ones from main
+                      # #
+
+                      git checkout origin/main -- .github tests/perl/csf_linter.pl
+
+                      if [ -n "$( git diff --name-only --diff-filter=U )" ]; then
+                          echo "This pull request has conflicts with main. Fix them first."
+                          echo "This pull request has conflicts with \`main\`. Fix them first." >> "$GITHUB_STEP_SUMMARY"
+                          exit 1
+                      fi
+
+                      git commit --no-edit
                   fi
 
                   echo "Files changed by this pull request:"
