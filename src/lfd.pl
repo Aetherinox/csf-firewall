@@ -435,8 +435,9 @@ if ( $config{CF_ENABLE} )
 
 # #
 #   ABUSEIPDB_REPORT	Reports blocked IPs to AbuseIPDB (https://www.abuseipdb.com)
-#   					so other servers can learn about abuse. The API key is read
-#   					from a file (see ABUSEIPDB_APIKEY_FILE); never put it in csf.conf.
+#   					so other servers can learn about abuse. The API key is set
+#   					inline in csf.conf as ABUSEIPDB_APIKEY and masked in the web
+#   					interface like a password.
 # #
 
 if ( $config{ABUSEIPDB_REPORT} )

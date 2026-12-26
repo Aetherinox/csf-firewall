@@ -162,7 +162,7 @@ BEGIN
 # Fake configuration used by the stubbed ConfigServer::Config::loadconfig.
 my $CONFIG = {
     ABUSEIPDB_REPORT           => 1,
-    ABUSEIPDB_APIKEY_FILE      => '/tmp/abuseipdb-test.token',
+    ABUSEIPDB_APIKEY           => 'secret-token',
     ABUSEIPDB_CONFIDENCE_LIMIT => 25,
     ABUSEIPDB_SERVER_IP        => '',
     ABUSEIPDB_SERVER_DOMAIN    => '',
@@ -275,7 +275,6 @@ for my $case (@category_cases) {
     unlink($counter);
 
     $CONFIG->{ABUSEIPDB_RATE_LIMIT} = 5;
-    $CONFIG->{ABUSEIPDB_APIKEY_FILE} = '/tmp/abuseipdb-test.token';
     $ConfigServer::AbuseIPDB::COUNTER_FILE = $counter;
 
     ok( abuseipdb_rate_ok(), 'rate limit allows the first report' );
@@ -300,15 +299,10 @@ for my $case (@category_cases) {
 #   does not. The HTTP client is mocked, so no network access occurs.
 # #
 
-my $tokenfile = "/tmp/abuseipdb-test.token.$$";
-open(my $tf, '>', $tokenfile) or die "cannot write $tokenfile: $!";
-print $tf "secret-token\n";
-close($tf);
-
 $CONFIG->{ABUSEIPDB_REPORT}           = 1;
 $CONFIG->{ABUSEIPDB_CONFIDENCE_LIMIT} = 25;
 $CONFIG->{ABUSEIPDB_RATE_LIMIT}       = 1000;
-$CONFIG->{ABUSEIPDB_APIKEY_FILE}      = $tokenfile;
+$CONFIG->{ABUSEIPDB_APIKEY}           = 'secret-token';
 
 my $counter = "/tmp/abuseipdb-test-orch.count.$$";
 unlink($counter);
@@ -394,6 +388,51 @@ my ($got_url, $got_form);
 }
 
 unlink($counter);
-unlink($tokenfile);
+
+# #
+#   AbuseIPDB.t › Inline API key
+#   
+#   The key is read from ABUSEIPDB_APIKEY in csf.conf; an empty value skips
+#   reporting without a crash.
+# #
+
+{
+    $CONFIG->{ABUSEIPDB_REPORT}           = 1;
+    $CONFIG->{ABUSEIPDB_CONFIDENCE_LIMIT} = 25;
+    $CONFIG->{ABUSEIPDB_RATE_LIMIT}       = 1000;
+    $ConfigServer::AbuseIPDB::COUNTER_FILE = "/tmp/abuseipdb-test-inline.count.$$";
+
+    my ($got_url);
+    $GET  = sub { my ($url) = @_; $got_url = $url; return { success => 1, status => 200, content => '{"data":{"abuseConfidenceScore":80}}' }; };
+    $POST = sub { return { success => 1, status => 200, content => '{"data":{"abuseConfidenceScore":95}}' }; };
+    $ConfigServer::AbuseIPDB::HTTP = Local::FakeHTTP->new();
+
+    $CONFIG->{ABUSEIPDB_APIKEY} = 'inline-secret';
+    my $ok = abuseipdb_report(
+        ip        => '203.0.113.4',
+        ports     => '22',
+        direction => 'inout',
+        message   => 'sshd: failed login',
+        logs      => '',
+        trigger   => 'LF_SSHD',
+    );
+    ok( defined($ok) && $ok == 1, 'report is sent with the inline API key' );
+    like( $got_url, qr/ipAddress=203\.0\.113\.4/, 'confidence check URL carries the IP' );
+
+    $CONFIG->{ABUSEIPDB_APIKEY} = '';
+    $GET  = sub { die "should not check when the API key is empty" };
+    $POST = sub { die "should not POST when the API key is empty" };
+    my $skip = abuseipdb_report(
+        ip        => '8.8.8.8',
+        ports     => '22',
+        direction => 'inout',
+        message   => 'sshd: failed login',
+        logs      => '',
+        trigger   => 'LF_SSHD',
+    );
+    ok( !defined($skip), 'no report when the API key is empty' );
+
+    unlink($ConfigServer::AbuseIPDB::COUNTER_FILE);
+}
 
 done_testing();

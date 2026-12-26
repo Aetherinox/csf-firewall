@@ -45,11 +45,13 @@ our @EXPORT_OK   = qw(abuseipdb_report abuseipdb_categories abuseipdb_comment ab
 #   AbuseIPDB reporting settings. These are loaded from /etc/csf/csf.conf by
 #   ConfigServer::Config on the first report; the package variables below hold
 #   the defaults and can be overridden directly (used by the test suite).
+#   The API key is stored inline in csf.conf (ABUSEIPDB_APIKEY) and masked in
+#   the web interface like a password.
 # #
 
 our $HTTP             = HTTP::Tiny->new(timeout => 10);
 our $ENABLED          = 0;
-our $APIKEY_FILE      = '/root/.credentials/.abuseipdb-token';
+our $APIKEY           = '';
 our $CONFIDENCE_LIMIT = 25;
 our $SERVER_IP        = '';
 our $SERVER_DOMAIN    = '';
@@ -263,7 +265,7 @@ sub _load_config {
     my %config = $config->config();
 
     $ENABLED          = $config{ABUSEIPDB_REPORT}          if defined($config{ABUSEIPDB_REPORT});
-    $APIKEY_FILE      = $config{ABUSEIPDB_APIKEY_FILE}     if defined($config{ABUSEIPDB_APIKEY_FILE});
+    $APIKEY           = $config{ABUSEIPDB_APIKEY}          if defined($config{ABUSEIPDB_APIKEY});
     $SERVER_IP        = $config{ABUSEIPDB_SERVER_IP}       if defined($config{ABUSEIPDB_SERVER_IP});
     $SERVER_DOMAIN    = $config{ABUSEIPDB_SERVER_DOMAIN}   if defined($config{ABUSEIPDB_SERVER_DOMAIN});
 
@@ -309,19 +311,12 @@ sub abuseipdb_report {
         return;
     }
 
-    # API key (file based, never inline in csf.conf).
-    my $token;
-    open(my $fh, '<', $APIKEY_FILE) or do {
-        logfile("ABUSEIPDB: cannot read API key file [$APIKEY_FILE]: $!");
-        return;
-    };
-    $token = <$fh>;
-    close($fh);
-    chomp($token);
+    # API key (inline in csf.conf as ABUSEIPDB_APIKEY; masked in the web GUI).
+    my $token = defined($APIKEY) ? $APIKEY : '';
     $token =~ s/^\s+|\s+$//g;
 
     if (!length($token)) {
-        logfile("ABUSEIPDB: API key file [$APIKEY_FILE] is empty; skipping");
+        logfile("ABUSEIPDB: API key (ABUSEIPDB_APIKEY) is empty; skipping");
         return;
     }
 

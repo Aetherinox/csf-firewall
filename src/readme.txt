@@ -1760,8 +1760,8 @@ and then restart lfd.
 #######################
 
 lfd can report blocked IP addresses to AbuseIPDB (https://www.abuseipdb.com)
-when a trigger fires. Reports are sent only when the API key file exists and
-the confidence score is above the configured limit, so false positives are not
+when a trigger fires. Reports are sent only when the API key is set and the
+confidence score is above the configured limit, so false positives are not
 reported.
 
 To enable reporting set:
@@ -1770,10 +1770,10 @@ ABUSEIPDB_REPORT = "1"
 
 The following settings control the behaviour:
 
-ABUSEIPDB_APIKEY_FILE = "/root/.credentials/.abuseipdb-token"
-    Path to the AbuseIPDB API key file. The file must contain only the API
-    key on a single line. Keys are available at
-    https://www.abuseipdb.com/account/api
+ABUSEIPDB_APIKEY = ""
+    AbuseIPDB API key (paste your key from
+    https://www.abuseipdb.com/account/api). The value is masked in the web
+    interface like a password.
 
 ABUSEIPDB_CONFIDENCE_LIMIT = "25"
     Minimum confidence score required before a report is sent. Addresses with
