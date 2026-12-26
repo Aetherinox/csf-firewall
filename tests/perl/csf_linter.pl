@@ -792,6 +792,7 @@ my @net_hosts =
     #   Downloads and lookups
     # #
 
+    'api.abuseipdb.com/api/v2/',
     'api.cloudflare.com',
     'db-ip.com',
     'download.geonames.org',
@@ -877,6 +878,11 @@ my %net_calls =
     'ConfigServer/AbuseIP.pm' =>
     {
         '$config{HOST}'             => 1,
+    },
+
+    'ConfigServer/AbuseIPDB.pm' =>
+    {
+        'HTTP::Tiny'                => 2,
     },
 
     'ConfigServer/Aegis.pm' =>
