@@ -812,7 +812,7 @@ To access it, go to the left-hand Webmin menu and navigate to:
 
 On the next page, you should see the following message:
 
-??? note "Symlink Created"
+???+ quote "Symlink Created"
 
     csf updated to symlink webmin module to /usr/local/csf/lib/webmin/csf/. Click here to continue
 

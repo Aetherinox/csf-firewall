@@ -52,6 +52,23 @@ GOTO        comment_end
     @error              if mkdocs will not re-build, downgrade click
                             pip install --force-reinstall click==8.2.1
 
+                        If mkdocs will not build and throws a WINSOCK error, ensure
+                        the ports are open:
+                            net stop winnat
+                            netsh int ipv4 add excludedportrange protocol=tcp startport=8000 numberofports=1
+                            netsh int ipv4 add excludedportrange protocol=tcp startport=8787 numberofports=1
+                            net start winnat
+                        
+    @error              Make sure if on Windows, only certain ports are reserved:
+                            netsh int ipv4 show dynamicport tcp
+
+                        If 'Start Port' is lower than 49152 (eg: 1024), set back to the Windows default.
+                        Run cmd as admin, then restart desktop:
+                            netsh int ipv4 set dynamicport tcp start=49152 num=16384
+
+                        Start mkdocs, confirm:
+                            netstat -ano -p tcp | findstr :8000
+
 :comment_end
 
 echo.

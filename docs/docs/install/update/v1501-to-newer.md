@@ -9,10 +9,24 @@ tags:
 This page describes the steps required to update CSF from an older version maintained by us to the most 
 recent release.
 
-If your system is currently running CSF **v15.00** originally developed by **Way to the Web**, you must 
-first perform a one-time **manual update** by following the instructions in the chapter 
-[Update: v15.00 to Newer](../../install/update/v1500-to-newer.md). This initial update is mandatory before 
-you can use the built-in automatic update system.
+<br />
+
+These instructions are for users who fit the following criteria:
+
+- [x] You are currently running _modern_ **CSF v15.01 or newer**, released by _Aetherinox_.
+- [x] You want to update your existing CSF installation to a newer version.
+
+<br />
+
+???+ warning ":aetherx-axb-csf-legacy-02:{ .csf-logo } ConfigServer Legacy Users"
+
+    If your server is currently running a :aetherx-axb-csf-legacy-02:{ .csf-logo } legacy version of ConfigServer
+    Security & Firewall, you will first need to perform a one-time manual update over to our modern version.
+
+    :aetherx-axb-csf-legacy-02:{ .csf-logo } Legacy versions of CSF are defined as any version released by the
+    original developer, **Way to the Web Ltd.**, anytime before August 2025. This includes **v15.00 and older**.
+
+    To perform a one-time manual update, follow the instructions in the chapter [Update: v15.00 to Newer](../../install/update/v1500-to-newer.md).
 
 <br />
 <br />
@@ -22,39 +36,49 @@ you can use the built-in automatic update system.
 <br />
 <br />
 
-## About Versioning <!-- omit from toc -->
+## Versioning <!-- omit from toc -->
 
-These docs break CSF up into **two** distinct development eras:
+This documentation breaks CSF up into **two** distinct development eras. This is explained below in the
+section [About Legacy CSF](#about-legacy-csf).
 
-| Version Range                                                                                             | Codename              | Developer           | Description             | This Page Covers            |
-| --------------------------------------------------------------------------------------------------------- | --------------------- | ------------------- | ----------------------- | --------------------------- |
-| :aetherx-axb-csf-fill-stable:{ .csf-logo } [v15.01 & Newer](#perform-update)                              | Modern                | Aetherinox          | After August 2025       | :aetherx-axs-square-check:  |
-| :aetherx-axb-csf-legacy-02:{ .csf-logo } [v15.00 & Older](../../install/update/v1500-to-newer.md)         | Legacy                | Way to the Web      | Before August 2025      | :aetherx-axd-square:        |
+| Version Range                                                                                       | Reference | Developer      | Coverage                      | User Coming From           |
+| --------------------------------------------------------------------------------------------------- | --------- | -------------- | ----------------------------- | -------------------------- |
+| :aetherx-axb-csf-fill-stable:{ .csf-logo } [v15.01 and Newer](#perform-update)                      | Modern    | Aetherinox     | Maintained after August 2025  | :aetherx-axs-square-check: |
+| :aetherx-axb-csf-legacy-02:{ .csf-logo } [v15.00 and Older](../../install/update/v1500-to-newer.md) | Legacy    | Way to the Web | Maintained before August 2025 | :aetherx-axd-square:       |
 
 <br />
 
-The final release of CSF **v15.00** by *Way to the Web Ltd.* removed all automatic update functionality. After this 
-release, the company shut down their website, rendering all versions of CSF prior to August 2025 (_v15.00 and older_) 
-unable to perform automatic updates.
+### About Legacy CSF
 
-[CSF **v15.01**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01) is the first version maintained by 
-[:aetherx-axb-github: our repository](https://github.com/Aetherinox/csf-firewall/releases/), which restores automatic update 
-functionality by introducing new servers.
+In **August 2025**, the original developer of ConfigServer Security & Firewall, known as **Way to the Web Ltd.** 
+officially closed their doors and ceased developing CSF, CXS, and all of their other in-house software.
 
-Any server using CSF **v15.00 and older**, should be migrated to this repository’s maintained version of 
-[CSF **v15.01**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01) and newer, if you want automatic updates to 
-function again.
+Before shutting down, Way to the Web released one final version of CSF, tagged as 
+:aetherx-axb-csf-legacy-02:{ .csf-logo } [**v15.00**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01).
+This last version disabled all automatic updates to CSF, and rendered all previous versions of CSF prior to August 2025
+(_v15.00 and older_) as unable to perform automatic updates any longer.
+
+In late August 2025, we decided to continue support for CSF, and released our first version tagged 
+:aetherx-axb-csf-fill-stable:{ .csf-logo } [**v15.01**](https://github.com/Aetherinox/csf-firewall/releases/tag/15.01)
+on our [:aetherx-axb-github: repository](https://github.com/Aetherinox/csf-firewall/releases/), which re-enabled
+automatic updates and brought all services back online.
+
+Any server running CSF **v15.00 and older**, should migrate to this repository's maintained version of CSF
+:aetherx-axb-csf-fill-stable:{ .csf-logo } [**v16.00**](https://github.com/Aetherinox/csf-firewall/releases/tag/16.00)
+or newer, if you want automatic updates to function again.
 
 <br />
 
 ## Perform Update <!-- omit from toc -->
 
-??? Notes "Before You Update ..."
+???+ Important "Before You Update"
 
     Make sure to back up any important configuration files located in :aetherx-axd-folder: `/etc/csf/`.
 
     Although existing files are never overwritten during the update process, it is strongly recommended
     to create backups before proceeding, as a general best practice.
+
+<br />
 
 If you are already running on an existing version of CSF from our 
 [:aetherx-axb-github: repository](https://github.com/Aetherinox/csf-firewall/releases/), the update process is simple. 
