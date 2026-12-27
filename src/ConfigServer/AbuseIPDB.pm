@@ -58,6 +58,12 @@ our $SERVER_DOMAIN    = '';
 our $RATE_LIMIT       = 1000;
 our $COUNTER_FILE     = '/var/lib/csf/abuseipdb.count';
 
+# Auto-detected scrubbing identity (see _scrub_identity()). Derived from the
+# host so comments never leak the server's hostname, its virtual domains or
+# home paths. Empty until the first comment is built.
+our $SCRUB_HOSTNAME   = '';
+our $SCRUB_DOMAIN     = '';
+
 # #
 #   abuseipdb_categories
 #	
@@ -111,11 +117,44 @@ sub abuseipdb_categories {
 }
 
 # #
+#   _scrub_identity
+#	
+#   Derives the scrubbing identity from the host so comments never leak it:
+#   hostname -f gives the FQDN (falling back to the configured SERVER_DOMAIN),
+#   and the parent domain is the last two labels of that FQDN. Cached in the
+#   package variables so it runs once per process.
+# #
+
+sub _scrub_identity {
+    return if length($SCRUB_HOSTNAME);
+
+    my $fqdn = `hostname -f 2>/dev/null`;
+    chomp($fqdn);
+    $fqdn =~ s/^\s+|\s+$//g;
+    $fqdn =~ s/\.$//g;
+
+    if (!length($fqdn) || index($fqdn, '.') < 0) {
+        $fqdn = defined($SERVER_DOMAIN) ? $SERVER_DOMAIN : '';
+    }
+
+    $SCRUB_HOSTNAME = $fqdn;
+
+    my @labels = split(/\./, $SCRUB_HOSTNAME);
+    if (@labels >= 3) {
+        # sub.domain.tld -> domain.tld (the parent domain).
+        $SCRUB_DOMAIN = join('.', $labels[-2], $labels[-1]);
+    } elsif (@labels == 2) {
+        $SCRUB_DOMAIN = $SCRUB_HOSTNAME;
+    }
+}
+
+# #
 #   abuseipdb_comment
 #	
 #   Builds the AbuseIPDB comment from the block message and logs. Keeps only
 #   the log lines that mention the reported IP, scrubs the server's own IP and
-#   domain (privacy), and truncates to AbuseIPDB's 1024 character limit.
+#   domain plus the auto-detected hostname, parent domain and home paths
+#   (privacy), and truncates to AbuseIPDB's 1024 character limit.
 #	
 #   @param   %args         message, ip, ports, direction, trigger, logs,
 #                          server_ip, server_domain
@@ -142,13 +181,36 @@ sub abuseipdb_comment {
 
     my $comment = "$message; IP: $ip; Ports: $ports; Direction: $direction; Trigger: $trigger; Logs: " . join(' ', @lines);
 
-    # Scrub the server's own identity from the comment (privacy).
+    # Scrub the server's own identity from the comment (privacy): the explicit
+    # IP/domain, then the auto-detected hostname, parent domain and home paths.
     if (defined($args{server_ip}) && length($args{server_ip})) {
         $comment =~ s/\Q$args{server_ip}\E//g;
     }
     if (defined($args{server_domain}) && length($args{server_domain})) {
         $comment =~ s/\Q$args{server_domain}\E//g;
     }
+
+    _scrub_identity();
+
+    # Any <label>.<parent-domain> virtual host (nginx Host/Referer headers and
+    # filesystem paths) -> *.* ; catches all current and future vhosts. Run this
+    # before the bare-hostname pass so FQDNs collapse to a single *.* .
+    if (length($SCRUB_DOMAIN)) {
+        my $re = qr/\b(?:[A-Za-z0-9-]+\.)*\Q$SCRUB_DOMAIN\E\b/;
+        $comment =~ s/$re/*.*/g;
+    }
+
+    # Bare hostname (e.g. the syslog prefix "host1 sshd[...]").
+    if (length($SCRUB_HOSTNAME)) {
+        my ($host) = split(/\./, $SCRUB_HOSTNAME);
+        if (defined($host) && length($host)) {
+            my $re = qr/\b\Q$host\E\b/;
+            $comment =~ s/$re/*/g;
+        }
+    }
+
+    # Home paths (/home/<user>/...) -> /home/* (never leak the home directory).
+    $comment =~ s{/home/[A-Za-z0-9_-]+}{/home/*}g;
 
     # AbuseIPDB caps comments at 1024 characters.
     if (length($comment) > 1024) {

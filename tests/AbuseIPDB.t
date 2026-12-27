@@ -267,6 +267,46 @@ for my $case (@category_cases) {
 }
 
 # #
+#   AbuseIPDB.t › Comment scrubbing (hostname / parent domain / home paths)
+#   
+#   The auto-detected identity is injected via the package variables; the
+#   scrubbing itself is what is under test here. Fixtures use generic
+#   placeholders (example.com / host1 / testuser), never a real identity.
+# #
+
+{
+    no strict 'refs';
+    $ConfigServer::AbuseIPDB::SCRUB_HOSTNAME = 'host1.example.com';
+    $ConfigServer::AbuseIPDB::SCRUB_DOMAIN   = 'example.com';
+
+    my $comment = abuseipdb_comment(
+        message       => 'test',
+        ip            => '203.0.113.4',
+        ports         => '22',
+        direction     => 'inout',
+        trigger       => 'LF_SSHD',
+        logs          => "host1 sshd[123]: failed login from 203.0.113.4\n"
+                        . "open() \"/home/testuser/domains/sub1.example.com/public_html/.git/config\" failed for 203.0.113.4\n"
+                        . "server: sub2.example.com from 203.0.113.4\n"
+                        . "sub3.home.example.com from 203.0.113.4\n"
+                        . "otherbox postfix[123]: connection from 203.0.113.4\n",
+        server_ip     => '',
+        server_domain => '',
+    );
+
+    unlike( $comment, qr/\bhost1\b/,         'bare hostname is scrubbed' );
+    unlike( $comment, qr/example\.com/,      'parent domain (and vhosts) are scrubbed' );
+    unlike( $comment, qr{/home/testuser},    'home path is scrubbed' );
+    like(   $comment, qr{/home/\*/},         'home path becomes /home/*' );
+    like(   $comment, qr/otherbox postfix/,  'unrelated hostname is left alone' );
+    like(   $comment, qr/IP: 203\.0\.113\.4/, 'reported IP is kept' );
+
+    # Reset so later tests derive the identity from the host as in production.
+    $ConfigServer::AbuseIPDB::SCRUB_HOSTNAME = '';
+    $ConfigServer::AbuseIPDB::SCRUB_DOMAIN   = '';
+}
+
+# #
 #   AbuseIPDB.t › Rate limiter
 #   
 #   The daily counter resets at UTC midnight and caps at ABUSEIPDB_RATE_LIMIT.

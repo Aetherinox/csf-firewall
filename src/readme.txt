@@ -1785,6 +1785,11 @@ ABUSEIPDB_SERVER_DOMAIN = ""
     Optional server IP and domain used to scrub these values from report
     comments before they are sent to AbuseIPDB. Leave blank for no scrubbing.
 
+    In addition, the hostname (hostname -f), its parent domain and any
+    /home/<user> path are detected automatically and scrubbed from every
+    comment, so virtual hosts and home directories never leak. Set
+    ABUSEIPDB_SERVER_DOMAIN to your real FQDN so the fallback matches.
+
 ABUSEIPDB_RATE_LIMIT = "1000"
     Maximum number of reports per day (the free tier limit is 1000). The
     counter resets at midnight UTC. Set to 0 to disable the limit.
