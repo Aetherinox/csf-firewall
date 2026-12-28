@@ -491,13 +491,15 @@ info "    Script ${bluel}${app_dir_this}/$app_file_this${greym} loading ${bluel}
 
 if [ -d "$path_csfpostd" ]; then
     for i in "$path_csfpostd"/*.sh; do
-        [ -e "$i" ] || continue      # skip if no files match
-        [ -f "$i" ] || continue      # only regular files
-        [ -r "$i" ] || continue      # must be readable
+        [ -e "$i" ] || continue     # skip if no files match
+        [ -f "$i" ] || continue     # only regular files
+        [ -r "$i" ] || continue     # must be readable
+
+        script_name="${i##*/}"
 
         . "$i"
         count_loaded=$((count_loaded + 1))
-        ok "    Loaded post.d script ${greenl}$1 "
+        ok "    Loaded ${name_csfd} script ${greenl}${script_name}"
     done
     unset i
 fi
