@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.25.2026
+#   @updated            12.28.2026
 #   @file               csf.pl
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -824,8 +824,78 @@ sub process_input
         $input{argument} .= $ARGV[$x] . " ";
     }
 
+    temp_opts( )
+        if $input{command} =~ /\A(?:-c?t[ad]|--c?temp(?:allow|deny))\z/;
+
     $input{argument} =~ s/[\r\n\0]+/ /g;
     $input{argument} =~ s/\s$//;
+    return;
+}
+
+# #
+#   Input › Temp Allow / Deny Opts
+#   
+#   Takes '-p' and '-d' out of args for the folowing opts:
+#       -p      port to allow / block   (none = rule covers all ports)
+#       -d      direction of traffic    (eg: 'in', 'out', 'inout' (both))
+#   
+#       -ta     temp allow
+#       -td     temp deny
+#       -cta    temp allow (all servers in cluster)
+#       -ctd    temp deny (all servers in cluster)
+#   
+#   Only check start of each arg:
+#       eg: '123123-plll' remains as a comment
+#   
+#   @ref        https://github.com/Aetherinox/csf-firewall/issues/166
+#   
+#   @return     void
+#                   $input{port}        Ports from -p
+#                   $input{inout}       Direction from -d
+#                   $input{argument}    IP, ttl, comment
+# #
+
+sub temp_opts
+{
+    my ( undef, $ip, @args ) = @ARGV;
+    my @text;
+
+    # #
+    #   Pass as 1 arg:
+    #       eg: csf -td "1.2.3.4 1h -p 22"
+    # #
+
+    ( $ip, @args ) = split( ' ', $ip )
+        if defined( $ip ) and !@args;
+
+    # #
+    #   No ttl; use def so comment not read as the ttl
+    # #
+
+    unshift( @args, 0 )
+        if @args and $args[ 0 ] =~ /\A-[pd]/i;
+
+    while ( @args )
+    {
+        my $arg     = shift( @args );
+        $arg        = "$arg " . shift( @args )
+                        if $arg =~ /\A-[pd]\z/i and @args and $args[ 0 ] !~ /\A-/;
+
+        if ( !defined( $input{port} ) and $arg =~ s/\A-p\s*([\w,*;]+)// )
+        {
+            $input{port} = $1;
+        }
+        elsif ( !defined( $input{inout} ) and $arg =~ s/\A-d\s*(inout|out|in)(?!\S)//i )
+        {
+            $input{inout} = lc( $1 );
+        }
+
+        push( @text, $arg )
+            if $arg ne '';
+    }
+
+    $input{argument} = join( ' ', grep { defined( $_ ) } $ip, @text );
+
     return;
 }
 
@@ -1201,16 +1271,14 @@ sub doclustertempdeny
         $timeout 	= 0;
     }
 
-    if ( $portdir =~ /\-d\s*out/i ) 			{ $inout = "out" }
-    if ( $portdir =~ /\-d\s*inout/i ) 			{ $inout = "inout" }
-    if ( $portdir =~ /\-p\s*([\w\,\*\;]+)/ ) 	{ $ports = $1 }
+    $ports = $input{port}
+        if defined( $input{port} );
 
-    my $comment 	= $portdir;
-    $comment 		=~ s/\-d\s*out//ig;
-    $comment 		=~ s/\-d\s*inout//ig;
-    $comment 		=~ s/\-d\s*in//ig;
-    $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
-    $comment 		=~ s/^\s*|\s*$//g;
+    $inout = $input{inout}
+        if defined( $input{inout} );
+
+    my $comment     = $portdir;
+    $comment        =~ s/^\s*|\s*$//g;
 
     if ( $comment eq "" ) 						{ $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
     if ( !length $timeout || $timeout < 2 ) 	{ $timeout = 3600 }
@@ -1305,20 +1373,18 @@ sub doclustertempallow
         $timeout 	= 0;
     }
 
-    if ( $portdir =~ /\-d\s*out/i ) 			{ $inout = "out" }
-    if ( $portdir =~ /\-d\s*inout/i ) 			{ $inout = "inout" }
-    if ( $portdir =~ /\-p\s*([\w\,\*\;]+)/ ) 	{ $ports = $1 }
+    $ports = $input{port}
+        if defined( $input{port} );
 
-    my $comment 	= $portdir;
-    $comment 		=~ s/\-d\s*out//ig;
-    $comment 		=~ s/\-d\s*inout//ig;
-    $comment 		=~ s/\-d\s*in//ig;
-    $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
-    $comment 		=~ s/^\s*|\s*$//g;
+    $inout = $input{inout}
+        if defined( $input{inout} );
 
-    if ( $comment eq "" ) 						{ $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
-    if ( !length $timeout || $timeout < 2 ) 	{ $timeout = 3600 }
-    if ( $ports eq "" ) 						{ $ports = "*" }
+    my $comment     = $portdir;
+    $comment        =~ s/^\s*|\s*$//g;
+
+    if ( $comment eq "" )                       { $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
+    if ( !length $timeout || $timeout < 2 )     { $timeout = 3600 }
+    if ( $ports eq "" )                         { $ports = "*" }
 
     if ( !ConfigServer::CheckIP::checkip( \$ip ) )
     {
@@ -5986,32 +6052,36 @@ sub dotempdeny
 
     &getethdev;
 
-    if ($ips{$ip} or $ipscidr->find($ip) or $ipscidr6->find($ip)) {
+    if ($ips{$ip} or $ipscidr->find($ip) or $ipscidr6->find($ip))
+    {
         print "deny failed: [$ip] is one of this servers addresses!\n";
         return;
     }
 
-    if ($timeout =~ /\D/) {
-        $portdir = join(" ",$timeout,$portdir);
-        $timeout = 0;
+    if ( $timeout =~ /\D/ )
+    {
+        $portdir    = join( " ", $timeout, $portdir );
+        $timeout    = 0;
     }
 
-    if ($portdir =~ /\-d\s*out/i) {$inout = "out"}
-    if ($portdir =~ /\-d\s*inout/i) {$inout = "inout"}
-    if ($portdir =~ /\-p\s*([\w\,\*\;]+)/) {$port = $1}
-    my $comment = $portdir;
-    $comment =~ s/\-d\s*out//ig;
-    $comment =~ s/\-d\s*inout//ig;
-    $comment =~ s/\-d\s*in//ig;
-    $comment =~ s/\-p\s*[\w\,\*\;]+//ig;
-    $comment =~ s/^\s*|\s*$//g;
-    if ( $comment eq "" ) {$comment = "Manually added: " . ConfigServer::LookUpIP::iplookup($ip)}
+    $port = $input{port}
+        if defined( $input{port} );
 
-    my @deny = ConfigServer::Slurp::slurp("/etc/csf/csf.deny");
-    foreach my $line (@deny) {
-        if ($line =~ /^Include\s*(.*)$/) {
-            my @incfile = ConfigServer::Slurp::slurp($1);
-            push @deny,@incfile;
+    $inout = $input{inout}
+        if defined( $input{inout} );
+
+    my $comment     = $portdir;
+    $comment        =~ s/^\s*|\s*$//g;
+
+    if ( $comment eq "" ) { $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
+
+    my @deny = ConfigServer::Slurp::slurp( "/etc/csf/csf.deny" );
+    foreach my $line ( @deny )
+    {
+        if ( $line =~ /^Include\s*(.*)$/ )
+        {
+            my @incfile = ConfigServer::Slurp::slurp( $1 );
+            push @deny, @incfile;
         }
     }
     my $ipstring = quotemeta($ip);
@@ -6135,27 +6205,24 @@ sub dotempallow
         $timeout 	= 0;
     }
 
-    if ( $portdir =~ /\-d\s*in/i)			{ $inout = "in" }
-    if ( $portdir =~ /\-d\s*out/i)			{ $inout = "out" }
-    if ( $portdir =~ /\-d\s*inout/i) 		{ $inout = "inout" }
-    if ( $portdir =~ /\-p\s*([\w\,\*\;]+)/) { $port = $1 }
+    $port = $input{port}
+        if defined( $input{port} );
 
-    my $comment 	= $portdir;
-    $comment 		=~ s/\-d\s*out//ig;
-    $comment 		=~ s/\-d\s*inout//ig;
-    $comment 		=~ s/\-d\s*in//ig;
-    $comment 		=~ s/\-p\s*[\w\,\*\;]+//ig;
-    $comment 		=~ s/^\s*|\s*$//g;
+    $inout = $input{inout}
+        if defined( $input{inout} );
+
+    my $comment     = $portdir;
+    $comment        =~ s/^\s*|\s*$//g;
     
     if ( $comment eq "" ) { $comment = "Manually added: " . ConfigServer::LookUpIP::iplookup( $ip ) }
 
     my @allow = ConfigServer::Slurp::slurp( "/etc/csf/csf.allow" );
-    foreach my $line (@allow)
+    foreach my $line ( @allow )
     {
-        if ($line =~ /^Include\s*(.*)$/)
+        if ( $line =~ /^Include\s*(.*)$/ )
         {
-            my @incfile = ConfigServer::Slurp::slurp($1);
-            push @allow,@incfile;
+            my @incfile = ConfigServer::Slurp::slurp( $1 );
+            push @allow, @incfile;
         }
     }
 
