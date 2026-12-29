@@ -327,10 +327,7 @@ if ( $input{command} =~ /\A(?:-s|--start|-r|--restart|-ra|--restartall)\z/ or $i
         $ssh_user = getpwuid( $< )
             if !defined( $ssh_user );
 
-        ConfigServer::Logger::logfile(
-            "info",
-            "csf $input{command} was run over SSH by user $ssh_user from $ssh_ip"
-        );
+        ConfigServer::Logger::logfile( "all", "info", "[SSH] CSF detected command [ $input{command} ] ran over SSH by user [ $ssh_user ] by ip [ $ssh_ip ]" );
     }
 }
 
@@ -8020,6 +8017,25 @@ sub syscommand
         foreach my $line (@output)
         {
             if ($line =~ /^Using intrapositioned negation/) { next }
+
+            # #
+            #   Scripts such as csfpre.sh, csfpost.sh print their own clrs.
+            #   Remove clr codes if CSF has clrs turned off (cron, pipe, NO_COLOR)
+            # #
+
+            $line =~ s/\e\[[0-9;]*[A-Za-z]//g
+                if $C{end} eq '';
+
+            # #
+            #   Lines starting with \r already have their own tag (INFO, PASS);
+            #   print without adding indent.
+            # #
+
+            if ( $line =~ s/^(?:\e\[[0-9;]*m)*\r// )
+            {
+                print "$line\n";
+                next;
+            }
 
             if ($noAscii)
             {
