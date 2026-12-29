@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.28.2026
+#   @updated            12.29.2026
 #   @file               csfpost.sh
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -31,18 +31,12 @@
 #   Script looks in the folder /usr/local/include/csf/post.d; loads
 #   any scripts in there.
 #   
-#   -   pre.d       ran BEFORE CSF imports its own firewall rules
-#                   into iptables.
-#   -   post.d      ran AFTER CSF imports its own firewall rules
-#                   into iptables.
-#   
-#   -   Loader script paths:
-#           /usr/local/csf/bin/csfpre.sh
-#           /usr/local/csf/bin/csfpost.sh
-#   
-#   -   Add loader scripts to:
-#           /usr/local/include/csf/pre.d/
-#           /usr/local/include/csf/post.d/
+#   -   '/usr/local/csf/bin/csfpre.sh'
+#           loads all scripts in dir '/usr/local/include/csf/pre.d/' BEFORE CSF
+#           imports its own firewall rules to iptables
+#   -   '/usr/local/csf/bin/csfpost.sh'
+#           loads all scripts in dir '/usr/local/include/csf/post.d/' AFTER CSF
+#           imports its own firewall rules to iptables
 # #
 
 name_csfd="post.d"
@@ -926,7 +920,7 @@ run( )
 #   Start Script
 # #
 
-info "    Script ${bluel}${app_dir_this}/$app_file_this${greym} loading ${bluel}${name_csfd}${greym} initialization scripts in folder ${bluel}${path_csfd}${end}"
+info "    Script ${bluel}${app_dir_this}/${app_file_this}${greym} loading all ${greenm}${name_csfd}${greym} scripts in dir: ${bluel}${path_csfd}/${end}"
 
 # #
 #   Load Scripts in folder
@@ -942,7 +936,7 @@ if [ -d "$path_csfd" ]; then
 
         . "$i"
         loaded_i=$((loaded_i + 1))
-        ok "    Loaded ${name_csfd} script: ${greenl}${script_name}${end}"
+        ok "    Loaded ${bluel}${name_csfd}${greym} script: ${greenl}${script_name}${end}"
     done
     unset i
 fi
@@ -951,4 +945,4 @@ fi
 #   Finished loading
 # #
 
-ok "    Loaded ${greenl}${loaded_i}${greym} ${bluel}${name_csfd}${greym} init scripts${end}"
+ok "    Loaded ${bluel}${name_csfd}${greym} scripts: ${greenl}${loaded_i}${end}"
