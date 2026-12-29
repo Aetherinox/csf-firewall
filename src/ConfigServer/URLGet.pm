@@ -584,6 +584,55 @@ sub _method_lwp
 }
 
 # #
+#	URLGet › Method › Curl / Wget › Err
+#   
+#   Build err msg when curl/wget fail. Show reason, exit code, size.
+#   No important stuff to logs.
+#   
+#   @params     exit            int             Exit code from curl / wget
+#                                                   -1          Unable to read exit code
+#                                                   0           Success, but nothing downloaded
+#                                                   1 - 255     Failed
+#               file            str|undef       Download save path
+#                                                   "<path>"    Save to file
+#                                                   undef       Return as text
+#               output          arrayref        Output from curl / wget
+#               errmsg          str|undef       Reason first download method failed
+#                                                   "<err>"     Method 1 or 2 failed; curl / wget is fallback
+#                                                   undef       Method 3; no other method used
+#               cmd             arrayref        Command + url
+#   @return     err             str             Err msg for lfd.log
+#                                                   "Unable to download: <reason> ..."
+#                                                       Method 3
+#                                                   "Unable to download: <errmsg>; fallback failed: <reason> ..."
+#                                                       Method 1 or 2
+# #
+
+sub _curlwget_err
+{
+    my ( $exit, $file, $output, $errmsg, $cmd ) = @_;
+
+    my $out     = join( '', @{ $output } );
+    my $reason  = $out =~ s/(curl: \(\d+\)[^\r\n]*|wget: [^\r\n]*|ERROR \d{3}: [^\r\n]*)\s*\z//
+                    ? $1
+                    : 'no reason given';
+
+    # #
+    #   Shouldn't really trigger, but expect the worst
+    # #
+
+    $reason     = 'exit code lost; download may be OK, possibly a CSF bug' if $exit == -1;
+
+    my $bytes   = $file ? ( -s "$file.tmp" || 0 ) : length( $out );
+    my $method  = $GET_METHOD == 3 ? '' : _redact( $errmsg ) . '; fallback failed: ';
+    $method     =~ s/\s+;/;/;
+
+    return "Unable to download: $method" . _redact( $reason )
+         . " ( exit $exit, $bytes bytes ) ["
+         . join( ' ', map { _redact( $_ ) } @{ $cmd } ) . "]";
+}
+
+# #
 #	URLGet › Method › CURL/WGET (3)
 #   
 #   Request url using curl; uses wget only if curl NOT installed.
@@ -662,6 +711,7 @@ sub _method_curlwget
         #       -L              Follow redirects
         #       -f              Treat http 400 or higher as a fail
         #       -s              Hide progress and err output for text downloads
+        #       -S              Show the err if it fails, even with -s
         #       -m              Stop request after $max_secs
         #       -o              Save resp to '$file.tmp'
         #       -K -            Read url from stdin; keep out of ps
@@ -676,7 +726,7 @@ sub _method_curlwget
 
         @cmd = $file
             ? ( $config{CURL}, '-q', @cmd_opts, "-${opt_insecure}Lf", '-m', $max_secs, '-o', "$file.tmp", '-K', '-' )
-            : ( $config{CURL}, '-q', @cmd_opts, "-s${opt_insecure}Lf", '-m', $max_secs, '-K', '-' );
+            : ( $config{CURL}, '-q', @cmd_opts, "-sS${opt_insecure}Lf", '-m', $max_secs, '-K', '-' );
 
         ( my $url_conf = $url ) =~ s/([\\"])/\\$1/g;
         $stdin                  = "url = \"$url_conf\"\n";
@@ -751,8 +801,12 @@ sub _method_curlwget
         }
 
         # #
-        #   Run the request to curl/wget
+        #   Run request to curl/wget
+        #   
+        #   lfd can ignore SIGCHLD, can result in hiding the exit code from waitpid()
         # #
+
+        local $SIG{CHLD} = 'DEFAULT';
 
         my ( $childin, $childout, $cmdpid );
         my @output;
@@ -862,26 +916,10 @@ sub _method_curlwget
             }
             else
             {
+                my $err = _curlwget_err( $exit, $file, \@output, $errmsg, [ @cmd, $url ] );
                 unlink( "$file.tmp" );
 
-                # #
-                #   Method 3: curl/wget
-                # #
-
-                if ( $GET_METHOD == 3 )
-                {
-                    return (
-                        1,
-                        "Unable to download using curl/wget ( exit $exit ): ["
-                        . join( ' ', map { _redact( $_ ) } @cmd, $url )
-                        . "]"
-                        . _redact( join( "", @output ) )
-                    );
-                }
-                else
-                {
-                    return ( 1, "Unable to download: " . _redact( $errmsg ) );
-                }
+                return ( 1, $err );
             }
         }
 
@@ -898,24 +936,7 @@ sub _method_curlwget
             }
             else
             {
-                # #
-                #   Method 3: curl/wget
-                # #
-
-                if ( $GET_METHOD == 3 )
-                {
-                    return (
-                        1,
-                        "Unable to download using curl/wget ( exit $exit ): ["
-                        . join( ' ', map { _redact( $_ ) } @cmd, $url )
-                        . "]"
-                        . _redact( join( "", @output ) )
-                    );
-                }
-                else
-                {
-                    return ( 1, "Unable to download: " . _redact( $errmsg ) );
-                }
+                return ( 1, _curlwget_err( $exit, undef, \@output, $errmsg, [ @cmd, $url ] ) );
             }
         }
     }
@@ -1675,7 +1696,14 @@ sub _post_curl
     #               size before curl 8.4.0
     # #
 
+    # #
+    #   lfd can ignore SIGCHLD, can result in hiding the exit code from waitpid()
+    # #
+
+    local $SIG{CHLD} = 'DEFAULT';
+
     my ( $childin, $childout, $cmdpid );
+
     my $out         = '';
     my $too_large   = 0;
     my $exit;
