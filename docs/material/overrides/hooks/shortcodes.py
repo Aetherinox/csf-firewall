@@ -45,6 +45,7 @@ from __future__ import annotations
 #   Import
 # #
 
+import functools
 import posixpath
 import re
 import inspect
@@ -81,21 +82,41 @@ class clr( ):
 # #
 #   Pages
 #   
-#   these must be configured to a valid page path; otherwise the script will error
+#   These must be configured to a valid page path; otherwise script
+#   will error
 # #
 
-PAGE_CHANGELOG = "about/changelog.md"
-PAGE_BACKERS = "insiders/index.md"
-PAGE_CONVENTIONS = "about/conventions.md"
+PAGE_CHANGELOG      = "about/changelog.md"
+PAGE_BACKERS        = "insiders/index.md"
+PAGE_CONVENTIONS    = "about/conventions.md"
+
+# #
+#   CSF › Legacy Releases
+#   
+#   Versions of CSF older than LEGACY_BEFORE which do not have their own
+#   header in the changelog, show a LEGACY_TOOLTIP when hovered.
+#   
+#   HTML allowed in tooltip.
+# #
+
+LEGACY_BEFORE   = ( 15, 1 )
+LEGACY_TOOLTIP  = "This version of CSF is a <strong>legacy release</strong> before August 2025."
+
+# #
+#   CSF › Version Types
+#   
+#   First word of 'md:version' shortcode.
+#   Determines which badge is shown.
+#   Dash '-' optional when there isn't a ver num.
+#       stable      stable-     stable-15.00
+# #
+
+VERSION_BUG     = r"^(?:bug|broken)(?:-|\s+|$)"
+VERSION_DEV     = r"^(?:dev|development)(?:-|\s+|$)"
+VERSION_STABLE  = r"^(?:stable|public)(?:-|\s+|$)"
 
 # #
 #   Hooks › on_page_markdown
-#   
-#   there are two waysto make a badge appear:
-#       1.  the actual badge                <!-- md:flag required -->
-#       2.  an html raw code example        <!-- @md:flag required -->
-#   
-#   @warning    do not change this function name
 #   
 #   @args       markdown        returns the full markdown of the entire page
 #               page            returns page name                               Page(title='Troubleshooting', url='/csf-firewall/usage/troubleshooting/')
@@ -104,15 +125,21 @@ PAGE_CONVENTIONS = "about/conventions.md"
 # #
 
 def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files: Files ):
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' + Page: ' + clr.YELLOW + str(page) + clr.WHITE )
+    """
+    This is a hook for mkdocs; do not change the func name.
 
-    def replace(match: Match):
-        esc_marker, type, args = match.groups( )
-        args = args.strip( )
+    Adding @ at the front of a @md tag will make the actual code show, instead of
+    the badge. This is used on the conventions page to show examples.
 
-        # #
-        #   if user wrote <!-- @md:... --> -> return literal comment (strip @)
-        # #
+    @eg     <!-- md:flag required -->               Show required badge
+            `<!-- @md:flag required -->`            Show raw code to show required badge
+    """
+
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' + Page: ' + clr.YELLOW + str( page ) + clr.WHITE )
+
+    def replace( match: Match ):
+        esc_marker, type, args  = match.groups( )
+        args                    = args.strip( )
 
         if esc_marker == "@":
             if args:
@@ -124,26 +151,29 @@ def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files:
             return literal
 
         # #
-        #   process badge
+        #   Badge › Version
         # #
 
         if type == "version":
-            if re.match(r"^(bug-|broken-)", args, re.I):
+            if re.match( VERSION_BUG, args, re.I ):
                 return badgeVersionBug( args, page, files )
-            elif re.match(r"^(dev(elopment)?-)", args, re.I):
+            elif re.match( VERSION_DEV, args, re.I ):
                 return badgeVersionDev( args, page, files )
-            elif re.match(r"^(stable-|public-)", args, re.I):
+            elif re.match( VERSION_STABLE, args, re.I ):
                 return badgeVersionStable( args, page, files )
             else:
                 return badgeVersionDefault( args, page, files )
 
+        # #
+        #   Badge › Github Ref
+        # #
+
         if type == "github":
-            if re.match(
-                r"^(?:ref|reference|issue|pull)-\d+(?:\s+(?:left|right|l|r))?$",
-                args,
-                re.I
-            ):
-                return badgeGithubRef( args, page, files )
+            return badgeGithubRef( args, page, files )
+
+        # #
+        #   Badge › Other
+        # #
 
         elif type == "link":            return newLink( args, page, files )
         elif type == "control":         return badgeControl( args, page, files )
@@ -155,7 +185,7 @@ def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files:
         elif type == "feature":         return badgeFeature( args, page, files )
         elif type == "plugin":          return badgePlugin( args, page, files )
         elif type == "markdown":        return badgeMarkdown( args, page, files )
-        elif type == "argument":        return badgeArgument( args, page, files )
+        elif type == "argument":        return badgeArg( args, page, files )
         elif type == "3rdparty":        return badge3rdParty( args, page, files )
         elif type == "docs":            return badgeDocs( args, page, files )
         elif type == "fileViewDLExt":   return badgeFileViewDLExt( args, page, files )
@@ -171,10 +201,10 @@ def on_page_markdown( markdown: str, *, page: Page, config: MkDocsConfig, files:
             elif args == "computed":    return badgeDefaultComputed( page, files )
             else:                       return badgeDefaultCustom( args, page, files )
 
-        raise RuntimeError( f"Error in shortcodes.yp - Specified an unknown shortcode: {type}" )
+        raise RuntimeError( f"Error in shortcodes.py - Specified an unknown shortcode: {type}" )
 
     # #
-    #   one-pass replacement
+    #   Badge › Single pass replacement
     # #
 
     return re.sub(
@@ -205,8 +235,8 @@ def on_page_content(
     files: Files
 ):
     def empty_header_remove( match: Match ):
-        header_html = match.group( 0 )
-        header_cells = re.findall(
+        header_html     = match.group( 0 )
+        header_cells    = re.findall(
             r"<th\b[^>]*>(.*?)</th\s*>",
             header_html,
             flags=re.I | re.S,
@@ -229,7 +259,7 @@ def on_page_content(
     )
 
 # #
-#   Helper Function › Resolve
+#   Helper › Resolve
 #   
 #   Resolve path of file relative to given page - the posixpath always includes
 #   one additional level of `..` which we need to remove
@@ -238,41 +268,146 @@ def on_page_content(
 # #
 
 def _resolve( file: File, page: Page ):
-    path = posixpath.relpath(file.src_uri, page.file.src_uri)
-    return posixpath.sep.join(path.split(posixpath.sep)[1:])
+    path = posixpath.relpath( file.src_uri, page.file.src_uri )
+    return posixpath.sep.join( path.split( posixpath.sep )[1:] )
 
 # #
-#   Helper Function › Resolve Paths
+#   Helper › Resolve › Paths
 #   
-#   Resolve path of file relative to given page - the posixpath always includes
-#   one additional level of `..` which we need to remove
+#   Resolve path for a file relative to given page.
+#   
+#   posixpath always includes one added level of '..', which needs to
+#   be removed.
 # #
 
 def _resolve_path( path: str, page: Page, files: Files ):
     path, anchor, *_ = f"{path}#".split("#")
-    path = _resolve(files.get_file_from_path(path), page)
-    return "#".join([path, anchor]) if anchor else path
+    path = _resolve( files.get_file_from_path( path ), page )
+    return "#" . join( [ path, anchor ] ) if anchor else path
 
 # #
-#   Links
+#   Helper › Changelog Versions
 #   
-#   Creates a link to either an external or internal location.
-#   Can specify a new or same target.
+#   Return every ver which has its own header in changelog.
+#   Reads header ids
+#       ### <!-- md:version stable- --> 16.05 <small>Dec 28 2026</small> { id="16.05" }
 #   
-#   <!-- md:link "Example Text" https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/get.sh -->
-#   <!-- md:link "Local Link" #firefox-this-address-is-restricted same -->
+#   Cach until changelog file modified
+# #
+
+@functools.lru_cache( maxsize=1 )
+def _changelog_versions( path: str, modified: float ):
+    with open( path, encoding="utf-8" ) as f:
+        return frozenset( re.findall( r'^#{1,6} .*\{[^}]*\bid="([^"]+)"', f.read( ), re.M ) )
+
+# #
+#   Helper › Is Legacy Version
+#   
+#   True if version is older than LEGACY_BEFORE, AND has no changelog header.
+#   Wildcard counts as newest release.
+#       12.xx, 14.x     legacy
+#       15.x            not legacy
+# #
+
+def _is_legacy( spec: str, files: Files ):
+    match = re.match( r"^v?(\d+)(?:\.(\d+))?", spec, re.I )
+    if not match:
+        return False
+
+    major   = int( match.group( 1 ) )
+    minor   = int( match.group( 2 ) ) if match.group( 2 ) else float( "inf" )
+
+    if ( major, minor ) >= LEGACY_BEFORE:
+        return False
+
+    path = files.get_file_from_path( PAGE_CHANGELOG ).abs_src_path
+
+    return spec not in _changelog_versions( path, os.path.getmtime( path ) )
+
+# #
+#   Helper › Split Alignment
+#   
+#   Remove align from end of shortcode arg. All badges that can be 
+#   aligned have to use this. 
+#   
+#   Ensures left/right work the same for all badges.
+#   
+#   Accepts the following, as upper or lower case. Must be LAST word:
+#       left,
+#       l,
+#       right,
+#       r
+#   
+#       "bug-16.02 right"   "bug-16.02", "right"
+#       "right"             "", "right"
+#       "15.00"             "15.00", default
+# #
+
+ALIGNMENTS = { "l": "left", "left": "left", "r": "right", "right": "right" }
+
+def _split_align( text: str, default: str = "left" ):
+    words = text.split( )
+
+    if words and words[ -1 ].lower( ) in ALIGNMENTS:
+        return " ".join( words[ :-1 ] ), ALIGNMENTS[ words[ -1 ].lower( ) ]
+
+    return text.strip( ), default
+
+# #
+#   Helper › Align Badge
+#   
+#   Moves a badge to the right side of the page. Left is where a badge already
+#   sits, so it is returned as-is.
+# #
+
+def _align_badge( badge: str, align: str ):
+    if align == "right":
+        return f'<span class="mdx-badge--align-right">{badge}</span>'
+
+    return badge
+
+# #
+#   Helper › Version Text
+#   
+#   Text on right side of version badge. 
+#   Links to version in changelog, also gives text a preview on hover.
+#   
+#   Legacy versions have nothing to link, give tooltip instead.
+# #
+
+def _version_text( spec: str, page: Page, files: Files, title: str = "" ):
+    if not spec:
+        return ""
+
+    if _is_legacy( spec, files ):
+        return f'<span title="{html.escape( LEGACY_TOOLTIP )}" tabindex="0">{spec}</span>'
+
+    href = _resolve_path( f"{PAGE_CHANGELOG}#{spec}", page, files )
+    return f"[{spec}]({href} '{title}')" if title else f"[{spec}]({href})"
+
+# #
+#   New Links
 # #
 
 def newLink( text: str, page: Page, files: Files ):
+    """
+    Shows a link on a page. Markdown version of href.
+    Default behavior opens external link in new window.
+    Supports internal page header links, and external urls.
+
+    @eg     <!-- md:link "Local Header" #csf-text-local-header same -->
+            <!-- md:link "External URL (Open New Window)" https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/get.sh -->
+            <!-- md:link "External URL (Open Same Window)" https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/get.sh same -->
+    """
 
     # #
     #   Extract: "label with spaces" href target
     #   
     #   Regex groups:
-    #     1 › quoted label (optional)
-    #     2 › unquoted label (optional)
-    #     3 › href
-    #     4 › target (optional)
+    #       1 › quoted label        (optional)
+    #       2 › unquoted label      (optional)
+    #       3 › href
+    #       4 › target              (optional)
     # #
 
     match = re.match(
@@ -288,7 +423,7 @@ def newLink( text: str, page: Page, files: Files ):
     target  = ( match.group( 4 ) or "blank" ).lower( )
 
     # #
-    #   Allow web, email, anchor, and relative links.
+    #   Allow web, email, anchor, and relative links
     # #
 
     scheme = urllib.parse.urlsplit( href ).scheme.lower( )
@@ -296,7 +431,7 @@ def newLink( text: str, page: Page, files: Files ):
         return ""
 
     # #
-    #   Map the requested target to a valid HTML target.
+    #   Map str to valid html href target
     # #
 
     target_map = {
@@ -316,7 +451,7 @@ def newLink( text: str, page: Page, files: Files ):
     rel_attr    = ' rel="noopener noreferrer"' if target_attr == "_blank" else ""
 
     # #
-    #   Escape values before placing them in HTML.
+    #   Escape vals before putting them in html code
     # #
 
     label_safe  = html.escape( label )
@@ -333,22 +468,28 @@ def newLink( text: str, page: Page, files: Files ):
     )
 
 # #
-#   Badge › Flag
-#       
-#   Normal Badges
-#       <!-- md:flag experimental --> Experimental
-#       <!-- md:flag required --> Required 
-#       <!-- md:flag customization --> Customization
-#       <!-- md:flag metadata --> Metadata
-#       <!-- md:flag dangerous --> Dangerous
-#       <!-- md:flag multiple --> Multiple
-#       <!-- md:flag setting --> Setting
+#   Badge › Flags
 #   
 #   @args       args            setting, required, experimental, customization, dangerous
 # #
 
 def badgeFlag( args: str, page: Page, files: Files ):
-    type, *_ = args.split(" ", 1)
+    """
+    Shows various normal flag badges.
+
+    @eg     <!-- md:flag -->                        Icon: Flag                  Tooltip: "Important"
+            <!-- md:flag experimental -->           Icon: Flask                 Tooltip: "Experimental"
+            <!-- md:flag required -->               Icon: Triangle Warn         Tooltip: "Required Value"
+            <!-- md:flag customization -->          Icon: Paint Brush           Tooltip: "Customization"
+            <!-- md:flag metadata -->               Icon: Grid                  Tooltip: "Metadata property"
+            <!-- md:flag dangerous -->              Icon: Skull/Xbone           Tooltip: "This is dangerous to change"
+            <!-- md:flag multiple -->               Icon: Stacked box           Tooltip: "Multiple Instances"
+            <!-- md:flag setting -->                Icon: Cogwheel              Tooltip: "Configurable Setting"
+
+    """
+
+    type, *_ = args.split( " ", 1 )
+
     if   type == "experimental":    return badgeFlagExperimental( page, files )
     elif type == "required":        return badgeFlagRequired( page, files )
     elif type == "customization":   return badgeFlagCustomization( page, files )
@@ -356,50 +497,54 @@ def badgeFlag( args: str, page: Page, files: Files ):
     elif type == "dangerous":       return badgeFlagDangerous( page, files )
     elif type == "multiple":        return badgeFlagMultiInstances( page, files )
     elif type == "setting":         return badgeFlagSetting( page, files )
-    else: return badgeFlagDefault( page, files )
+    else:                           return badgeFlagDefault( page, files )
 
     raise RuntimeError( f"Unknown type: {type}" )
 
 # #
 #   Badge › Controls › Default
-#   
-#   This function is activated if no control type specified and is considered the default control
-#   
-#   Normal Badges:
-#       <!-- md:control -->
 # #
 
 def newControlDefault( page: Page, files: Files ):
-    icon = "aetherx-axs-hand-pointer"
-    href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
+    """
+    This func is activated if no control type is specified.
+    Acts as default control type.
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    @eg     <!-- md:control -->             Icon: Finger Pointed    Tooltip: Interface
+    """
+
+    icon    = "aetherx-axs-hand-pointer"
+    href    = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
+
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
-        icon = f"[:{icon}:]({href} 'Type: Textbox')"
+        icon = f"[:{icon}:]({href} 'Type: Interface')"
     )
 
 # #
 #   Badge › Controls
-#   
-#   Use these to indicate if a setting can be triggered by a specific in-app control.
-#   
-#   Normal Badges:
-#       <!-- md:control -->                             default
-#       <!-- md:control toggle -->                      toggle
-#       <!-- md:control toggle_on -->                   toggle on
-#       <!-- md:control toggle_off -->                  toggle off
-#       <!-- md:control textbox -->                     textbox
-#       <!-- md:control dropdown -->                    dropdown
-#       <!-- md:control button -->                      button
-#       <!-- md:control slider -->                      slider
-#       <!-- md:control env -->                         env variable
-#       <!-- md:control volume -->                      volume
-#       <!-- md:control color #FFFFFF #121315 -->   color wheel
 # #
 
 def badgeControl( args: str, page: Page, files: Files ):
+    """
+    Shows various normal control badges.
+
+    @eg     <!-- md:control -->                     Icon: Finger Pointed        Tooltip: "Interface"
+            <!-- md:control toggle -->              Icon: Toggle Switch         Tooltip: "Type: Toggle Switch"
+            <!-- md:control toggle_on -->           Icon: Toggle Switch (R)     Tooltip: "Type: Toggle Enabled"
+            <!-- md:control toggle_off -->          Icon: Toggle Switch (L)     Tooltip: "Type: Toggle Disabled"
+            <!-- md:control textbox -->             Icon: Textfield             Tooltip: "Type: Textbox"
+            <!-- md:control dropdown -->            Icon: Btn Arrow Down        Tooltip: "Type: Dropdown"
+            <!-- md:control button -->              Icon: Btn                   Tooltip: "Type: Button"
+            <!-- md:control slider -->              Icon: Two Sliders           Tooltip: "Type: Slider"
+            <!-- md:control env -->                 Icon: Puzzle Piece          Tooltip: "Type: Environment Var"
+            <!-- md:control volume -->              Icon: Hard Drive            Tooltip: "Type: Mountable Volume"
+            <!-- md:control color -->               Icon: Paint Tray            Tooltip: "Type: Color Wheel"            Special: Shows square filled color
+    """
+
     type, *_ = args.split( " ", 2 )
+
     if   type == "toggle":      return newControlToggle( page, files )
     elif type == "toggle_on":   return newControlToggleOn( page, files )
     elif type == "toggle_off":  return newControlToggleOff( page, files )
@@ -410,35 +555,61 @@ def badgeControl( args: str, page: Page, files: Files ):
     elif type == "env":         return newControlEnvVar( page, files )
     elif type == "volume":      return newControlVolume( page, files )
     elif type == "color":       return newControlColor( args, page, files )
-    else: return newControlDefault( page, files )
+    else:                       return newControlDefault( page, files )
 
     raise RuntimeError( f"Unknown type: {type}" )
 
 
 # #
-#   Badge › Github › Since
-#   
-#   Normal Badges:
-#       <!-- md:github issue-154 -->
-#       <!-- md:github pull-154 right -->
-#       <!-- md:github issue-154 right -->
+#   Badge › Github › Reference
 # #
 
 def badgeGithubRef( text: str, page: Page, files: Files ):
-    match = re.match(
-        r"^(ref|reference|issue|pull)-(\d+)(?:\s+(left|right|l|r))?$",
-        text,
-        re.I
-    )
+    """
+    Shows Github issue reference badge.
+    Clickable, opens new browser window to Github issues page.
+
+    Icon only if no issue or pull specified; links to conventions page.
+
+    @eg     <!-- md:github -->                      Icon: Github                Tooltip: "GitHub Reference"             Special: Icon only, Left Aligned
+            <!-- md:github right -->                Icon: Github                Tooltip: "GitHub Reference"             Special: Icon only, Right Aligned
+
+            <!-- md:github issue-154 -->            Icon: Github                Tooltip: "GitHub Issue #154"            Special: Right Aligned
+            <!-- md:github issue-154 right -->      Icon: Github                Tooltip: "GitHub Issue #154"            Special: Right Aligned
+            <!-- md:github issue-154 left -->       Icon: Github                Tooltip: "GitHub Issue #154"            Special: Left Aligned
+            <!-- md:github issue-154 l -->          Icon: Github                Tooltip: "GitHub Issue #154"            Special: Left Aligned
+
+            <!-- md:github pull-154 -->             Icon: Github                Tooltip: "GitHub Pull Request #154"     Special: Right Aligned
+            <!-- md:github pull-154 right -->       Icon: Github                Tooltip: "GitHub Pull Request #154"     Special: Right Aligned
+            <!-- md:github pull-154 left -->        Icon: Github                Tooltip: "GitHub Pull Request #154"     Special: Left Aligned
+            <!-- md:github pull-154 l -->           Icon: Github                Tooltip: "GitHub Pull Request #154"     Special: Left Aligned
+    """
+
+    text, align = _split_align( text, "" )
+    icon        = "aetherx-axb-github-alt"
+
+    # #
+    #   No issue or pull specified; only show icon
+    # #
+
+    if not text:
+        href  = _resolve_path( f"{PAGE_CONVENTIONS}#github-ref", page, files )
+        badge = badgeCreate(
+            icon = f"[:{icon}:]({href} 'GitHub Reference')",
+            type = "githubref"
+        )
+
+        return _align_badge( badge, align )
+
+    match       = re.match( r"^(ref|reference|issue|pull)-(\d+)$", text, re.I )
 
     if not match:
-        return ""
+        raise RuntimeError( f"Error in shortcodes.py - Invalid md:github '{text}'; must be issue-123 or pull-123" )
 
     ref_type    = match.group( 1 ).lower( )
     ref_number  = match.group( 2 )
-    align_arg   = ( match.group( 3 ) or "right" ).lower( )
 
-    # Keep the old ref/reference format as an alias for an issue
+    # Keep old ref format as alias for an issue
     if ref_type in ( "ref", "reference" ):
         ref_type = "issue"
 
@@ -449,12 +620,6 @@ def badgeGithubRef( text: str, page: Page, files: Files ):
         ref_path   = "issues"
         ref_label  = "Issue"
 
-    if align_arg in ( "left", "l" ):
-        align_class = "mdx-badge--align-left"
-    else:
-        align_class = "mdx-badge--align-right"
-
-    icon    = "aetherx-axb-github-alt"
     href    = f"https://github.com/Aetherinox/csf-firewall/{ref_path}/{ref_number}"
     output  = f"GitHub {ref_label} #{ref_number}"
 
@@ -475,186 +640,208 @@ def badgeGithubRef( text: str, page: Page, files: Files ):
         type = "githubref"
     )
 
-    return f'<span class="{align_class}">{badge}</span>'
+    return _align_badge( badge, align or "right" )
 
 # #
 #   Badge › Version › Default
-#   
-#   In order for the version badge to work, must have a corresponding version entry in the changelog.md.
-#   if not, page will throw the console error `'NoneType' object has no attribute 'src_uri'`
-#   
-#   Normal Badges:
-#       <!-- md:version -->
-#       <!-- md:version 1.6.1 -->
-#       <!-- md:version 1.6.1 right -->
 # #
 
 def badgeVersionDefault( text: str, page: Page, files: Files ):
-    match       = re.match(r"^(.*?)(?:\s+(left|right|l|r))?$", text.strip( ), re.I)
+    """
+    Shows version badge; box icon, with optional ver number.
+    Only used if no type (stable, dev, bug) specified.
 
-    if not match:
-        return ""
+    Icon links to conventions page. Ver links to its header in 
+    changelog, shows a preview of it on hover.
+    
+    Old versions without a header show LEGACY_TOOLTIP on hover 
+    instead, and have no link.
 
-    spec        = match.group( 1 )
-    align_arg   = ( match.group( 2 ) or "left" ).lower( )
-    path        = f"{PAGE_CHANGELOG}#{spec}"
+    @args   version         (Optional) Version num; icon only if not specified
+            align           (Optional) left, l, right, r; (def: left)
+                                must be last
 
-    # #
-    #   Normalize Alignment
-    # #
+    @eg     <!-- md:version -->                     Icon: Box                   Tooltip: "Public Release"               Special: Icon only, no text
+            <!-- md:version right -->               Icon: Box                   Tooltip: "Public Release"               Special: Icon only, Right Aligned
+            <!-- md:version 15.00 -->               Icon: Box                   Tooltip: Changelog preview              Special: Left Aligned
+            <!-- md:version 15.00 right -->         Icon: Box                   Tooltip: Changelog preview              Special: Right Aligned
+            <!-- md:version 12.xx -->               Icon: Box                   Tooltip: Legacy release                 Special: No link
+    """
 
-    if align_arg in ( "r", "right" ):
-        align_class = "mdx-badge--align-right"
-    else:
-        align_class = "mdx-badge--align-left"
-
-    # #
-    #   Return badge
-    # #
+    spec, align = _split_align( text )
 
     icon        = "aetherx-axs-box"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
-
     badge = badgeCreate(
         icon    = f"[:{icon}:]({href} 'Public Release')",
-        text    = f"[{spec}]({_resolve_path(path, page, files )})" if spec else "",
+        text    = _version_text( spec, page, files ),
         type    = "version"
     )
 
-    return f'<span class="{align_class}">{badge}</span>'
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str( href ) + clr.WHITE )
+
+    return _align_badge( badge, align )
 
 # #
 #   Badge › Version › Stable
-#   
-#   Normal Badges:
-#       <!-- md:version stable- -->
-#       <!-- md:version stable-1.6.1 -->
-#       <!-- md:version public-1.6.1 -->
 # #
 
 def badgeVersionStable( text: str, page: Page, files: Files ):
-    spec    = re.sub(r"^(stable-|public-)", "", text, flags=re.I)
-    path    = f"{PAGE_CHANGELOG}#{spec}"
+    """
+    Shows version badge; tag icon, with optional ver number.
+    Requires type 'stable' or 'public' to be specified.
 
-    # #
-    #   Return badge
-    # #
+    Icon links to conventions page. Ver links to its header in 
+    changelog, shows a preview of it on hover.
+    
+    Old versions without a header show LEGACY_TOOLTIP on hover 
+    instead, and have no link.
 
-    icon    = "aetherx-axs-tag"
-    href    = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
-    output  = ""
+    Dash '-' is optional if no version specified; 'stable' and 'stable-' 
+    are the same. Can also use a space ' ' instead of dash.
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    @args   version         (Optional) Version num; icon only if not specified
+            align           (Optional) left, l, right, r; (def: left)
+                                must be last
 
-    # #
-    #   Spec not empty
-    # #
+    @eg     <!-- md:version stable -->              Icon: Tag                   Tooltip: "Stable Release"                       Special: Icon only, no text, left aligned
+            <!-- md:version stable right -->        Icon: Tag                   Tooltip: "Stable Release"                       Special: Icon only, right aligned
+            <!-- md:version stable-15.00 -->        Icon: Tag                   Tooltip: "Requires stable version 15.00"        Special: Left aligned
+            <!-- md:version stable-15.00 right -->  Icon: Tag                   Tooltip: "Requires stable version 15.00"        Special: Right aligned
+            <!-- md:version stable-15.00 r -->      Icon: Tag                   Tooltip: "Requires stable version 15.00"        Special: Right aligned
+            <!-- md:version stable-11.00 -->        Icon: Tag                   Tooltip: "Requires stable version 11.00"        Special: Legacy; no link
+            <!-- md:version public-15.00 -->        Icon: Tag                   Tooltip: "Requires stable version 15.00"        Special: Same as stable-15.00
+    """
+
+    text, align = _split_align( text )
+    spec        = re.sub( VERSION_STABLE, "", text, flags=re.I )
+
+    icon        = "aetherx-axs-tag"
+    href        = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
+    output      = ""
 
     if spec:
         output = f"Requires stable version {spec}"
     else:
         output = f"Stable Release"
 
-    return badgeCreate(
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str( href ) + clr.WHITE )
+
+    badge = badgeCreate(
         icon = f"[:{icon}:]({href} '{output}' )",
-        text = f"[{spec}]({_resolve_path(path, page, files )})" if spec else "",
+        text = _version_text( spec, page, files ),
         type = "version"
     )
 
+    return _align_badge( badge, align )
+
 # #
 #   Badge › Version › Bug Since
-#   
-#   Normal Badges:
-#       <!-- md:version bug- -->
-#       <!-- md:version bug-12.6.1 -->
 # #
 
 def badgeVersionBug( text: str, page: Page, files: Files ):
-    match       = re.match(r"^(?:bug|broken)-(.*?)(?:\s+(left|right|l|r))?$", text, re.I)
+    """
+    Shows version badge; red bug icon, optional ver number.
 
-    if not match:
-        return ""
+    Used in changelog to show which version a bug first showed up.
+    Requires type 'bug' or 'broken' specified.
 
-    spec        = match.group( 1 )
-    align_arg   = ( match.group( 2 ) or "left" ).lower( )
-    path        = f"{PAGE_CHANGELOG}#{spec}"
+    Icon links to conventions page. Ver links to its header in 
+    changelog, show a preview of it on hover.
+    
+    Old versions without a header show LEGACY_TOOLTIP on hover 
+    instead, and have no link.
+    
+    Dash '-' is optional if no version specified; 'bug' and 'bug-' 
+    are the same. Can also use a space ' ' instead of dash.
 
-    # #
-    #   Normalize Alignment
-    # #
+    @args   version         (Optional) Version num; icon only if not specified
+            align           (Optional) left, l, right, r; (def: left)
+                                must be last
 
-    if align_arg in ( "r", "right" ):
-        align_class = "mdx-badge--align-right"
-    else:
-        align_class = "mdx-badge--align-left"
+    @eg     <!-- md:version bug -->                 Icon: Red Bug               Tooltip: "Bug"                                  Special: Icon only, no text
+            <!-- md:version bug right -->           Icon: Red Bug               Tooltip: "Bug"                                  Special: Icon only, Right Aligned
+            <!-- md:version bug-16.02 -->           Icon: Red Bug               Tooltip: "Bug since CSF v16.02"                 Special: Left Aligned
+            <!-- md:version bug-16.02 right -->     Icon: Red Bug               Tooltip: "Bug since CSF v16.02"                 Special: Right Aligned
+            <!-- md:version bug-12.xx right -->     Icon: Red Bug               Tooltip: "Bug since CSF v12.xx"                 Special: Legacy; no link
+            <!-- md:version broken-16.02 -->        Icon: Red Bug               Tooltip: "Bug since CSF v16.02"                 Special: Same as bug-16.02
+    """
 
-    # #
-    #   Return badge
-    # #
+    text, align     = _split_align( text )
+    spec            = re.sub( VERSION_BUG, "", text, flags=re.I )
 
     icon            = "aetherx-axs-shield-bug"
     href            = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
-    version_href    = _resolve_path( path, page, files )
     output          = ""
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
-
-    # #
-    #   Spec not empty
-    # #
-
     if spec:
-        output = f"Bug since CSF version {spec}"
+        output = f"Bug since CSF v{spec}"
     else:
         output = f"Bug"
 
     badge = badgeCreate(
         icon = f"[:{icon}:]({href} '{output}')",
-        text = f"[{spec}]({version_href} '{output}')" if spec else "",
+        text = _version_text( spec, page, files, output ),
         type = "since"
     )
 
-    return f'<span class="{align_class}">{badge}</span>'
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str( href ) + clr.WHITE )
+
+    return _align_badge( badge, align )
 
 # #
 #   Badge › Version › Development
-#   
-#   Normal Badges:
-#       <!-- md:version dev- -->
-#       <!-- md:version dev-1.6.1 -->
-#       <!-- md:version development-1.6.1 -->
 # #
 
 def badgeVersionDev( text: str, page: Page, files: Files ):
-    spec    = re.sub(r"^(dev(elopment)?-)", "", text, flags=re.I)
-    path    = f"{PAGE_CHANGELOG}#{spec}"
+    """
+    Shows version badge; code icon, with optional ver number.
+    Requires type 'dev' or 'development' to be specified.
 
-    # #
-    #   Return badge
-    # #
+    Icon links to conventions page. Ver links to its header in 
+    changelog, shows a preview of it on hover.
+    
+    Old versions without a header show LEGACY_TOOLTIP on hover 
+    instead, and have no link.
 
-    icon    = "aetherx-axs-code"
-    href    = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
-    output  = ""
+    Dash '-' is optional if no version specified; 'dev' and 'dev-' 
+    are the same. Can also use a space ' ' instead of dash.
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    @args   version         (Optional) Version num; icon only if not specified
+            align           (Optional) left, l, right, r; (def: left)
+                                must be last
 
-    # #
-    #   Spec not empty
-    # #
+    @eg     <!-- md:version dev -->                 Icon: Code                  Tooltip: "Development Release"                  Special: Icon only, no text, left aligned
+            <!-- md:version dev right -->           Icon: Code                  Tooltip: "Development Release"                  Special: Icon only, right aligned
+            <!-- md:version dev-15.00 -->           Icon: Code                  Tooltip: "Requires dev version 15.00"           Special: Left aligned
+            <!-- md:version dev-15.00 right -->     Icon: Code                  Tooltip: "Requires dev version 15.00"           Special: Right aligned
+            <!-- md:version dev-15.00 r -->         Icon: Code                  Tooltip: "Requires dev version 15.00"           Special: Right aligned
+            <!-- md:version dev-11.00 -->           Icon: Code                  Tooltip: "Requires dev version 11.00"           Special: Legacy; no link
+            <!-- md:version development-15.00 -->   Icon: Code                  Tooltip: "Requires dev version 15.00"           Special: Same as dev-15.00
+    """
+
+    text, align = _split_align( text )
+    spec        = re.sub( VERSION_DEV, "", text, flags=re.I )
+
+    icon        = "aetherx-axs-code"
+    href        = _resolve_path( f"{PAGE_CONVENTIONS}#release-types", page, files )
+    output      = ""
+
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     if spec:
         output = f"Requires dev version {spec}"
     else:
         output = f"Development Release"
 
-    return badgeCreate(
+    badge = badgeCreate(
         icon = f"[:{icon}:]({href} '{output}' )",
-        text = f"[{spec}]({_resolve_path(path, page, files )})" if spec else "",
+        text = _version_text( spec, page, files ),
         type = "version"
     )
+
+    return _align_badge( badge, align )
 
 # #
 #   Badge › Default Value › Custom
@@ -670,7 +857,7 @@ def badgeDefaultCustom( text: str, page: Page, files: Files ):
     icon = "material-water"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#default", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Default value')",
@@ -691,7 +878,7 @@ def badgeDefaultNone( page: Page, files: Files ):
     icon = "material-water-outline"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#default", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Default value is empty')",
@@ -711,7 +898,7 @@ def badgeDefaultComputed( page: Page, files: Files ):
     icon = "material-water-check"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#default", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Default value is computed')",
@@ -730,34 +917,37 @@ def badgeDefaultComputed( page: Page, files: Files ):
 
 def badgeCommand(md_line: str, page: Page, files: Files):
     """
-    Creates a command badge from a markdown line. Supports optional width
-    if a number is provided outside of the backticks.
+    Create command badge from markdown line. Supports optional width
+    if a number is provided outside of backticks.
 
-    Example markdown:
-        <!-- md:command 80 `-d, --debug` -->
-        <!-- md:command `-d, --debug` 80 -->
+    @usage      <!-- md:command -->
+                <!-- md:command `csf --addport <protocol>:<port>` -->
+                <!-- md:command 80 `-d, --debug` -->
+                <!-- md:command 110 `-h,  --help` -->
+                <!-- md:command `-d, --debug` 80 -->
     """
 
-    code_match  = re.search(r"`([^`]*)`", md_line)
-    text        = code_match.group(1) if code_match else ""
-    code_span   = code_match.span() if code_match else (0, 0)
+    code_match  = re.search( r"`([^`]*)`", md_line )
+    text        = code_match.group( 1 ) if code_match else ""
+    code_span   = code_match.span( ) if code_match else ( 0, 0 )
+
     numbers = [
-        int(n.group())
-        for n in re.finditer(r"\b\d+\b", md_line)
-        if not (code_span[0] <= n.start() < code_span[1])
+        int( n.group( ) )
+        for n in re.finditer( r"\b\d+\b", md_line )
+        if not ( code_span[ 0 ] <= n.start( ) < code_span[ 1 ] )
     ]
 
     width   = numbers[0] if numbers else None
     icon    = "material-console-line"
     href    = _resolve_path(f"{PAGE_CONVENTIONS}#command", page, files)
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack()[0][3] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE)
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack()[0][3] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE)
 
     return badgeCreateWidth(
-        icon=f"[:{icon}:]({href} 'Terminal / Console Command')",
-        text=text,
-        type="command",
-        width=width
+        icon    = f"[:{icon}:]({href} 'Terminal / Console Command')",
+        text    = text,
+        type    = "command",
+        width   = width
     )
 
 # #
@@ -771,10 +961,10 @@ def badgeCommand(md_line: str, page: Page, files: Files):
 # #
 
 def badge3rdParty( text: str, page: Page, files: Files ):
-    icon = "material-package-variant"
-    href = _resolve_path( f"{PAGE_CONVENTIONS}#3rdparty", page, files )
+    icon    = "material-package-variant"
+    href    = _resolve_path( f"{PAGE_CONVENTIONS}#3rdparty", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Third-party utility')",
@@ -807,8 +997,8 @@ def badgeDocs( text: str, page: Page, files: Files ):
     # #
 
     if not href:
-        icon = "aetherx-axs-book-open"
-        href = _resolve_path( f"{PAGE_CONVENTIONS}#docs", page, files )
+        icon    = "aetherx-axs-book-open"
+        href    = _resolve_path( f"{PAGE_CONVENTIONS}#docs", page, files )
 
         return badgeCreate(
             icon = f"[:{icon}:]({href} 'View Docs')"
@@ -878,33 +1068,30 @@ def badgeSetting( type: str ):
 # #
 #   Badge › Color Palette
 #   
+#   Shows one colored box for each clr specified. Hovering a box shows the
+#   clr value in a tooltip.
+#   
+#   First arg is control type; everything after is the clr
+#   
 #   Normal Badges
+#       <!-- md:control color #FFFFFF -->
 #       <!-- md:control color #FFFFFF #121315 -->
 # #
 
 def badgeColorPalette( icon: str, text: str = "", type: str = "" ):
-    args        = type.split( " " )
 
-    bg1_clr     = "#000000"
-    bg2_clr     = "#000000"
-    bg1_dis     = "none"
-    bg2_dis     = "none"
-
-    if len( args ) > 1:
-        bg1_clr = args[ 1 ]
-        bg1_dis = "inline-block"
-
-    if len( args ) > 2:
-        bg2_clr = args[ 2 ]
-        bg2_dis = "inline-block"
-
+    clrs    = [ html.escape( clr ) for clr in type.split( )[ 1: ] ]
     classes = f"mdx-badge mdx-badge--{type}" if type else "mdx-badge"
+
     return "".join([
         f"<span class=\"{classes}\">",
         *([f"<span class=\"mdx-badge__icon\">{icon}</span>"] if icon else []),
         *([f"<span class=\"mdx-badge__text\">{text}</span>"] if text else []),
-        f"<span style=\"display: {bg1_dis};\" class=\"color-container\"><span class=\"color-box\" style=\"background-color:{bg1_clr};\">  </span></span>",
-        f"<span style=\"display: {bg2_dis};\" class=\"color-container\"><span class=\"color-box\" style=\"background-color:{bg2_clr};\">  </span></span></span>",
+        *([
+            f"<span class=\"color-container\"><span class=\"color-box\" style=\"background-color:{clr};\" title=\"{clr}\">  </span></span>"
+            for clr in clrs
+        ]),
+        f"</span>",
     ])
 
 # #
@@ -939,7 +1126,7 @@ def badgeFeature( text: str, page: Page, files: Files ):
     icon    = "material-toggle-switch"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#feature", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Optional feature')",
@@ -960,7 +1147,7 @@ def badgePlugin( text: str, page: Page, files: Files ):
     icon    = "material-floppy"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#plugin", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Plugin')",
@@ -979,7 +1166,7 @@ def badgeMarkdown( text: str, page: Page, files: Files ):
     icon    = "material-language-markdown"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#markdown-extension", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Markdown extension')",
@@ -994,11 +1181,11 @@ def badgeMarkdown( text: str, page: Page, files: Files ):
 #       <!-- md:argument [admonition][Admonition] -->
 # #
 
-def badgeArgument( text: str, page: Page, files: Files ):
+def badgeArg( text: str, page: Page, files: Files ):
     icon    = "aetherx-axs-head-side-gear"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#argument", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Command argument')",
@@ -1026,18 +1213,17 @@ def badgeFileBaseView( text: str, page: Page, files: Files ):
     #   Prevent empty `` ticks by only showing extension badge when ext is non-empty
     # #
 
-    ext_badge = ""
-
+    badge_ext = ""
     return badgeCreate(
-        icon=f"[:{icon}:]({href} 'View'){{: target=\"_blank\" }}",
-        text=ext_badge,
-        type="files-view"
+        icon = f"[:{icon}:]({href} 'View'){{: target=\"_blank\" }}",
+        text = badge_ext,
+        type = "files-view"
     )
 
 # #
 #   Badge › Button:(Download File)
 #   
-#   Shows a single download file button.
+#   Show single download file button.
 #   
 #   @arg    href                URL / path for user to view file
 #   
@@ -1047,51 +1233,52 @@ def badgeFileBaseView( text: str, page: Page, files: Files ):
 
 def badgeFileBaseDL( text: str, page: Page, files: Files ):
     href            = text
-    basename, ext   = os.path.splitext(text)
+    basename, ext   = os.path.splitext( text )
     icon            = "material-folder-download"
 
     # #
     #   Prevent empty `` ticks by only showing extension badge when ext is non-empty
     # #
 
-    ext_badge = ""
+    badge_ext = ""
     if ext:
-        ext_badge = f"[{ext}]({href}){{: target=\"_blank\" }}"
+        badge_ext = f"[{ext}]({href}){{: target=\"_blank\" }}"
 
     return badgeCreate(
-        icon=f"[:{icon}:]({href} 'Download'){{: target=\"_blank\" }}",
-        text=ext_badge,
-        type="files-download"
+        icon = f"[:{icon}:]({href} 'Download'){{: target=\"_blank\" }}",
+        text = badge_ext,
+        type = "files-download"
     )
 
 # #
 #   Badge › Button:Source Code
 #   
-#   Shows a single link to a github repo file
+#   Show single link to a github repo file
 #   
 #   @arg    href                URL / path for user to view file
 # #
 
-def badgeFileBaseSource(text: str, page: Page, files: Files):
+def badgeFileBaseSource( text: str, page: Page, files: Files ):
     """
     Shows a badge linking to a GitHub repo file,
     displaying the full filename instead of just the extension.
     """
-    href = text
-    filename = os.path.basename(text)   # <-- gets 'csget.pl' from full URL/path
-    icon = "aetherx-axb-github-alt"
+    href        = text
+    filename    = os.path.basename( text )          # <-- gets 'csget.pl' from full URL/path
+    icon        = "aetherx-axb-github-alt"
 
     # #
     #   Only show a badge if filename exists
     # #
+
     file_badge = ""
     if filename:
         file_badge = f"[{filename}]({href}){{: target=\"_blank\" }}"
 
     return badgeCreate(
-        icon=f"[:{icon}:]({href} 'View Source Code'){{: target=\"_blank\" }}",
-        text=file_badge,
-        type="files-sourcecode"
+        icon = f"[:{icon}:]({href} 'View Source Code'){{: target=\"_blank\" }}",
+        text = file_badge,
+        type = "files-sourcecode"
     )
 
 # #
@@ -1109,8 +1296,8 @@ def badgeFileBaseSource(text: str, page: Page, files: Files):
 #       badgeFileBaseDL
 #   
 #   @arg    filenameView        URL / path for user to view file
-#   @arg    filenameDownload    URL / path for user to download file
-#   @arg    alignment           Which direction to align buttons in (left, right)
+#           filenameDownload    URL / path for user to download file
+#            alignment          Which direction to align buttons in (left, right)
 #   
 #   Badges:
 #       <!-- md:fileViewDLExt https://example.com/file.txt https://example.com/fileabc.txt left -->
@@ -1122,19 +1309,10 @@ def badgeFileViewDLExt( text: str, page: Page, files: Files ):
     #   Parse arguments: "filenameView filenameDownload [alignment]"
     # #
 
-    parts               = text.strip().split()
+    text, align         = _split_align( text, "" )
+    parts               = text.split( )
     filenameView        = parts[0] if len(parts) > 0 else ""
     filenameDownload    = parts[1] if len(parts) > 1 else ""
-    align_arg           = parts[2].lower() if len(parts) > 2 else "right"
-
-    # #
-    #   Normalize alignment argument
-    # #
-
-    if align_arg in ("l", "left"):
-        align_class = "mdx-badge--files-group-left"
-    else:
-        align_class = "mdx-badge--files-group-right"
 
     # #
     #   No filenameView → show generic file icon badge
@@ -1143,16 +1321,18 @@ def badgeFileViewDLExt( text: str, page: Page, files: Files ):
     if not filenameView:
         icon = "material-file"
         href = _resolve_path(f"{PAGE_CONVENTIONS}#file", page, files)
-        return badgeCreate(
+        badge = badgeCreate(
             icon=f"[:{icon}:]({href} 'File reference')"
         )
+
+        return _align_badge( badge, align )
 
     # #
     #   Normal (view + download) badges
     # #
 
     return (
-        f'<span class="mdx-badge {align_class}">'
+        f'<span class="mdx-badge mdx-badge--files-group-{align or "right"}">'
         f'{badgeFileBaseView( filenameView, page, files )}'
         f'{badgeFileBaseDL( filenameDownload, page, files )}'
         f'</span>'
@@ -1177,25 +1357,16 @@ def badgeFileDLExt( text: str, page: Page, files: Files ):
     #   Parse arguments: "filenameDownload [alignment]"
     # #
 
-    parts               = text.strip().split()
+    text, align         = _split_align( text, "right" )
+    parts               = text.split( )
     filenameDownload    = parts[0] if len(parts) > 0 else ""
-    align_arg           = parts[1].lower() if len(parts) > 1 else "right"
-
-    # #
-    #   Normalize alignment argument
-    # #
-
-    if align_arg in ("l", "left"):
-        align_class = "mdx-badge--files-group-left"
-    else:
-        align_class = "mdx-badge--files-group-right"
 
     # #
     #   Otherwise, return both badges inside chosen-alignment container
     # #
 
     return (
-        f'<span class="mdx-badge {align_class}">'
+        f'<span class="mdx-badge mdx-badge--files-group-{align}">'
         f'{badgeFileBaseDL(filenameDownload, page, files)}'
         f'</span>'
     )
@@ -1219,25 +1390,16 @@ def badgeFileSourceCode( text: str, page: Page, files: Files ):
     #   Parse arguments: "filenameDownload [alignment]"
     # #
 
-    parts               = text.strip().split()
+    text, align         = _split_align( text, "left" )
+    parts               = text.split( )
     filenameDownload    = parts[0] if len(parts) > 0 else ""
-    align_arg           = parts[1].lower() if len(parts) > 1 else "left"
-
-    # #
-    #   Normalize alignment argument
-    # #
-
-    if align_arg in ("l", "left"):
-        align_class = "mdx-badge--files-group-left"
-    else:
-        align_class = "mdx-badge--files-group-right"
 
     # #
     #   Otherwise, return both badges inside chosen-alignment container
     # #
 
     return (
-        f'<span class="mdx-badge {align_class}">'
+        f'<span class="mdx-badge mdx-badge--files-group-{align}">'
         f'{badgeFileBaseSource(filenameDownload, page, files)}'
         f'</span>'
     )
@@ -1258,25 +1420,16 @@ def badgeFileView( text: str, page: Page, files: Files ):
     #   Parse arguments: "filenameView [alignment]"
     # #
 
-    parts           = text.strip().split()
-    filenameView    = parts[0] if len(parts) > 0 else ""
-    align_arg       = parts[1].lower() if len(parts) > 1 else "right"
-
-    # #
-    #   Normalize alignment argument
-    # #
-
-    if align_arg in ("l", "left"):
-        align_class = "mdx-badge--files-group-left"
-    else:
-        align_class = "mdx-badge--files-group-right"
+    text, align     = _split_align( text, "right" )
+    parts           = text.split( )
+    filenameView    = parts[ 0 ] if len( parts ) > 0 else ""
 
     # #
     #   Otherwise, return both badges inside chosen-alignment container
     # #
 
     return (
-        f'<span class="mdx-badge {align_class}">'
+        f'<span class="mdx-badge mdx-badge--files-group-{align}">'
         f'{badgeFileBaseView(filenameView, page, files)}'
         f'</span>'
     )
@@ -1301,13 +1454,13 @@ def badgeFileRequires( text: str, page: Page, files: Files ):
     tooltip     = "This feature requires the file <pre>" + text + "</pre>"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#requires", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +
           inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' +
           clr.GREY + str(href) + clr.WHITE + ' Text: ' + clr.GREY + text + ' Tooltip: ' + clr.GREY + tooltip + ' Icon: ' + clr.GREY + icon)
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} '{tooltip}')",
-        text=text,
+        text = text,
         type = "file-required"
     )
 
@@ -1331,9 +1484,9 @@ def badgeFileSource( text: str, page: Page, files: Files ):
     tooltip     = "This file or feature can be found at: <pre>" + text + "</pre>"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#source", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +
           inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' +
-          clr.GREY + str(href) + clr.WHITE)
+          clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} '{tooltip}')",
@@ -1356,10 +1509,10 @@ def badgeFlagDefault( page: Page, files: Files ):
     icon        = "material-flag"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#setting", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
-        icon = f"[:{icon}:]({href} 'Configurable Setting')",
+        icon = f"[:{icon}:]({href} 'Important')",
         type = "flag-default"
     )
 
@@ -1379,7 +1532,7 @@ def badgeFlagMetadata( page: Page, files: Files ):
     icon        = "material-list-box-outline"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#metadata", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Metadata property')",
@@ -1401,10 +1554,10 @@ def badgeFlagDangerous( page: Page, files: Files ):
     icon    = "aetherx-axd-skull-crossbones"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#dangerous", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
-        icon = f"[:{icon}:]({href} 'This setting is dangerous to change')",
+        icon = f"[:{icon}:]({href} 'This is dangerous to change')",
         type = "dangerous"
     )
 
@@ -1423,7 +1576,7 @@ def badgeFlagRequired( page: Page, files: Files ):
     icon    = "material-alert"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#required", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Required value')",
@@ -1445,7 +1598,7 @@ def badgeFlagCustomization( page: Page, files: Files ):
     icon = "material-brush-variant"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#customization", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Customization')",
@@ -1467,7 +1620,7 @@ def badgeFlagExperimental( page: Page, files: Files ):
     icon = "material-flask-outline"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#experimental", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Experimental')",
@@ -1490,7 +1643,7 @@ def badgeFlagMultiInstances( page: Page, files: Files ):
     icon = "material-inbox-multiple"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#multiple-instances", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Multiple instances')",
@@ -1512,7 +1665,7 @@ def badgeFlagSetting( page: Page, files: Files ):
     icon = "material-cog"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#setting", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Configurable Setting')",
@@ -1530,7 +1683,7 @@ def newControlTextbox( page: Page, files: Files ):
     icon = "aetherx-axs-input-text"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Textbox')"
@@ -1549,7 +1702,7 @@ def newControlToggle( page: Page, files: Files ):
     icon = "aetherx-axs-toggle-large-on"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Toggle Switch')"
@@ -1559,7 +1712,7 @@ def newControlToggleOn( page: Page, files: Files ):
     icon = "aetherx-axd-toggle-on"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Toggle: Enabled')"
@@ -1569,7 +1722,7 @@ def newControlToggleOff( page: Page, files: Files ):
     icon = "aetherx-axd-toggle-off"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Toggle: Disabled')"
@@ -1586,7 +1739,7 @@ def newControlDropdown( page: Page, files: Files ):
     icon = "aetherx-axs-square-caret-down"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Dropdown')"
@@ -1603,7 +1756,7 @@ def newControlButton( page: Page, files: Files ):
     icon = "material-button-pointer"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Button')"
@@ -1620,7 +1773,7 @@ def newControlSlider( page: Page, files: Files ):
     icon = "aetherx-axd-sliders-simple"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Slider')"
@@ -1637,7 +1790,7 @@ def newControlColor( text: str, page: Page, files: Files ):
     icon = "aetherx-axs-palette"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeColorPalette(
         icon = f"[:{icon}:]({href} 'Type: Color Wheel')",
@@ -1655,10 +1808,10 @@ def newControlEnvVar( page: Page, files: Files ):
     icon = "aetherx-axd-puzzle-piece"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
-        icon = f"[:{icon}:]({href} 'Type: Environment Variable')",
+        icon = f"[:{icon}:]({href} 'Type: Environment Var')",
         type = "env"
     )
 
@@ -1673,7 +1826,7 @@ def newControlVolume( page: Page, files: Files ):
     icon = "aetherx-axd-volume"
     href = _resolve_path( f"{PAGE_CONVENTIONS}#controls", page, files )
 
-    print(clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
+    print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW + inspect.stack( )[ 0 ][ 3 ] + clr.WHITE + ' for page ' + clr.GREY + str(href) + clr.WHITE )
 
     return badgeCreate(
         icon = f"[:{icon}:]({href} 'Type: Mountable Volume')",
@@ -1686,6 +1839,7 @@ def newControlVolume( page: Page, files: Files ):
 
 def badgeCreate( icon: str, text: str = "", type: str = "" ):
     classes = f"mdx-badge mdx-badge--{type}" if type else "mdx-badge"
+
     return "".join([
         f"<span class=\"{classes}\">",
         *([f"<span class=\"mdx-badge__icon\">{icon}</span>"] if icon else []),
@@ -1697,25 +1851,24 @@ def badgeCreate( icon: str, text: str = "", type: str = "" ):
 #   Badge › Create With Width
 # #
 
-def badgeCreateWidth(icon: str, text: str = "", type: str = "", width: int | None = None):
+def badgeCreateWidth( icon: str, text: str = "", type: str = "", width: int | None = None ):
     """
-    Create an HTML badge with custom width. Used for console commands that can go in markdown
-    tables and look bad at different widths.
+    Create html badge using defined custom width. Used for console
+    cmds via func badgeCommand; can go in markdown tables and look bad
+    at different widths.
 
     <!-- md:command 100 `-d,  --debug` -->
 
-    @param icon  str       Icon HTML/text
-    @param text  str       Badge text
-    @param type  str       Badge type (adds mdx-badge--type class)
-    @param width int|None  Optional fixed width for badge (inline CSS)
-    @return      str       HTML badge
+    @param  icon    str         Icon HTML/text
+            text    str         Badge text
+            type    str         Badge type (adds mdx-badge--type class)
+            width   int|None    Optional fixed width for badge (inline CSS)
+    @return         str         HTML badge
     """
 
     classes         = f"mdx-badge mdx-badge--{type}" if type else "mdx-badge"
     text_style      = f' style="width:{width}px !important; display:inline-block; text-align:center; padding-top:2px; padding-bottom:2px;"' if width else ""
-
-    # Escape HTML special characters in text
-    escaped_text = html.escape(text)
+    escaped_text    = html.escape( text )
 
     return "".join([
         f"<span class=\"{classes}\">",

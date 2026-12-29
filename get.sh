@@ -27,12 +27,15 @@
 
 # #
 #   @usage      bash <(curl -fsSL https://get.configserver.dev)
+#               bash <(wget -qO- https://get.configserver.dev)
 #               curl -fsSL https://get.configserver.dev | sudo sh
 #               wget -qO- https://get.configserver.dev | sudo sh
 #
 #               With opts:
 #                   bash <(curl -fsSL https://get.configserver.dev) --dryrun
+#                   bash <(wget -qO- https://get.configserver.dev) --dryrun
 #                   curl -fsSL https://get.configserver.dev | sudo sh -s -- --dryrun
+#                   wget -qO- https://get.configserver.dev | sudo sh -s -- --dryrun
 #   
 #               Run 'sudo sh get.sh --help' for full examples
 # #
@@ -111,8 +114,8 @@ main( )
     #   Define › General
     #   
     #   Urls can be overwritten using:
-    #       CSF_URL_DL=https://mirror.example.com sh get.sh
-    #       CSF_URL_GET=https://get.mirror.example.com sh get.sh
+    #       CSF_DL_URL=https://mirror.example.com sh get.sh
+    #       CSF_GET_URL=https://get.mirror.example.com sh get.sh
     #   
     #   @usage      sh get.sh                                               # use https://download.configserver.dev
     #               CSF_DL_URL=https://mirror.example.com sh get.sh         # use https://mirror.example.com

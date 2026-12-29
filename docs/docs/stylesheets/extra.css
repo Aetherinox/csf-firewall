@@ -132,19 +132,6 @@
     }
 
     /*
-        Badge icons (if using fontawesome .js file instead of .css
-    */
-
-    .mdx-badge__icon .svg-inline--ax.ax-file 
-    {
-        width: 14px !important;
-        height: 14px !important;
-        display: inline-block;
-        vertical-align: middle;
-        fill: currentColor;
-    }
-
-    /*
         Navigation > Tabs
     */
 
@@ -404,11 +391,12 @@
     .md-typeset .tabbed-set
     {
         border-radius: .1rem;
+        border: .05rem solid #E5E5E5;
         display: flex;
         flex-flow: column wrap;
         margin: 1em 0;
         position: relative;
-        box-shadow: 0px 0px 20px 1px #0000003b
+        box-shadow: 0px 0px 20px 1px #FFFFFF
     }
 
     .md-typeset .tabbed-content 
@@ -466,7 +454,7 @@
     .md-typeset table:not([class])
     {
         background-color: var(--md-default-bg-color);
-        border: .05rem solid var(--md-typeset-table-color);
+        border: .05rem solid #E5E5E5;
         border-radius: .1rem;
         display: inline-block;
         font-size: .64rem;
@@ -669,45 +657,13 @@
     }
 
     /*
-        Badge > H3
-
-        These are for badges that show in h3 headers
-    */
-
-    h3 .mdx-badge__icon
-    {
-        margin-inline-end: 5px;
-    }
-
-    h3 .mdx-badge svg
-    {
-        padding-left: 0px;
-    }
-
-    /*
         Badges > Right Box
     */
-
-    .md-typeset .mdx-badge__text
-    {
-        font-size: 0.80em !important;
-    }
-    
-    .md-typeset .mdx-badge__icon
-    {
-        font-size: 0.80em !important;
-    }
 
     .mdx-badge__text
     {
         background-color: #4d4d4d;
         color: #FFF;
-    }
-
-    .md-typeset .mdx-badge__text
-    {
-        box-shadow: none;;
-        padding: .2rem .3rem;
     }
 
     .mdx-badge .mdx-badge__text a
@@ -718,21 +674,6 @@
     .mdx-badge .mdx-badge__text a:hover
     {
         color: #FFF !important;
-    }
-
-    /*
-        Badge border
-    */
-
-    [dir="ltr"] .md-typeset .mdx-badge__icon 
-    {
-        border-bottom-left-radius: .1rem;
-        border-right: 1px solid #202020;
-    }
-
-    h3 .mdx-badge__icon 
-    {
-
     }
 
     /*
@@ -750,31 +691,6 @@
         color: #FFF;
     }
     
-    dl .mdx-badge__icon
-    {
-
-    }
-    
-    dl .mdx-badge__icon svg
-    {
-        padding-bottom: 0px;
-        font-size: 12px;
-        margin-top: -1px;
-        margin-left: -1px;
-    }
-
-    dl .mdx-badge .mdx-badge__icon
-    {
-        padding-left: 6px;
-        padding-right: 6px;
-    }
-
-    .mdx-badge__icon:not(h3 .mdx-badge__icon)
-    {
-        padding-left: 6px;
-        padding-right: 6px;
-    }
-
     /*
         Badge > Remove Underline from attr icons
     */
@@ -803,11 +719,6 @@
     .mdx-badge .mdx-badge__icon
     {
         background-color: var(--md-badge-bg-color--transparent);
-    }
-
-    .mdx-badge--command .mdx-badge__text
-    {
- 
     }
 
     /*
@@ -851,21 +762,6 @@
         display: inline-flex;
         justify-content: flex-start;
         gap: 0.35em;
-    }
-
-    /*
-        File Preview > Right Align > Files View
-            add padding to the right of the file view icon
-    */
-
-    .mdx-badge--files-group-right .mdx-badge.mdx-badge--files-view
-    {
-        padding-right: 5px;
-    }
-
-    .mdx-badge.mdx-badge--files-download .mdx-badge__icon
-    {
-        padding-right: 7px !important;
     }
 
     /*
@@ -958,7 +854,6 @@
     code:not(.md-code__content):not(pre code):not(.mdx-badge code)
     {
         color: #1b6db1 !important;
-        white-space: pre;
     }
 
     .highlight .hll
@@ -1024,6 +919,11 @@
         line-height: 1.5;
         margin: 1.6em 0 .8em;
         color: #ff0864;
+    }
+
+    .md-typeset h3 small
+    {
+        color: #b1b1b1;
     }
 
     .md-typeset h3 svg
@@ -1655,19 +1555,6 @@
     }
 
     /*
-        Badge icons (if using fontawesome .js file instead of .css
-    */
-
-    .mdx-badge__icon .svg-inline--ax.ax-file 
-    {
-        width: 14px !important;
-        height: 14px !important;
-        display: inline-block;
-        vertical-align: middle;
-        fill: currentColor;
-    }
-
-    /*
         Navigation > Tabs
     */
 
@@ -1871,6 +1758,7 @@
     .md-typeset .tabbed-set
     {
         border-radius: .1rem;
+        border: .05rem solid #ffffff2a;
         display: flex;
         flex-flow: column wrap;
         margin: 1em 0;
@@ -1933,7 +1821,8 @@
     .md-typeset table:not([class])
     {
         background-color: var(--md-default-bg-color);
-        border: .05rem solid var(--md-typeset-table-color);
+        border: .05rem solid #ffffff2a;
+        box-shadow: 0px 0px 20px 0px #00000038;
         border-radius: .1rem;
         display: inline-block;
         font-size: .64rem;
@@ -1956,7 +1845,7 @@
 
     .md-typeset table:not([class]) tr:nth-child(even) td
     {
-        background-color: #1a1c26;
+        background-color: #252525;
     }
 
     /* 
@@ -1965,7 +1854,7 @@
 
     .md-typeset table:not([class]) tr:nth-child(odd) td
     {
-        background-color: #21232f;
+        background-color: #2e2e2e;
     }
 
     /*
@@ -2160,45 +2049,13 @@
     }
 
     /*
-        Badge > H3
-
-        These are for badges that show in h3 headers
-    */
-
-    h3 .mdx-badge__icon
-    {
-        margin-inline-end: 5px;
-    }
-
-    h3 .mdx-badge svg
-    {
-        padding-left: 0px;
-    }
-
-    /*
         Badges > Right Box
     */
-
-    .md-typeset .mdx-badge__text
-    {
-        font-size: 0.80em !important;
-    }
-    
-    .md-typeset .mdx-badge__icon
-    {
-        font-size: 0.80em !important;
-    }
 
     .mdx-badge__text
     {
         background-color: #3f4faa;
         color: #FFF;
-    }
-
-    .md-typeset .mdx-badge__text
-    {
-        box-shadow: none;;
-        padding: .2rem .3rem;
     }
 
     .mdx-badge .mdx-badge__text a
@@ -2209,21 +2066,6 @@
     .mdx-badge .mdx-badge__text a:hover
     {
         color: #FFF !important;
-    }
-
-    /*
-        Badge border
-    */
-
-    [dir="ltr"] .md-typeset .mdx-badge__icon 
-    {
-        border-bottom-left-radius: .1rem;
-        border-right: 1px solid #202020;
-    }
-
-    h3 .mdx-badge__icon 
-    {
-
     }
 
     /*
@@ -2239,31 +2081,6 @@
     {
         background-color: inherit;
         color: #FFF;
-    }
-
-    dl .mdx-badge__icon
-    {
-
-    }
-    
-    dl .mdx-badge__icon svg
-    {
-        padding-bottom: 0px;
-        font-size: 12px;
-        margin-top: -1px;
-        margin-left: -1px;
-    }
-
-    dl .mdx-badge .mdx-badge__icon
-    {
-        padding-left: 6px;
-        padding-right: 6px;
-    }
-
-    .mdx-badge__icon:not(h3 .mdx-badge__icon)
-    {
-        padding-left: 6px;
-        padding-right: 6px;
     }
 
     /*
@@ -2294,11 +2111,6 @@
     .mdx-badge .mdx-badge__icon
     {
         background-color: var(--md-badge-bg-color--transparent);
-    }
-
-    .mdx-badge--command .mdx-badge__text
-    {
-
     }
 
     /*
@@ -2342,21 +2154,6 @@
         display: inline-flex;
         justify-content: flex-start;
         gap: 0.35em;
-    }
-
-    /*
-        File Preview > Right Align > Files View
-            add padding to the right of the file view icon
-    */
-
-    .mdx-badge--files-group-right .mdx-badge.mdx-badge--files-view
-    {
-        padding-right: 5px;
-    }
-
-    .mdx-badge.mdx-badge--files-download .mdx-badge__icon
-    {
-        padding-right: 7px !important;
     }
 
     /*
@@ -2410,7 +2207,7 @@
 
     .md-typeset code
     {
-        background-color: #2b2b2b;
+        background-color: #161616;
         border: none;
         border: 1px solid rgb(54, 54, 54);
         border-radius: 4px;
@@ -2491,6 +2288,11 @@
         line-height: 1.5;
         margin: 1.6em 0 .8em;
         color: #ec336f;
+    }
+
+    .md-typeset h3 small
+    {
+        color: #b1b1b1;
     }
 
     .md-typeset h3 svg
@@ -2590,7 +2392,6 @@
     code:not(.md-code__content):not(pre code):not(.mdx-badge code)
     {
         color: #fbaa0f !important;
-        white-space: pre;
     }
     
     /*
@@ -3322,41 +3123,149 @@
     list-style: revert;
 }
 
-& .md-typeset h4 .mdx-badge__icon
-{
-    /* background-color: transparent !important; */
-}
-
-/* Apply styles only inside badges */
-.md-typeset .mdx-badge .twemoji 
-{
-    --md-icon-size: 1.130em;
-    display: inline-flex;
-    height: var(--md-icon-size);
-}
-
-.md-typeset h3 .mdx-badge .twemoji
-{
-    vertical-align: middle;
-    display: inline-flex;
-}
-
 /*
-    Version Bug Badge
+    Badges > Size & Alignment
+
+    These badges have been a thorn in my side for ages. This attempts
+    to finally fix the appearance.
+
+    Only place that sets the size, spacing, alignment of badges. All
+    is relative to the text that the badge sits in.
+
+    --mdx-badge-size    w + h of square (set twice below; keep both the same)
+    --mdx-badge-icon    w + h of icon inside of square
+
+    DO NOT MESS WITH FONT-SIZE, PADDING, OR MARGIN. ONLY THE COLORS. 
+    Screwing with those will make it go spastic again.
+
+    @note       span needs to outrank font-size: 0.85em
 */
 
-.md-typeset .mdx-badge
+.md-typeset span.mdx-badge
 {
-    font-size: unset !important;
+    --mdx-badge-size: 1.7em;
+    --mdx-badge-icon: 1.15em;
+
+    display: inline-flex;
+    align-items: stretch;                   /* icon + text always share same height */
+    height: var(--mdx-badge-size);
+    position: relative;
+    top: -0.09em;                           /* center on capital letters */
+    font-size: inherit;
+    line-height: var(--mdx-badge-size);
+    vertical-align: middle;
     overflow-wrap: normal;
     white-space: nowrap;
     word-break: normal;
 }
 
-.mdx-badge--since .mdx-badge__icon
+/*
+    Badge Width
+
+    Whole pixels only, or browser might draw one side 1px longer than the other.
+    The same damn issue I've had for months.
+*/
+
+@supports ( width: round( 1.7em, 1px ) )
 {
-    font-size: 0.80em !important;
+    .md-typeset span.mdx-badge
+    {
+        --mdx-badge-size: round( 1.7em, 1px );
+    }
 }
+
+/*
+    Badge Bg Square
+*/
+
+.md-typeset .mdx-badge .mdx-badge__icon
+{
+    display: flex;
+    flex: none;
+    width: var(--mdx-badge-size);
+    height: var(--mdx-badge-size);
+    padding: 0;
+    font-size: inherit;
+}
+
+/*
+    Badge Icon; link fills square so that all the button is clickable
+*/
+
+.md-typeset .mdx-badge .mdx-badge__icon > a,
+.md-typeset .mdx-badge .mdx-badge__icon .twemoji
+{
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    margin: 0;
+}
+
+.md-typeset .mdx-badge .mdx-badge__icon svg
+{
+    display: block;
+    flex: none;
+    width: var(--mdx-badge-icon);
+    height: var(--mdx-badge-icon);
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;                     /* ignore fixed size of `h3 svg` and `h4 svg` */
+}
+
+/*
+    Text box to right of badge square; keep same height
+
+    Attempts to fix badges always being a thorn in my side.
+*/
+
+.md-typeset .mdx-badge .mdx-badge__text
+{
+    padding-block: 0 !important;            /* override inline style from md:command <width> */
+    padding-inline: 0.45em;
+    border-inline-start: 1px solid #202020;
+    box-shadow: none;
+    font-size: 0.8em;
+}
+
+/*
+    Color swatches (md:control color #xxxxxx)
+*/
+
+.md-typeset .mdx-badge .color-container
+{
+    margin-block: 0;
+}
+
+.md-typeset .mdx-badge .color-box
+{
+    width: var(--mdx-badge-size);
+    height: var(--mdx-badge-size);
+}
+
+/*
+    Gap between badge and header text
+*/
+
+.md-typeset :is(h1, h2, h3, h4, h5, h6) > .mdx-badge
+{
+    margin-inline-end: 0.25em;
+}
+
+/*
+    Badges grouped inside another badge (view + download)
+*/
+
+.md-typeset .mdx-badge .mdx-badge
+{
+    top: 0;
+}
+
+/*
+    Version Bug Badge
+*/
 
 .mdx-badge--since .mdx-badge__text
 {
@@ -3373,7 +3282,51 @@
   background-color: #3A3A3A !important;
 }
 
-/* Reset to default inside tooltips (optional safety) */
+/*
+    Badges > Legacy Versions
+*/
+
+.md-typeset .mdx-badge__text > span[tabindex]
+{
+    cursor: pointer;
+}
+
+/*
+    Tooltips > Width
+
+    Max width of abbrev + badge tooltips
+*/
+
+.md-tooltip2[role="tooltip"] > .md-tooltip2__inner
+{
+    max-width: min(100vw - 1.6rem, 32em);
+}
+
+/*
+    Tooltips > Dark Theme
+*/
+
+[data-md-color-scheme="main"] .md-tooltip2[role="tooltip"] > .md-tooltip2__inner
+{
+    background-color: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.143);
+    font-size: 10pt;
+    border-radius: 4px;
+}
+
+/*
+    Tooltips > Bold Text
+*/
+
+.md-tooltip2[role="tooltip"] > .md-tooltip2__inner:has(strong)
+{
+    font-weight: 400;
+}
+
+/*
+    Reset default inside tooltips
+*/
+
 .md-typeset .md-tooltip__inner .twemoji 
 {
     vertical-align: top;
@@ -3399,8 +3352,8 @@
 
 /*
     Annotations > Code Block
-        This is the overall style of a comment / annotation within a code
-        block.
+
+    Overall style of a comment / annotation within a code block.
 */
 
 .md-tooltip__inner
@@ -3790,14 +3743,44 @@ p > a.btn-aln-center-inline
         makes icon slightly larger
 */
 
+.tabbed-labels > labels
+{
+    color: #000;
+}
+
+.md-typeset .tabbed-labels > label
+{
+    padding: 0;
+    font-weight: 400;
+    font-size: 10pt;
+}
+
+.md-typeset .tabbed-labels--linked > label > a
+{
+    display: block;
+    padding: .48125em 1.25em .625em;
+}
+
 .tabbed-labels span.twemoji
 {
-    --md-icon-size: 1.425em;
+    --md-icon-size: 1.125em;
     display: inline-flex;
     height: var(--md-icon-size);
-    vertical-align: top;
+    vertical-align: center !important;
     padding-right: 5px;
     margin-left: -4px;
+}
+
+.tabbed-labels span.twemoji svg
+{
+    fill: #ffe300;
+    color: #ffe300;
+}
+
+.tabbed-labels span.twemoji svg:hover
+{
+    fill: #FFF;
+    color: #FFF;
 }
 
 /*
@@ -3809,20 +3792,16 @@ p > a.btn-aln-center-inline
     background-color: #161618;
 }
 
-
 /*
-    Badge > Header Padding
-    if a badge is used in a header, add padding between the badge and text
+    Inline code block
 */
 
-/*
-
-:is(h1, h2, h3, h4, h5, h6) .mdx-badge__icon
+code:not(.md-code__content):not(pre code):not(.mdx-badge code)
 {
-    margin-inline-end: 6px;
+    white-space: pre;
+    padding-left: 5px;
+    padding-right: 5px;
 }
-
-*/
 
 /*
     Forces subfolders back to their original position
@@ -3965,58 +3944,6 @@ p > a.btn-aln-center-inline
     --md-accent-fg-color: #fff;
     --md-accent-fg-color--transparent: #ffffff1a;
     color: #c9c9c9;
-    font-size: 8pt !important;
-}
-
-/*
-    Badge > Header Positioning
-    This is mainly for the conventions page
-*/
-
-h2:has(.mdx-badge) > .mdx-badge > span
-{
-    padding-bottom: 2px;
-}
-
-h2:has(.mdx-badge) > .mdx-badge svg
-{
-    margin-bottom: 2px;
-}
-
-/*
-    Reposition badge icons in header
-*/
-
-:is(h1, h2, h3, h4, h5, h6) .mdx-badge__icon svg
-{
-    padding-right: 1px;
-}
-
-.md-typeset dd .mdx-badge .twemoji
-{
-    margin-top: 2px;
-    margin-left: 0px;
-}
-
-.md-typeset .mdx-badge .twemoji
-{
-    margin-top: 1px;
-    margin-left: -1px;
-}
-
-.md-typeset .mdx-badge a[title^="Requires"] svg, .md-typeset .mdx-badge a[title^="Default"] svg
-{
-
-}
-
-.md-typeset .mdx-badge a[title^="Type"] svg
-{
-
-}
-
-.mdx-badge__text a
-{
-    padding-top: 2px;
 }
 
 small
@@ -5206,6 +5133,17 @@ figure img
 }
 
 /*
+    Table outter area
+*/
+
+.md-typeset__scrollwrap
+{
+    margin: 1em -.8rem;
+    overflow-x: visible;
+    touch-action: auto;
+}
+
+/*
     Nacigation Cards
 */
 
@@ -5271,6 +5209,8 @@ details > summary ~ .tabbed-set
     padding-left: 1.3em;
     padding-right: 1.3em;
 }
+
+.md-typeset .color-box { cursor: pointer; }
 
 .md-typeset .admonition, .md-typeset details
 {

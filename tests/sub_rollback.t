@@ -39,6 +39,32 @@
 #       Run the USAGE commands below from the root of the git repo.
 #   
 #   
+#   ENV VARS:
+#       CSF_SOURCE
+#           Test csf.pl from the git repo; OR the one installed on the server.
+#               source          ./src/csf.pl (default)
+#               installed       /usr/sbin/csf
+#           Eg:     sudo env CSF_SOURCE=installed prove tests/sub_rollback.t
+#   
+#       CSF_CSF
+#           Test a csf.pl that is somewhere else (eg: old version) or a copy
+#           being worked on elsewhere.
+#           Eg:     sudo env CSF_CSF=/tmp/csf.pl prove tests/sub_rollback.t
+#   
+#       CSF_ROLLBACK_STEP
+#           Tests break one iptables cmd each restart, and verify if the admin
+#           could still connect to the server. This picks which cmds to break.
+#               1               Break the most cmds     (slow; 262 tests)
+#               3               Break fewer cmds        (def; 186 tests)
+#           Eg:     sudo env CSF_ROLLBACK_STEP=1 prove tests/sub_rollback.t
+#   
+#       CSF_ROLLBACK_NOSKIP
+#           What to do if the tests can't run (eg: ran without root)
+#               1               Fail
+#               not set         Skip (default)
+#           Eg:     sudo env CSF_ROLLBACK_NOSKIP=1 prove tests/sub_rollback.t
+#   
+#   
 #   USAGE:
 #       -   Check test for syntax errors:
 #               sudo perl -I. -c tests/sub_rollback.t
@@ -50,10 +76,11 @@
 #       -   Run test suite (fail/errors only):
 #               sudo env CSF_SOURCE=source CSF_ROLLBACK_NOSKIP=1 prove tests/sub_rollback.t
 #   
-#       -   Make every step of a restart fail; not every 3rd (slow):
+#       -   Break all iptable cmds one at a time; def is every 3rd (slow):
 #               sudo env CSF_SOURCE=source CSF_ROLLBACK_STEP=1 prove --color -v tests/sub_rollback.t
+#               sudo env CSF_SOURCE=source CSF_ROLLBACK_STEP=3 prove --color -v tests/sub_rollback.t    (def)
 #   
-#       -   GitHub; fail if the tests can't run; instead of skipping them:
+#       -   GitHub; fail if Github tests can't run; instead of skipping them:
 #               sudo env CSF_SOURCE=source CSF_ROLLBACK_NOSKIP=1 prove --color -v tests/sub_rollback.t
 #   
 #   

@@ -677,3 +677,4 @@ Use the following to search our database for a specific icon which is available 
 <br />
 <br />
 
+[mkdocs.env]: https://www.mkdocs.org/user-guide/configuration/#environment-variables

@@ -348,8 +348,8 @@ INSTALL_WEBMIN_FAILED="0"
 _log_line( )
 {
     # #
-    #   $1  tag color       ${bgInfo}
-    #   $2  tag text        ${LOG_TAG_INFO}
+    #   $1  tag color   ${bgInfo}
+    #   $2  tag text    ${LOG_TAG_INFO}
     #   $3  message
     # #
 
@@ -358,6 +358,20 @@ _log_line( )
 
     printf "%s   %s %s %s%${_ll_pad}s %s\n" "${_log_lead}" "${1}" "${2}" "${end}" "" "${greym} ${3} ${end}"
 }
+
+# #
+#   Global › Logging › Debug
+#   
+#   Requires option --debug.
+#   Less detailed logs than --verbose.
+#   
+#   @usage      sudo sh install.sh --debug
+#               sudo sh install.sh --debug=yes
+#   
+#   @params     message         str     Message to print and log
+#   @return     status          int     Completion status
+#                                           0       message printed and logged, or skipped
+# #
 
 debug( )
 {
@@ -388,6 +402,27 @@ verbose( )
         installer_log_write "${LOG_TAG_VERBOSE}" "$1"
     fi
 }
+
+# #
+#   Global › Logging › Misc
+#   
+#   Print msg with status tag; write to installer log.
+#   None of these below require --debug or --verbose.
+#   
+#       info    INFO    General info
+#       ok      PASS    Step was successful
+#       warn    WARN    Item needs attention; script continues
+#       danger  DNGR    Serious issue / bad action
+#       error   FAIL    Step failed; no exit
+#   
+#   @usage      info "    Starting install"
+#               ok "    Installed ${greenl}csf${greym} successfully"
+#               error "    Could not find file ${redl}${file}"
+#   
+#   @params     message         str     Msg to print and log
+#   @return     status          int     Completion status
+#                                           0       msg printed / logged
+# #
 
 info( )
 {
@@ -425,6 +460,12 @@ error( )
 #   Print line to terminal or log.
 #   Labels are purely text, no tags.
 #   
+#   Options:
+#       '-nl, --no-log':
+#           Specific print does not write to installer log file.
+#           Used for sensitive data.
+#               Eg: print --no-log "Password ... ${_webui_passwd}"
+#   
 #   @usage      label " ${greym}Random label${end}"
 #   
 #   @params     message         str     Message to print and log
@@ -435,15 +476,6 @@ error( )
 label( )
 {
     _label_log="true"
-
-    # #
-    #   Options:
-    #   
-    #       '-nl, --no-log':
-    #           Specific print does not write to installer log file.
-    #           Used for sensitive data.
-    #               Eg: print --no-log "Password ... ${_webui_passwd}"
-    # #
 
     case "${1:-}" in
         -nl|--no-log)
