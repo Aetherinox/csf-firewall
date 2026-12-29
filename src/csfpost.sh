@@ -909,7 +909,7 @@ run( )
 
     # #
     #   if -sof, --stop-on-fail option specified;
-    #   exit immediately.
+    #       exit immediately.
     # #
 
     if [ "${_r_sof}" = "true" ]; then
@@ -926,10 +926,10 @@ run( )
 #   Start Script
 # #
 
-info "    Script ${bluel}${app_dir_this}/$app_file_this${greym} loading ${bluel}${name_csfd}${greym} initialization scripts in folder ${bluel}${path_csfd}"
+info "    Script ${bluel}${app_dir_this}/$app_file_this${greym} loading ${bluel}${name_csfd}${greym} initialization scripts in folder ${bluel}${path_csfd}${end}"
 
 # #
-#   Loader
+#   Load Scripts in folder
 # #
 
 if [ -d "$path_csfd" ]; then
@@ -942,7 +942,7 @@ if [ -d "$path_csfd" ]; then
 
         . "$i"
         loaded_i=$((loaded_i + 1))
-        ok "    Loaded ${name_csfd} script ${greenl}${script_name}"
+        ok "    Loaded ${name_csfd} script: ${greenl}${script_name}${end}"
     done
     unset i
 fi
@@ -951,4 +951,4 @@ fi
 #   Finished loading
 # #
 
-ok "    Loaded ${greenl}${loaded_i}${greym} ${name_csfd} initialization scripts"
+ok "    Loaded ${greenl}${loaded_i}${greym} ${bluel}${name_csfd}${greym} init scripts${end}"
