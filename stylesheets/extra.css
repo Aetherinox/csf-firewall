@@ -46,7 +46,7 @@
     --md-code-hl-variable-color:        var(--md-default-fg-color--light);
     --md-typeset-color:                 var(--md-default-fg-color);
     --md-typeset-a-color:               #f91d5b;
-    --md-badge-icon-color:              #568afa;
+    --md-badge-icon-color:              #FFFFFF;
     --md-badge-icon-hover-color:        #ff0357;
     --md-badge-bg-color--transparent:   #1b1b1b1c;
     --md-badge-bg-hover-color:          #FFFFFF2E;
@@ -324,6 +324,10 @@
         color: #FFF;
     }
 
+    /*
+        admonition > Note
+    */
+
     .md-typeset .admonition.note, .md-typeset details.note
     {
         border-color: #53aaa9;
@@ -416,7 +420,7 @@
 
     .tabbed-content code
     {
-        background-color: #e8e8e8 !important;
+        background-color: #fff !important;
         border: 1px solid #E8E8E8;
     }
 
@@ -662,7 +666,7 @@
 
     .mdx-badge__text
     {
-        background-color: #4d4d4d;
+        background-color: #44ac08;
         color: #FFF;
     }
 
@@ -718,7 +722,7 @@
 
     .mdx-badge .mdx-badge__icon
     {
-        background-color: var(--md-badge-bg-color--transparent);
+        background-color: #2b2b2bfc;
     }
 
     /*
@@ -816,7 +820,7 @@
     .md-typeset code
     {
         background-color: #e7e7e7;
-        border: 1px solid #E5E5E5;
+        border: 1px solid #FFFFFF;
     }
 
     table .md-typeset code
@@ -853,7 +857,7 @@
 
     code:not(.md-code__content):not(pre code):not(.mdx-badge code)
     {
-        color: #1b6db1 !important;
+        color: #ff6c4a !important;
     }
 
     .highlight .hll
@@ -862,7 +866,7 @@
         display: block;
         margin: 0 -1.1764705882em;
         padding: 0 1.1764705882em;
-        background: linear-gradient( 90deg, #FF7EA833 70%, transparent 100%), #e3e3e3 !important;
+        background: linear-gradient( 90deg, #FFDD7787 70%, transparent 100%), #e3e3e3 !important;
     }
 
     .highlight .na, .highlight .nv, .highlight .vc, .highlight .vg, .highlight .vi
@@ -923,7 +927,7 @@
 
     .md-typeset h3 small
     {
-        color: #b1b1b1;
+        color: #272727;
     }
 
     .md-typeset h3 svg
@@ -973,6 +977,17 @@
     }
 
     /*
+        Checkmark box for lists
+    */
+
+    .md-typeset [type="checkbox"]:checked + .task-list-indicator::before
+    {
+        background-color: #1ca462;
+        -webkit-mask-image: var(--md-tasklist-icon--checked);
+        mask-image: var(--md-tasklist-icon--checked);
+    }
+
+    /*
         Icons in single row which dim when hovered and part the seas
     */
 
@@ -1009,17 +1024,23 @@
 
     .highlight span.filename
     {
-        background-color: initial;
-        border-bottom: .05rem solid var(--md-default-fg-color--lightest);
-        border-top-left-radius: .1rem;
-        border-top-right-radius: .1rem;
         display: flow-root;
         font-size: .85em;
         font-weight: 700;
         margin-top: 1em;
         padding: 5px !important;
+        padding-left: 5px;
         position: relative;
-        color: #717171;
+        color: #616161;
+        background-color: #d6d6d6;
+        border-top-left-radius: 4px;
+        border-top-right-radius: 4px;
+        border-left: 1px solid #fff;
+        border-top: 1px solid #fff;
+        border-right: 1px solid #fff;
+        padding-left: 15px !important;
+        border-bottom: none;
+        font-weight: 400;
     }
 
     /*
@@ -1242,7 +1263,87 @@
 
     a .twemoji svg
     {
-        color: #fa204f;
+        color: #fff;
+    }
+
+    /*
+        Text box to right of badge square; keep same height
+
+        Attempts to fix badges always being a thorn in my side.
+    */
+
+    .md-typeset .mdx-badge .mdx-badge__text
+    {
+        padding-block: 0 !important;            /* override inline style from md:command <width> */
+        padding-inline: 0.45em;
+        border-inline-start: 1px solid #adadad;
+        box-shadow: none;
+        font-size: 0.8em;
+    }
+
+    /*
+        Codeblock Copy Button
+    */
+
+    .md-code__button
+    {
+        color: #4545454f;
+        cursor: pointer;
+        display: block;
+        height: 1.5em;
+        outline-color: var(--md-accent-fg-color);
+        outline-offset: .1rem;
+        transition: color .25s;
+        width: 1.5em;
+    }
+
+    .md-code__button:hover
+    {
+        color: #6b6b6b;
+    }
+
+    /*
+        Horizontal Line
+    */
+
+    .md-typeset hr
+    {
+        border-bottom: 1px dashed #ababab7d;
+        display: flow-root;
+        margin: 1.5em 0;
+    }
+
+    /*
+        Icon In Tabs
+    */
+
+    .tabbed-labels span.twemoji svg
+    {
+        fill: #757575;
+        color: #757575;
+    }
+    
+    .tabbed-labels span.twemoji svg:hover
+    {
+        fill: #000;
+        color: #000;
+    }
+
+    /*
+        Icons in Tabbed Menus
+            makes icon slightly larger
+    */
+
+    .tabbed-labels > labels
+    {
+        color: #000;
+    }
+
+    .md-typeset .tabbed-labels > label
+    {
+        padding: 0;
+        font-weight: 800;
+        font-size: 10pt;
     }
 
     /*
@@ -1333,10 +1434,9 @@
 
     .md-nav__link--passed, .md-nav__link--passed code
     {
-        color: hsl(0, 0%, 65.1%);
+        color: hsl(0, 0%, 77.3%);
         opacity: 80%;
     }
-
 
     /*
         Blog AUthor - Pill
@@ -1412,6 +1512,38 @@
         color: #707070;
     }
 
+    /*
+        Codebox Left Line Numbers
+    */
+
+    .highlighttable .linenos
+    {
+        border-left: 1px solid #FFFFFF1F;
+        background-color: #e1e1e1;
+        border-bottom: 1px solid #FFFFFF1F;
+    }
+
+    /*
+        Table Hover Icon
+    */
+
+    .md-typeset table th[role="columnheader"]:hover::after
+    {
+        color: #FFF;
+    }
+
+    /*
+        Color Pallette
+    */
+
+    .md-typeset .mdx-badge .color-box
+    {
+        width: var(--mdx-badge-size);
+        height: var(--mdx-badge-size);
+        border-radius: 4px;
+        border: 2px solid #dadada;
+    }
+
 }
 
 /*
@@ -1421,12 +1553,12 @@
 [ data-md-color-scheme="main" ]
 {
 
-    --md-status--important: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"%3E%3Cpath opacity=".4" d="M68.8 485C62.1 497.4 62.4 512.4 69.6 524.5C76.8 536.6 89.9 544 104 544L536 544C550.1 544 563.1 536.6 570.4 524.5C577.7 512.4 577.9 497.4 571.2 485L355.2 85C348.2 72.1 334.7 64 320 64C305.3 64 291.8 72.1 284.8 85L68.8 485zM352 448C352 465.7 337.7 480 320 480C302.3 480 288 465.7 288 448C288 430.3 302.3 416 320 416C337.7 416 352 430.3 352 448zM288.6 257.7C287.3 239.5 301.7 224 320 224C338.3 224 352.7 239.5 351.4 257.7L344 361.7C343 374.3 332.6 384 320 384C307.4 384 297 374.3 296.1 361.7L288.7 257.7z"%3E%3C/path%3E%3Cpath d="M320 480C302.3 480 288 465.7 288 448C288 430.3 302.3 416 320 416C337.7 416 352 430.3 352 448C352 465.7 337.7 480 320 480zM320 224C338.3 224 352.7 239.5 351.4 257.7L344 361.7C343 374.3 332.6 384 320 384C307.4 384 297 374.3 296.1 361.7L288.7 257.7C287.3 239.5 301.7 224 320 224z"%3E%3C/path%3E%3C/svg%3E');
-    --md-status--new: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%2026.8799991607666%2090.36000061035156%2030.57000160217285'%20width='90.36000061035156'%20height='30.57000160217285'%3E%3Cg%20fill='%23000'%3E%3Cpath%20d='M2.61%2057.45Q0%2057.45%200%2056.08L0%2028.30Q0%2027.59%200.63%2027.23Q1.27%2026.88%202.61%2026.88L4.47%2026.88Q5.52%2026.88%206.20%2027.12Q6.88%2027.37%207.32%2028.08L17.58%2043.87L18.75%2045.63L18.75%2028.30Q18.75%2027.59%2019.38%2027.23Q20.02%2026.88%2021.36%2026.88L22.61%2026.88Q23.95%2026.88%2024.57%2027.23Q25.20%2027.59%2025.20%2028.30L25.20%2056.08Q25.20%2057.45%2022.61%2057.45L20.95%2057.45Q19.87%2057.45%2019.21%2057.21Q18.55%2056.98%2018.12%2056.30L7.37%2039.87L6.45%2038.50L6.45%2056.08Q6.45%2057.45%203.86%2057.45L2.61%2057.45ZM32.93%2057.37Q32.03%2057.37%2031.62%2056.96Q31.20%2056.54%2031.20%2055.64L31.20%2028.71Q31.20%2027.81%2031.62%2027.40Q32.03%2027.00%2032.93%2027.00L48.83%2027.00Q49.51%2027.00%2049.82%2027.51Q50.12%2028.03%2050.12%2029.17L50.12%2030.49Q50.12%2031.64%2049.82%2032.15Q49.51%2032.67%2048.83%2032.67L37.89%2032.67L37.89%2038.96L47.66%2038.96Q48.34%2038.96%2048.65%2039.48Q48.95%2039.99%2048.95%2041.14L48.95%2042.48Q48.95%2043.63%2048.65%2044.14Q48.34%2044.65%2047.66%2044.65L37.89%2044.65L37.89%2051.68L48.85%2051.68Q49.54%2051.68%2049.84%2052.20Q50.15%2052.71%2050.15%2053.83L50.15%2055.20Q50.15%2056.35%2049.84%2056.86Q49.54%2057.37%2048.85%2057.37L32.93%2057.37ZM61.06%2057.45Q60.01%2057.45%2059.40%2057.21Q58.79%2056.98%2058.69%2056.54L51.83%2028.69Q51.73%2028.42%2051.73%2028.03Q51.73%2027.49%2052.40%2027.19Q53.08%2026.88%2054.44%2026.88L55.57%2026.88Q58.11%2026.88%2058.47%2028.25L61.72%2042.21Q61.79%2042.58%2062.30%2044.97L63.06%2048.46Q63.35%2046.68%2064.18%2043.51L64.53%2042.21L68.12%2027.81Q68.21%2027.32%2068.81%2027.10Q69.41%2026.88%2070.48%2026.88L72.14%2026.88Q73.22%2026.88%2073.82%2027.10Q74.41%2027.32%2074.51%2027.81L77.95%2042.21Q78.59%2044.90%2079.44%2048.75Q79.54%2048.32%2080.13%2045.68L80.91%2042.21L84.28%2028.25Q84.64%2026.88%2087.18%2026.88L87.67%2026.88Q89.01%2026.88%2089.69%2027.19Q90.36%2027.49%2090.36%2028.03Q90.36%2028.20%2090.28%2028.69L83.20%2056.54Q83.08%2056.98%2082.42%2057.21Q81.76%2057.45%2080.81%2057.45L77.64%2057.45Q76.68%2057.45%2076.03%2057.21Q75.37%2056.98%2075.27%2056.54L71.70%2041.53L71.02%2038.57L70.26%2041.53L66.58%2056.54Q66.46%2056.98%2065.80%2057.21Q65.14%2057.45%2064.18%2057.45L61.06%2057.45Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+    --md-status--important:             url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"%3E%3Cpath opacity=".4" d="M68.8 485C62.1 497.4 62.4 512.4 69.6 524.5C76.8 536.6 89.9 544 104 544L536 544C550.1 544 563.1 536.6 570.4 524.5C577.7 512.4 577.9 497.4 571.2 485L355.2 85C348.2 72.1 334.7 64 320 64C305.3 64 291.8 72.1 284.8 85L68.8 485zM352 448C352 465.7 337.7 480 320 480C302.3 480 288 465.7 288 448C288 430.3 302.3 416 320 416C337.7 416 352 430.3 352 448zM288.6 257.7C287.3 239.5 301.7 224 320 224C338.3 224 352.7 239.5 351.4 257.7L344 361.7C343 374.3 332.6 384 320 384C307.4 384 297 374.3 296.1 361.7L288.7 257.7z"%3E%3C/path%3E%3Cpath d="M320 480C302.3 480 288 465.7 288 448C288 430.3 302.3 416 320 416C337.7 416 352 430.3 352 448C352 465.7 337.7 480 320 480zM320 224C338.3 224 352.7 239.5 351.4 257.7L344 361.7C343 374.3 332.6 384 320 384C307.4 384 297 374.3 296.1 361.7L288.7 257.7C287.3 239.5 301.7 224 320 224z"%3E%3C/path%3E%3C/svg%3E');
+    --md-status--new:                   url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%2026.8799991607666%2090.36000061035156%2030.57000160217285'%20width='90.36000061035156'%20height='30.57000160217285'%3E%3Cg%20fill='%23000'%3E%3Cpath%20d='M2.61%2057.45Q0%2057.45%200%2056.08L0%2028.30Q0%2027.59%200.63%2027.23Q1.27%2026.88%202.61%2026.88L4.47%2026.88Q5.52%2026.88%206.20%2027.12Q6.88%2027.37%207.32%2028.08L17.58%2043.87L18.75%2045.63L18.75%2028.30Q18.75%2027.59%2019.38%2027.23Q20.02%2026.88%2021.36%2026.88L22.61%2026.88Q23.95%2026.88%2024.57%2027.23Q25.20%2027.59%2025.20%2028.30L25.20%2056.08Q25.20%2057.45%2022.61%2057.45L20.95%2057.45Q19.87%2057.45%2019.21%2057.21Q18.55%2056.98%2018.12%2056.30L7.37%2039.87L6.45%2038.50L6.45%2056.08Q6.45%2057.45%203.86%2057.45L2.61%2057.45ZM32.93%2057.37Q32.03%2057.37%2031.62%2056.96Q31.20%2056.54%2031.20%2055.64L31.20%2028.71Q31.20%2027.81%2031.62%2027.40Q32.03%2027.00%2032.93%2027.00L48.83%2027.00Q49.51%2027.00%2049.82%2027.51Q50.12%2028.03%2050.12%2029.17L50.12%2030.49Q50.12%2031.64%2049.82%2032.15Q49.51%2032.67%2048.83%2032.67L37.89%2032.67L37.89%2038.96L47.66%2038.96Q48.34%2038.96%2048.65%2039.48Q48.95%2039.99%2048.95%2041.14L48.95%2042.48Q48.95%2043.63%2048.65%2044.14Q48.34%2044.65%2047.66%2044.65L37.89%2044.65L37.89%2051.68L48.85%2051.68Q49.54%2051.68%2049.84%2052.20Q50.15%2052.71%2050.15%2053.83L50.15%2055.20Q50.15%2056.35%2049.84%2056.86Q49.54%2057.37%2048.85%2057.37L32.93%2057.37ZM61.06%2057.45Q60.01%2057.45%2059.40%2057.21Q58.79%2056.98%2058.69%2056.54L51.83%2028.69Q51.73%2028.42%2051.73%2028.03Q51.73%2027.49%2052.40%2027.19Q53.08%2026.88%2054.44%2026.88L55.57%2026.88Q58.11%2026.88%2058.47%2028.25L61.72%2042.21Q61.79%2042.58%2062.30%2044.97L63.06%2048.46Q63.35%2046.68%2064.18%2043.51L64.53%2042.21L68.12%2027.81Q68.21%2027.32%2068.81%2027.10Q69.41%2026.88%2070.48%2026.88L72.14%2026.88Q73.22%2026.88%2073.82%2027.10Q74.41%2027.32%2074.51%2027.81L77.95%2042.21Q78.59%2044.90%2079.44%2048.75Q79.54%2048.32%2080.13%2045.68L80.91%2042.21L84.28%2028.25Q84.64%2026.88%2087.18%2026.88L87.67%2026.88Q89.01%2026.88%2089.69%2027.19Q90.36%2027.49%2090.36%2028.03Q90.36%2028.20%2090.28%2028.69L83.20%2056.54Q83.08%2056.98%2082.42%2057.21Q81.76%2057.45%2080.81%2057.45L77.64%2057.45Q76.68%2057.45%2076.03%2057.21Q75.37%2056.98%2075.27%2056.54L71.70%2041.53L71.02%2038.57L70.26%2041.53L66.58%2056.54Q66.46%2056.98%2065.80%2057.21Q65.14%2057.45%2064.18%2057.45L61.06%2057.45Z'/%3E%3C/g%3E%3C/svg%3E") !important;
 
     --md-primary-fg-color:              #7b1234;
     --md-default-bg-color:              #151515;
-    --md-table-head-bg-color:           #6e0c2c;
+    --md-table-head-bg-color:           #1e6440;
     --md-table-head-text-color:         #FFF;
     --md-table-body-text-color:         rgb(231, 231, 231);
 
@@ -1661,25 +1793,20 @@
         border: .075rem solid #448aff;
     }
 
+    .md-typeset .info > .admonition-title::before, .md-typeset .info > summary::before
+    {
+        background-color: #448aff;
+    }
+
     .md-typeset .info > .admonition-title::after, .md-typeset .info > summary::after
     {
         color: #448aff;;
         background-color: #448aff;
     }
 
-    .md-typeset .info > .admonition-title::before, .md-typeset .info > summary::before
+    .md-typeset .note > .admonition-title::before, .md-typeset .note > summary::before
     {
-        background-color: #448aff;
-    }
-
-    /*
-        admonition > Note
-    */
-
-    .md-typeset .admonition.note, .md-typeset details.note
-    {
-        border: .075rem solid #53aaa9;
-        background-color: #0f1a1a;
+        background-color: #53aaa9;
     }
 
     .md-typeset .note > .admonition-title::after, .md-typeset .note > summary::after
@@ -1688,9 +1815,14 @@
         background-color: #53aaa9;
     }
 
-    .md-typeset .note > .admonition-title::before, .md-typeset .note > summary::before
+    /*
+        admonition > Note
+    */
+
+    .md-typeset .admonition.note, .md-typeset details.note
     {
-        background-color: #53aaa9;
+        border: .075rem solid #53aaa95c;
+        background-color: #0f1a1a;
     }
 
     /*
@@ -2341,6 +2473,17 @@
     }
 
     /*
+        Checkmark box for lists
+    */
+
+    .md-typeset [type="checkbox"]:checked + .task-list-indicator::before
+    {
+        background-color: #1ca462;
+        -webkit-mask-image: var(--md-tasklist-icon--checked);
+        mask-image: var(--md-tasklist-icon--checked);
+    }
+
+    /*
         Icons in single row which dim when hovered and part the seas
     */
 
@@ -2372,17 +2515,23 @@
 
     .highlight span.filename
     {
-        background-color: initial;
-        border-bottom: .05rem solid var(--md-default-fg-color--lightest);
-        border-top-left-radius: .1rem;
-        border-top-right-radius: .1rem;
         display: flow-root;
         font-size: .85em;
         font-weight: 700;
         margin-top: 1em;
         padding: 5px !important;
+        padding-left: 5px;
         position: relative;
-        color: #666;
+        color: #ff2256;
+        background-color: #0d0d0d;
+        border-top-left-radius: 4px;
+        border-top-right-radius: 4px;
+        border-left: 1px solid #383838;
+        border-top: 1px solid #383838;
+        border-right: 1px solid #383838;
+        padding-left: 15px !important;
+        border-bottom: none;
+        font-weight: 200;
     }
 
     /*
@@ -2641,6 +2790,86 @@
     }
 
     /*
+        Text box to right of badge square; keep same height
+
+        Attempts to fix badges always being a thorn in my side.
+    */
+
+    .md-typeset .mdx-badge .mdx-badge__text
+    {
+        padding-block: 0 !important;            /* override inline style from md:command <width> */
+        padding-inline: 0.45em;
+        border-inline-start: 1px solid #7373737d;
+        box-shadow: none;
+        font-size: 0.8em;
+    }
+
+    /*
+        Codeblock Copy Button
+    */
+
+    .md-code__button
+    {
+        color: #e7134f4f;
+        cursor: pointer;
+        display: block;
+        height: 1.5em;
+        outline-color: var(--md-accent-fg-color);
+        outline-offset: .1rem;
+        transition: color .25s;
+        width: 1.5em;
+    }
+
+    .md-code__button:hover
+    {
+        color: #6b6b6b;
+    }
+
+    /*
+        Horizontal Line
+    */
+
+    .md-typeset hr
+    {
+        border-bottom: 1px dashed #ff105f;
+        display: flow-root;
+        margin: 1.5em 0;
+    }
+
+    /*
+        Icon In Tabs
+    */
+
+    .tabbed-labels span.twemoji svg
+    {
+        fill: #ffe300;
+        color: #ffe300;
+    }
+    
+    .tabbed-labels span.twemoji svg:hover
+    {
+        fill: #FFF;
+        color: #FFF;
+    }
+
+    /*
+        Icons in Tabbed Menus
+            makes icon slightly larger
+    */
+
+    .tabbed-labels > labels
+    {
+        color: #000;
+    }
+
+    .md-typeset .tabbed-labels > label
+    {
+        padding: 0;
+        font-weight: 400;
+        font-size: 10pt;
+    }
+
+    /*
         Summary / FAQ Dropdown > Main Text
     */
 
@@ -2811,6 +3040,38 @@
     }
 
     /*
+        Codebox Left Line Numbers
+    */
+
+    .highlighttable .linenos
+    {
+        border-left: 1px solid #FFFFFF1F;
+        background-color: #252525;
+        border-bottom: 1px solid #FFFFFF1F;
+    }
+
+    /*
+        Table Hover Icon
+    */
+
+    .md-typeset table th[role="columnheader"]:hover::after
+    {
+        color: #FFF !important;
+    }
+
+    /*
+        Color Pallette
+    */
+
+    .md-typeset .mdx-badge .color-box
+    {
+        width: var(--mdx-badge-size);
+        height: var(--mdx-badge-size);
+        border-radius: 4px;
+        border: 2px solid #dadada;
+    }
+
+    /*
         Security
     */
 
@@ -2943,7 +3204,6 @@
     {
         background-color: #800d32a1;
     }
-
 }
 
 /*
@@ -2952,7 +3212,7 @@
 
 .md-sidebar--secondary .md-sidebar__scrollwrap
 {
-    width: 14rem;
+    width: 17rem;
 }
 
 .md-grid
@@ -3216,33 +3476,12 @@
 }
 
 /*
-    Text box to right of badge square; keep same height
-
-    Attempts to fix badges always being a thorn in my side.
-*/
-
-.md-typeset .mdx-badge .mdx-badge__text
-{
-    padding-block: 0 !important;            /* override inline style from md:command <width> */
-    padding-inline: 0.45em;
-    border-inline-start: 1px solid #202020;
-    box-shadow: none;
-    font-size: 0.8em;
-}
-
-/*
     Color swatches (md:control color #xxxxxx)
 */
 
 .md-typeset .mdx-badge .color-container
 {
     margin-block: 0;
-}
-
-.md-typeset .mdx-badge .color-box
-{
-    width: var(--mdx-badge-size);
-    height: var(--mdx-badge-size);
 }
 
 /*
@@ -3738,23 +3977,6 @@ p > a.btn-aln-center-inline
     margin: 0;
 }
 
-/*
-    Icons in Tabbed Menus
-        makes icon slightly larger
-*/
-
-.tabbed-labels > labels
-{
-    color: #000;
-}
-
-.md-typeset .tabbed-labels > label
-{
-    padding: 0;
-    font-weight: 400;
-    font-size: 10pt;
-}
-
 .md-typeset .tabbed-labels--linked > label > a
 {
     display: block;
@@ -3769,18 +3991,6 @@ p > a.btn-aln-center-inline
     vertical-align: center !important;
     padding-right: 5px;
     margin-left: -4px;
-}
-
-.tabbed-labels span.twemoji svg
-{
-    fill: #ffe300;
-    color: #ffe300;
-}
-
-.tabbed-labels span.twemoji svg:hover
-{
-    fill: #FFF;
-    color: #FFF;
 }
 
 /*
@@ -5174,6 +5384,19 @@ table .csf-logo, .grid.cards .csf-logo
 }
 
 /*
+    Table > Header Row
+
+    Makes top row with column titles shorter
+*/
+
+.md-typeset table:not([class]) th
+{
+    padding-top: 0.5em;
+    padding-bottom: 0.5em;
+    vertical-align: middle;
+}
+
+/*
     Summary / FAQ Dropdown > Strong
 */
 
@@ -5199,7 +5422,14 @@ details > summary ~ p
     padding-right: 1.3em;
 }
 
-details > summary ~ p:last-of-type
+/*
+    Details > Last Paragraph
+
+    Space below text when dropdown box ends with paragraph.
+    Needed since box padding set to 0 further down
+*/
+
+details > summary ~ p:last-child
 {
     padding-bottom: 1.3em;
 }
@@ -5222,6 +5452,38 @@ details > summary ~ .tabbed-set
     padding: 0.5em;
     padding-left: 1.3em;
     padding-right: 1.3em;
+}
+
+/*
+    Admonition / Details > Codeblock
+
+    Keeps code blocks away from e edges of admonition box
+*/
+
+html .md-typeset .admonition > .highlight,
+html .md-typeset details > .highlight
+{
+    margin: 0.5em 1.3em 1.3em;
+}
+
+.md-typeset .admonition > .highlight > pre,
+.md-typeset details > .highlight > pre
+{
+    margin: 0;
+}
+
+/*
+    Codebox Left Line Numbers
+*/
+
+.highlighttable .linenos
+{
+    border-bottom-left-radius: .1rem;
+    border-top-left-radius: .1rem;
+    font-size: .85em;
+    padding: .7720588235em 0 .7720588235em 1.1764705882em;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /*
