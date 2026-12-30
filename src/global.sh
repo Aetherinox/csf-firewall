@@ -285,17 +285,19 @@ bgError="${esc}[1;38;5;15;48;5;160m"
 _log_lead="${esc}[0m$(printf '\r')"
 
 if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ]; then
-    for _clr in \
-        end bold dim uline blink strike white black greyl greym greyd \
-        redl redm redd bluel bluem blued fucsial fucsiam fucsiad \
-        magental magentad orangel orangem oranged yellowl yellowm \
-        yellowd greenl greenm greend navy olive peach cyan bgEnd fgEnd \
-        bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
-    do
-        eval "${_clr}=''"
-    done
-
-    unset _clr
+    end='' bold='' dim='' uline='' blink='' strike=''
+    white='' black=''
+    greyl='' greym='' greyd=''
+    redl='' redm='' redd=''
+    bluel='' bluem='' blued=''
+    fucsial='' fucsiam='' fucsiad=''
+    magental='' magentad=''
+    orangel='' orangem='' oranged=''
+    yellowl='' yellowm='' yellowd=''
+    greenl='' greenm='' greend=''
+    navy='' olive='' peach='' cyan=''
+    bgEnd='' fgEnd='' bgVerbose='' bgDebug='' bgInfo=''
+    bgOk='' bgWarn='' bgDanger='' bgError=''
     _log_lead=""
 fi
 

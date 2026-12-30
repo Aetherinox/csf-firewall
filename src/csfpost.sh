@@ -159,17 +159,19 @@ LOG_LABEL_WIDTH=16
 _log_lead="${end}$(printf '\r')"
 
 if [ -n "${NO_COLOR:-}" ] || [ -z "${CSF_COLOR-1}" ]; then
-    for _clr in \
-        end bold dim uline blink strike white black greyl greym greyd \
-        redl redm redd bluel bluem blued fucsial fucsiam fucsiad \
-        magental magentad orangel orangem oranged yellowl yellowm \
-        yellowd greenl greenm greend navy olive peach cyan bgEnd fgEnd \
-        bgVerbose bgDebug bgInfo bgOk bgWarn bgDanger bgError
-    do
-        eval "${_clr}=''"
-    done
-
-    unset _clr
+    end='' bold='' dim='' uline='' blink='' strike=''
+    white='' black=''
+    greyl='' greym='' greyd=''
+    redl='' redm='' redd=''
+    bluel='' bluem='' blued=''
+    fucsial='' fucsiam='' fucsiad=''
+    magental='' magentad=''
+    orangel='' orangem='' oranged=''
+    yellowl='' yellowm='' yellowd=''
+    greenl='' greenm='' greend=''
+    navy='' olive='' peach='' cyan=''
+    bgEnd='' fgEnd='' bgVerbose='' bgDebug='' bgInfo=''
+    bgOk='' bgWarn='' bgDanger='' bgError=''
     _log_lead=$(printf '\r')
 fi
 
