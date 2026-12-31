@@ -16,6 +16,8 @@
         <link rel="prev" href="../release-v1603/">
       
       
+        <link rel="next" href="../release-v1605/">
+      
       
         
       
@@ -3416,6 +3418,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3463,6 +3477,66 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../3pabuseip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3p:abuseip
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../3pdovecot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3p:dovecot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3563,6 +3637,36 @@
   
   
     <li class="md-nav__item">
+      <a href="../../componentcluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:cluster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
       <a href="../../componentcsfajaxtail/" class="md-nav__link">
         
   
@@ -3601,6 +3705,66 @@
     
   
     component:install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../componentlfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:lfd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../componenturlget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:urlget
   
 
     
@@ -3901,6 +4065,36 @@
     
   
     service:download
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sponsors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sponsors
   
 
     
@@ -4336,7 +4530,10 @@
                               <a href="../../buildstable/">build:stable</a>, 
                               <a href="../../changelog/">changelog</a>, 
                               <a href="../../ver16x/">ver:16.x</a>, 
-                              <a href="../../componentinstall/">component:install</a></span>
+                              <a href="../../sponsors/">sponsors</a>, 
+                              <a href="../../componentcluster/">component:cluster</a>, 
+                              <a href="../../componentlfd/">component:lfd</a>, 
+                              <a href="../../3pabuseip/">3p:abuseip</a></span>
                         </div>
                       </li>
                     
@@ -4420,17 +4617,7 @@
         
       
       
-        <a href="../../../about/tags/#tag:install" class="md-tag md-tag-icon">install</a>
-      
-    
-      
-      
-      
-        
-        
-      
-      
-        <a href="../../../about/tags/#tag:performance" class="md-tag md-tag-icon">performance</a>
+        <a href="../../../about/tags/#tag:security" class="md-tag md-tag-icon">security</a>
       
     
   </nav>
@@ -4486,7 +4673,59 @@
 <p>A list of the most important changes are outlined below.</p>
 <p><br><br></p>
 <h3 id="feat-new-setting-urlget_ssl_disabled">Feat: New setting URLGET_SSL_DISABLED<a class="headerlink" href="#feat-new-setting-urlget_ssl_disabled" title="Permanent link">¶</a></h3>
-<p>Log currently being built</p>
+<p><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> contacts our server to check for new versions and download updates. In previous versions, servers with <code>URLGET = "1"</code>
+did this over regular <code>http</code>, which is not encrypted.</p>
+<p><abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> updates now use <code>https</code> by default, no matter which <code>URLGET</code> option you use.</p>
+<p><br></p>
+<p>If your server can't use <code>https</code> for any reason, the new setting <code>URLGET_SSL_DISABLED</code> can be modified and lets you use <code>http</code>:</p>
+<div class="language-ini highlight"><span class="filename">/etc/csf/csf.conf</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="na">URLGET_SSL_DISABLED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"0"</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Use <code>https</code> <em>(default, recommended)</em></td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Use <code>http</code>; connections are <strong>not</strong> encrypted</td>
+</tr>
+</tbody>
+</table>
+<p><br></p>
+<p>This setting is used when you run the following commands:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>csf -c</code>, <code>csf --check</code></td>
+<td>Check for a new version</td>
+</tr>
+<tr>
+<td><code>csf -u</code>, <code>csf --update</code></td>
+<td>Update <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr></td>
+</tr>
+</tbody>
+</table>
+<p><br></p>
+<div class="admonition warning">
+<p class="admonition-title">Only disable SSL if you have no other option</p>
+<p>Without <code>https</code>, someone on the same network could change what your server downloads. Keep this setting at <code>0</code>
+unless updates do not work any other way.</p>
+<p>If updates fail after you install this version, your server may be missing the Perl packages needed for <code>https</code>. Install
+them first, using the commands listed on our <a data-preview="" href="../../../install/dependencies/"><abbr title="A list of packages required for CSF to function properly">dependencies</abbr></a> page.</p>
+</div>
 <p><br><br></p>
 <hr>
 <p><br><br></p>
@@ -4496,8 +4735,8 @@ as the following:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:1"><input checked="checked" id="fix-undefined-import-configserverabuseip-terminal" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="fix-undefined-import-configserverabuseip-terminal"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path fill="currentColor" d="M0 96C0 60.7 28.7 32 64 32l320 0c35.3 0 64 28.7 64 64l0 320c0 35.3-28.7 64-64 64L64 480c-35.3 0-64-28.7-64-64L0 96zm71 63c-9.4 9.4-9.4 24.6 0 33.9l63 63-63 63c-9.4 9.4-9.4 24.6 0 33.9s24.6 9.4 33.9 0l80-80c9.4-9.4 9.4-24.6 0-33.9l-80-80c-9.4-9.4-24.6-9.4-33.9 0zM216 336c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-144 0z"></path></svg></span> Terminal</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-console highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>lfd
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="go">lfd[44789]: Attempt to call undefined import method with arguments ("abuseip") via package "ConfigServer::AbuseIP" (Perhaps you forgot to load the package?) at /usr/sbin/lfd line 79.</span>
+<div class="language-console highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>lfd
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="go">lfd[44789]: Attempt to call undefined import method with arguments ("abuseip") via package "ConfigServer::AbuseIP" (Perhaps you forgot to load the package?) at /usr/sbin/lfd line 79.</span>
 </code></pre></div>
 </div>
 </div>
@@ -4529,7 +4768,7 @@ as the following:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1-2.1-2M12.5 7v5.2l4 2.4-1 1L11 13V7h1.5M11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2v1.8Z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 21, 2026 02:02:15 UTC"><span class="timeago" datetime="2026-12-21T02:02:15+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 21, 2026 02:02:15 UTC">2026-12-21</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-timeago" title="December 31, 2026 17:54:48 UTC"><span class="timeago" datetime="2026-12-31T17:54:48+00:00" locale="en"></span></span><span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 31, 2026 17:54:48 UTC">2026-12-31</span>
   </span>
 
     
@@ -4664,6 +4903,24 @@ as the following:</p>
             </div>
           </a>
         
+        
+          
+          <a href="../release-v1605/" class="md-footer__link md-footer__link--next" aria-label="Next: Release v16.05
+">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Release v16.05
+
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11H4Z"></path></svg>
+            </div>
+          </a>
         
       </nav>
     

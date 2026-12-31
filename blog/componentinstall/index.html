@@ -13,7 +13,7 @@
         <link rel="prev" href="../componentcsfajaxtail/">
       
       
-        <link rel="next" href="../cpcyberpanel/">
+        <link rel="next" href="../componentlfd/">
       
       
         
@@ -3413,6 +3413,18 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3460,6 +3472,66 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../3pabuseip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3p:abuseip
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../3pdovecot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3p:dovecot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3538,6 +3610,36 @@
     
   
     changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../componentcluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:cluster
   
 
     
@@ -3652,10 +3754,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
-  <a href="#release-v1604" class="md-nav__link">
+  <a href="#release-v1605" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release: v16.04
+        Release: v16.05
       
     </span>
   </a>
@@ -3677,6 +3779,66 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../componentlfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:lfd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
+      <a href="../componenturlget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    component:urlget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3991,6 +4153,36 @@
   
   
     <li class="md-nav__item">
+      <a href="../sponsors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sponsors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+    
+  
+  
+    <li class="md-nav__item">
       <a href="../ver15x/" class="md-nav__link">
         
   
@@ -4255,10 +4447,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
       
         <li class="md-nav__item">
-  <a href="#release-v1604" class="md-nav__link">
+  <a href="#release-v1605" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release: v16.04
+        Release: v16.05
       
     </span>
   </a>
@@ -4305,7 +4497,7 @@
     <div class="md-post__meta md-meta">
       <ul class="md-meta__list">
         <li class="md-meta__item">
-          <time datetime="2026-12-20 00:00:00+00:00">Sunday, December 20, 2026</time></li>
+          <time datetime="2026-12-31 00:00:00+00:00">Thursday, December 31, 2026</time></li>
         
           <li class="md-meta__item">
             in
@@ -4317,7 +4509,7 @@
           
           <li class="md-meta__item">
             
-              2 min read
+              21 min read
             
           </li>
         
@@ -4327,13 +4519,26 @@
     </div>
   </header>
   <div class="md-post__content md-typeset">
-    <h2 id="release-v1604"><a class="toclink" href="../2026/release-v1604/">Release: v16.04</a></h2>
-<p>The <strong>v16.04</strong> release addresses several bugs within <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr>, including a recent <strong>AbuseIP</strong> module bug that appears in v16.03.</p>
-<p>This release also adds the new <strong>Sponsor Portal</strong> button to the footer of the <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> web interface.</p>
+    <h2 id="release-v1605"><a class="toclink" href="../2026/release-v1605/">Release: v16.05</a></h2>
+<p>The <strong>v16.05</strong> release fixes an important bug introduced in <code>v16.02</code>, when we changed how <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> runs curl and wget.
+In certain circumstances, <abbr title="Login Failure Daemon">LFD</abbr> could not read the exit code from curl or wget, which resulted in <abbr title="Login Failure Daemon">lfd</abbr> treating
+successful downloads as failed. This could stop blocklists, country lists, and global lists from updating on the server.</p>
+<p>This issue affects servers with <code>URLGET = "3"</code>, or servers where <abbr title="Login Failure Daemon">LFD</abbr> falls back to curl or wget.</p>
+<p>This release also includes important security fixes. We recommend that all users update, especially if you give other 
+people access to the <abbr title="ConfigServer Security &amp; Firewall">CSF</abbr> web interface.</p>
+<p>We have also added support for the environment variable <code>NO_COLOR</code>, so that color codes are not included in email alerts.</p>
+<p><br></p>
+<h3 id="security-notices"><a class="toclink" href="../2026/release-v1605/#security-notices">Security Notices</a></h3>
+<p>More information is available in the full blog post. However, certain details about these are not fully disclosed, in
+order to give users time to update.</p>
+<p><strong>Recommendation:</strong> All users update to the latest version.</p>
+<ul>
+<li><span class="twemoji icon-clr-yellow icon-sm" title="Important"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M256 0c14.7 0 28.2 8.1 35.2 21l216 400c6.7 12.4 6.4 27.4-.8 39.5S486.1 480 472 480L40 480c-14.1 0-27.1-7.4-34.4-19.5s-7.5-27.1-.8-39.5l216-400c7-12.9 20.5-21 35.2-21zm0 168c-13.3 0-24 10.7-24 24l0 112c0 13.3 10.7 24 24 24s24-10.7 24-24l0-112c0-13.3-10.7-24-24-24zm26.7 216a26.7 26.7 0 1 0 -53.3 0 26.7 26.7 0 1 0 53.3 0z"></path></svg></span> <a href="../2026/release-v1605/#fix-security-vulnerability-in-csfconf-settings">Fix: Security Vulnerability in <code>csf.conf</code> Settings</a></li>
+</ul>
 
     
       <nav class="md-post__action">
-        <a href="../2026/release-v1604/">
+        <a href="../2026/release-v1605/">
           Continue reading
         </a>
       </nav>
@@ -4443,13 +4648,13 @@
         
         
           
-          <a href="../cpcyberpanel/" class="md-footer__link md-footer__link--next" aria-label="Next: cp:cyberpanel">
+          <a href="../componentlfd/" class="md-footer__link md-footer__link--next" aria-label="Next: component:lfd">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                cp:cyberpanel
+                component:lfd
               </div>
             </div>
             <div class="md-footer__button md-icon">
