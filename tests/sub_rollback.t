@@ -1842,9 +1842,9 @@ _check_csf( "[SSH] restart works; no rule is added", { args => [ "-r" ], before 
 SKIP:
 {
     Test::More::skip( "[SSH] this csf.pl does not log who restarted csf", 1 )
-        if $csf_src !~ /was run over SSH/;
+        if $csf_src !~ /ran over SSH by user/;
 
-    _check_text( "[SSH] lfd.log shows who restarted csf", _file_read( "/var/log/lfd.log" ), qr/csf -r was run over SSH by user \S+ from \Q${\TESTS_IP_ADMIN}\E/, 1 );
+    _check_text( "[SSH] lfd.log shows who restarted csf", _file_read( "/var/log/lfd.log" ), qr/command \[ -r \] ran over SSH by user \[ \S+ \] by ip \[ \Q${\TESTS_IP_ADMIN}\E \]/, 1 );
 }
 
 _write_config( TCP_IN => "22,80,abc" );
