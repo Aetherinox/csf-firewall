@@ -109,7 +109,7 @@ This log file will be used under normal operations, including during CSGet's def
 <br />
 
 ### csget_debug.log
-<!-- md:source /var/log/csf/csget_daemon.log -->
+<!-- md:source /var/log/csf/csget_debug.log -->
 
 This log file is only used if you start CSGet manually and append the `--debug` flag to the startup command. You can read more about the [debug flag here](#debug).
 

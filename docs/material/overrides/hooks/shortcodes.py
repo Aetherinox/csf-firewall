@@ -380,7 +380,7 @@ def _version_text( spec: str, page: Page, files: Files, title: str = "" ):
         return ""
 
     if _is_legacy( spec, files ):
-        return f'<span title="{html.escape( LEGACY_TOOLTIP )}" tabindex="0">{spec}</span>'
+        return f'<span class="version-legacy" title="{html.escape( LEGACY_TOOLTIP )}" tabindex="0">{spec}</span>'
 
     href = _resolve_path( f"{PAGE_CHANGELOG}#{spec}", page, files )
     return f"[{spec}]({href} '{title}')" if title else f"[{spec}]({href})"
@@ -1059,10 +1059,14 @@ def badgeOption( type: str ):
 #   Normal Badges:
 #       #### <!-- md:setting example.setting.enabled -->
 #       #### <!-- md:setting config.archive -->
+#       #### <!-- md:setting LF_SSHD -->
 # #
 
 def badgeSetting( type: str ):
-    _, *_, name = re.split( r"[.*]", type )
+    if not type:
+        raise RuntimeError( f"Error in shortcodes.py - md:setting must have a name" )
+
+    name = re.split( r"[.*]", type )[ -1 ]
     return f"`{name}` {{ #{type} }}\n\n[{type}]: #{type}\n\n"
 
 # #
@@ -1117,12 +1121,27 @@ def badgeSponsors( page: Page, files: Files ):
 
 # #
 #   Badge › Feature
-#   
-#   Normal Badges:
-#       <!-- md:feature -->
 # #
 
 def badgeFeature( text: str, page: Page, files: Files ):
+    """
+    Shows feature badge; toggle switch icon, with optional name.
+    Used to mark an optional feature of CSF.
+
+    Icon links to conventions page. Can be used as a header; name will 
+    show in table of contents.
+
+    Does not support left / right; they will show as part of the name.
+
+    @args   name            (Optional) Name of feature; icon only if not specified
+                                can have spaces, markdown, and links
+
+    @eg     <!-- md:feature -->                             Icon: Toggle Switch         Tooltip: "Optional feature"                                             Special: Icon only, no text
+            <!-- md:feature GeoIP Blocking -->              Icon: Toggle Switch         Tooltip: "Optional feature"                                             Special: Name with spaces
+            <!-- md:feature `CC_DENY` -->                   Icon: Toggle Switch         Tooltip: "Optional feature"                                             Special: Name as inline code
+            #### <!-- md:feature GeoIP Blocking -->         Icon: Toggle Switch         Tooltip: "Optional feature"                                             Special: Used as a header
+    """
+
     icon    = "material-toggle-switch"
     href    = _resolve_path( f"{PAGE_CONVENTIONS}#feature", page, files )
 
@@ -1320,7 +1339,7 @@ def badgeFileViewDLExt( text: str, page: Page, files: Files ):
 
     if not filenameView:
         icon = "material-file"
-        href = _resolve_path(f"{PAGE_CONVENTIONS}#file", page, files)
+        href = _resolve_path(f"{PAGE_CONVENTIONS}#file-preview", page, files)
         badge = badgeCreate(
             icon=f"[:{icon}:]({href} 'File reference')"
         )
@@ -1329,12 +1348,15 @@ def badgeFileViewDLExt( text: str, page: Page, files: Files ):
 
     # #
     #   Normal (view + download) badges
+    #   No filenameDownload › only show view button
     # #
+
+    badge_dl = badgeFileBaseDL( filenameDownload, page, files ) if filenameDownload else ""
 
     return (
         f'<span class="mdx-badge mdx-badge--files-group-{align or "right"}">'
         f'{badgeFileBaseView( filenameView, page, files )}'
-        f'{badgeFileBaseDL( filenameDownload, page, files )}'
+        f'{badge_dl}'
         f'</span>'
     )
 
@@ -1437,21 +1459,32 @@ def badgeFileView( text: str, page: Page, files: Files ):
 # #
 #   Badge › File › Requires
 #   
-#   This defines what the required file is.
-#   
 #   MUST add an entry in conventions.md
 #   
 #   can switch out css icons for js icons such as font-awesome's all.js
 #       if you replace the icon line with
 #       icon=f"<i class='axd ax-file'></i>",
-#   
-#   Normal Badges:
-#       <!-- md:requires `/usr/local/cwpsrv` -->
 # #
 
 def badgeFileRequires( text: str, page: Page, files: Files ):
+    """
+    Shows required file badge; file icon, with optional file path.
+    Used to mark a file which must exist for a feature to work.
+
+    Icon links to conventions page. File path also shows in tooltip.
+
+    Does not support left / right; they will show as part of the path.
+    Do not use a markdown link; the raw link will show in tooltip.
+
+    @args   file            (Optional) File name or path; icon only if not specified
+
+    @eg     <!-- md:requires -->                            Icon: File                  Tooltip: "This feature requires a file"                                 Special: Icon only, no text
+            <!-- md:requires /etc/csf/csf.conf -->          Icon: File                  Tooltip: "This feature requires the file /etc/csf/csf.conf"             Special: File path
+            <!-- md:requires `/etc/csf/csf.conf` -->        Icon: File                  Tooltip: "This feature requires the file /etc/csf/csf.conf"             Special: File path as inline code
+    """
+
     icon        = "aetherx-axs-file"
-    tooltip     = "This feature requires the file <pre>" + text + "</pre>"
+    tooltip     = "This feature requires the file <pre>" + text + "</pre>" if text else "This feature requires a file"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#requires", page, files )
 
     print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +
@@ -1467,21 +1500,34 @@ def badgeFileRequires( text: str, page: Page, files: Files ):
 # #
 #   Badge › File › Source
 #   
-#   This defines where a setting can be found in what file
-#   
 #   MUST add an entry in conventions.md
 #   
 #   can switch out css icons for js icons such as font-awesome's all.js
 #       if you replace the icon line with
 #       icon=f"<i class='axd ax-file'></i>",
-#   
-#   Normal Badges:
-#       <!-- md:source `/etc/csf/csf.conf` -->
 # #
 
 def badgeFileSource( text: str, page: Page, files: Files ):
+    """
+    Shows source file badge; file icon, with optional file path.
+    Used to show which file a setting or feature can be found in, or the
+    location of a file such as a log or script.
+
+    Icon links to conventions page. File path also shows in tooltip.
+
+    Does not support left / right; they will show as part of the path.
+    Do not use a markdown link; the raw link will show in tooltip.
+
+    @args   file            (Optional) File name or path; icon only if not specified
+
+    @eg     <!-- md:source -->                              Icon: File                  Tooltip: "Location of a file or feature"                                Special: Icon only, no text
+            <!-- md:source /etc/csf/csf.conf -->            Icon: File                  Tooltip: "This file or feature can be found at: /etc/csf/csf.conf"      Special: File path
+            <!-- md:source get.sh -->                       Icon: File                  Tooltip: "This file or feature can be found at: get.sh"                 Special: File name
+            <!-- md:source `/etc/csf/csf.conf` -->          Icon: File                  Tooltip: "This file or feature can be found at: /etc/csf/csf.conf"      Special: File path as inline code
+    """
+
     icon        = "aetherx-axd-file"
-    tooltip     = "This file or feature can be found at: <pre>" + text + "</pre>"
+    tooltip     = "This file or feature can be found at: <pre>" + text + "</pre>" if text else "Location of a file or feature"
     href        = _resolve_path( f"{PAGE_CONVENTIONS}#source", page, files )
 
     print( clr.MAGENTA + 'VERBOSE - ' + clr.WHITE + ' Running ' + clr.YELLOW +

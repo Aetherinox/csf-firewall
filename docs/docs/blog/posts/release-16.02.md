@@ -25,13 +25,18 @@ comments: true
 
 The **v16.02** release fixes three security vulnerabilities, along with several long standing bugs, some of which have existed in CSF for years. Users are strongly advised to update as soon as possible.
 
-More information is available in the full blog post. However, certain details about these are not fully disclosed, in order to give users time to update.
+<br />
 
-- [Security: Prevent exposure of restricted content](#fix-prevent-exposure-of-restricted-content)
-- [Security: Prevent unauthorized actions in the web interface](#fix-prevent-unauthorized-actions-in-the-web-interface)
-- [Security: Prevent LFD from blocking the wrong login IP](#fix-prevent-lfd-from-blocking-the-wrong-login-ip)
+## Security Notices
 
-:aetherx-axs-triangle-exclamation:{ .icon-clr-yellow title="Important" } **Recommendation:** All users update to the latest version.
+More information is available in the full blog post. However, certain details about these are not fully disclosed, in
+order to give users time to update.
+
+**Recommendation:** All users update to the latest version.
+
+- :aetherx-axs-triangle-exclamation:{ .icon-clr-yellow .icon-sm title="Important" } [Security: Prevent exposure of restricted content](#fix-prevent-exposure-of-restricted-content)
+- :aetherx-axs-triangle-exclamation:{ .icon-clr-yellow .icon-sm title="Important" } [Security: Prevent unauthorized actions in the web interface](#fix-prevent-unauthorized-actions-in-the-web-interface)
+- :aetherx-axs-triangle-exclamation:{ .icon-clr-yellow .icon-sm title="Important" } [Security: Prevent LFD from blocking the wrong login IP](#fix-prevent-lfd-from-blocking-the-wrong-login-ip)
 
 <!-- more -->
 

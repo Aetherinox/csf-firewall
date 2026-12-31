@@ -6,10 +6,12 @@ categories:
     - build:stable
     - changelog
     - ver:16.x
-    - component:install
+    - sponsors
+    - component:cluster
+    - component:lfd
+    - 3p:abuseip
 tags:
-    - install
-    - performance
+    - security
 links:
   - about/changelog.md
 description: >
@@ -66,7 +68,42 @@ A list of the most important changes are outlined below.
 
 ### Feat: New setting URLGET_SSL_DISABLED
 
-Log currently being built
+CSF contacts our server to check for new versions and download updates. In previous versions, servers with `URLGET = "1"`
+did this over regular `http`, which is not encrypted.
+
+CSF updates now use `https` by default, no matter which `URLGET` option you use.
+
+<br />
+
+If your server can't use `https` for any reason, the new setting `URLGET_SSL_DISABLED` can be modified and lets you use `http`:
+
+```ini title="/etc/csf/csf.conf"
+URLGET_SSL_DISABLED = "0"
+```
+
+| Value | Description                                   |
+| ----- | --------------------------------------------- |
+| `0`   | Use `https` _(default, recommended)_          |
+| `1`   | Use `http`; connections are **not** encrypted |
+
+<br />
+
+This setting is used when you run the following commands:
+
+| Command                  | Description             |
+| ------------------------ | ----------------------- |
+| `csf -c`, `csf --check`  | Check for a new version |
+| `csf -u`, `csf --update` | Update CSF              |
+
+<br />
+
+!!! warning "Only disable SSL if you have no other option"
+
+    Without `https`, someone on the same network could change what your server downloads. Keep this setting at `0`
+    unless updates do not work any other way.
+
+    If updates fail after you install this version, your server may be missing the Perl packages needed for `https`. Install
+    them first, using the commands listed on our [dependencies](../../install/dependencies.md) page.
 
 
 <br /><br />

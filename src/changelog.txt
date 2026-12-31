@@ -10,9 +10,125 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
+#   @file               changelog.txt
 # #
 
 ChangeLog:
+
+16.05 - feat(get.sh): new script get.sh; download / install csf from
+        one script. Download & install using:
+            bash <(curl -fsSL https://get.configserver.dev)
+            bash <(wget -qO- https://get.configserver.dev)
+
+        feat(extras): add script dns-whitelist.sh, allow whitelisted
+        IPs access to DNS / Pihole server (Docker support). Download
+        from repo folder: extras/scripts/dns-whitelist.sh
+
+        feat(package): add package "Colors"
+
+        feat(package): add support for "NO_COLOR" env var for all
+        output by csf/lfd
+
+        feat(install): add support for "NO_COLOR" env var in csf
+        installer, can exclude color codes in output
+
+        feat(lfd): detect more failed Dovecot logins from all versions
+
+        feat(csf): add rollback feature; new setting
+        "ROLLBACK_ENABLE", restore last working firewall rules if
+        restart fails
+
+        feat(csf): log all ssh actions to /var/log/lfd.log
+
+        feat(conf): validate and log bad settings defined in
+        /etc/csf/csf.conf
+
+        fix(security): run firewall commands in csf/lfd without shell
+
+        fix(security): security vulnerability in csf.conf settings
+
+        fix(urlget): read correct exit code from curl / wget in lfd,
+        good queries no longer report as failed
+
+        fix(alerts): prevent color codes in alerts, emails, logs
+
+        fix(csf): stop comments from changing temp rules
+
+        fix(csget): run GET downloads without shell, prevent quotes in
+        "SPONSOR_LICENSE" running commands as root
+
+        fix(csget): url encode "SPONSOR_LICENSE", special characters
+        in license can't break insiders update checks
+
+        fix(csget): stop csget from crashing if bad version file
+        downloaded; stop comparing cxs/cmm versions against csf
+
+        fix(csget): write download errors to .error files; previously
+        left empty, tells why update check failed
+
+        fix(csget): remove large gap in terminal output when color
+        output disabled
+
+        fix(displayui): ignore blank logfile lines shown on csf web ui
+        page "View Iptables Log"
+
+        fix(displayui): show date/time on "View Iptables Log" page
+
+        fix(displayui): support newer date/time log format
+        2026-12-21T14:07:36
+
+        fix(sanity): support Windows line endings in sanity.txt
+
+        fix(sanity): sanity check detected incorrect "out of range"
+        values in csf.conf
+
+        fix(sanity): reject text in number only settings, use default
+        value instead
+
+        fix(resellers): resellers can only allow, deny, unblock single
+        IPs; restrict blocking massive ranges (eg: 1.0.0.0/1)
+
+        fix(lookupip): show hostnames for IPv6 addresses without
+        needing "Socket6" on servers where CSF can't use host cmd
+
+        fix(lfd): use real IP when Dovecot username has fake "rip=";
+        prevent attackers from getting someone else's IP blocked
+
+        fix(lfd): detect missed logins and denied requests missed in
+        Postfix, BIND, Apache, ModSecurity (nginx) logs
+
+        fix(lfd): ignore IPs copied inside ICMP error logs; no longer
+        count toward port scan blocks
+
+        fix(sendmail): improve security of alert emails, and how they
+        are sent
+
+        fix(ui): improve security of iptables status checks in web
+        interface
+
+        fix(config): check csf.conf values when config is loaded;
+        replace bad values with default
+
+        fix(csf): show startup warnings when csf is restarted from web
+        interface
+
+        fix(lfd): write csf.conf warnings to lfd.log when lfd starts
+
+        fix(csf): start CSF normally if "FASTSTART" fails to restore
+        firewall rules after reboot; server isn't left without a
+        firewall
+
+        fix(pre.d): csf loader pre.d not properly listing all loaded
+        scripts for user
+
+        fix(post.d): csf loader post.d not properly listing all loaded
+        scripts for user
+
+        fix(urlget): ensure urlget checks new setting
+        "URLGET_SSL_DISABLED"
+
+        docs(install): add instructions for activating install with
+        "NO_COLOR"
 
 16.04 - feat(conf): add new setting "URLGET_SSL_DISABLED"
 

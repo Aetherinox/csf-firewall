@@ -12,8 +12,7 @@ The badges in this section are for general use.
 
 ### <!-- md:flag -->  Flags { #flags data-toc-label="Flags" }
 
-These icons denote / mark a particular item with a specific category type. Use these to indicate that a feature or service is `experimental`, 
-`dangerous`, `setting`, or `required`.
+These icons denote / mark a particular item with a specific category type. Use these to indicate that a feature or service is `experimental`, `dangerous`, `setting`, or `required`.
 
 :   <!-- md:flag --> Default  `<!-- @md:flag -->`
 :   <!-- md:flag experimental --> Experimental  `<!-- @md:flag experimental -->`
@@ -211,51 +210,58 @@ Indicates that a graphical user interface control accepts a color property.
 <br />
 <br />
 
-### <!-- md:argument -->  Argument { #argumentsdata-toc-label="Argument" }
-
-Denotes a command argument.
-
-:   <!-- md:argument --> default  `<!-- @md:argument -->`
-:   <!-- md:argument `<protocol>` --> default  `<!-- @md:argument `<protocol>` -->`
-
-<br />
-
-#### Default
-<!-- md:argument --> Default  `<!-- @md:argument -->`
-
-Not specifying an argument simply shows an icon.
-
-<br />
-
-#### Defined
-<!-- md:argument `<protocol>` --> <protocol>  `<!-- @md:argument `<protocol>` -->`
-
-Denotes a specified command argument.
-
-<br />
-<br />
-
----
-
-<br />
-<br />
-
 ### <!-- md:version --> Release Type { #release-types data-toc-label="Release Types" }
 
-=== "Description"
+This badge denotes which version of CSF the content applies to. Hover over the version number to view its changelog.
+Versions older than v14.19 are not in the changelog, and will show a legacy release message instead.
 
-    The tag symbol in conjunction with a version number denotes when a specific feature or functionality was added. Make sure 
-    you're at least on this version if you want to use the specified feature or functionality.
+If a **stable** or **dev** badge is shown next to a feature, you need that version of CSF or later to use it. A **bug**
+badge shows the first version of CSF which had the bug.
 
-    `Examples`
+Badges are aligned to the left by default. Add `right` or `r` to the end to align a badge to the right.
 
-    :   <!-- md:version --> default  `<!-- @md:version -->`
-    :   <!-- md:version stable- --> stable  `<!-- @md:version stable -->`
-    :   <!-- md:version development- --> development  `<!-- @md:version development -->`
-    :   <!-- md:version 15.00 -->  `<!-- @md:version 15.00 -->`
-    :   <!-- md:version stable-15.00 -->  `<!-- @md:version stable-15.00 -->`
-    :   <!-- md:version development-15.00 -->  `<!-- @md:version development-15.00 -->`
+| Tag                                                                  | Code                                      |
+| -------------------------------------------------------------------- | ----------------------------------------- |
+| <!-- md:version --> Default                                          | `<!-- @md:version -->`                    |
+| <!-- md:version right --> Default, right aligned                     | `<!-- @md:version right -->`              |
+| <!-- md:version stable --> Stable                                    | `<!-- @md:version stable -->`             |
+| <!-- md:version dev --> Dev                                          | `<!-- @md:version dev -->`                |
+| <!-- md:version bug --> Bug                                          | `<!-- @md:version bug -->`                |
+| <!-- md:version 15.00 --> Version                                    | `<!-- @md:version 15.00 -->`              |
+| <!-- md:version 15.00 right --> Version, right aligned               | `<!-- @md:version 15.00 right -->`        |
+| <!-- md:version stable-15.00 --> Stable version                      | `<!-- @md:version stable-15.00 -->`       |
+| <!-- md:version stable-15.00 right --> Stable version, right aligned | `<!-- @md:version stable-15.00 right -->` |
+| <!-- md:version stable-11.00 --> Stable version, legacy              | `<!-- @md:version stable-11.00 -->`       |
+| <!-- md:version dev-15.00 --> Dev version                            | `<!-- @md:version dev-15.00 -->`          |
+| <!-- md:version dev-15.00 right --> Dev version, right aligned       | `<!-- @md:version dev-15.00 right -->`    |
+| <!-- md:version bug-16.02 --> Bug since version                      | `<!-- @md:version bug-16.02 -->`          |
+| <!-- md:version bug-16.02 right --> Bug since version, right aligned | `<!-- @md:version bug-16.02 right -->`    |
+| <!-- md:version bug-12.xx --> Bug since version, legacy              | `<!-- @md:version bug-12.xx -->`          |
+| <!-- md:version public-15.00 --> Same as stable                      | `<!-- @md:version public-15.00 -->`       |
+| <!-- md:version development-15.00 --> Same as dev                    | `<!-- @md:version development-15.00 -->`  |
+| <!-- md:version broken-16.02 --> Same as bug                         | `<!-- @md:version broken-16.02 -->`       |
 
+
+<br />
+
+
+### <!-- md:github --> Github Issue { #github-ref data-toc-label="Github Issue" }
+
+This badge denotes that the specific text is associated with a Github issue or pull request. You can click
+on the badge to view it on Github.
+
+Badges with a number are aligned to the right by default. Add `left` or `l` to the end to align a badge to the left.
+
+| Tag                                                           | Code                                  |
+| ------------------------------------------------------------- | ------------------------------------- |
+| <!-- md:github --> Default                                    | `<!-- @md:github -->`                 |
+| <!-- md:github right --> Default, right aligned               | `<!-- @md:github right -->`           |
+| <!-- md:github issue-154 --> Issue                            | `<!-- @md:github issue-154 -->`       |
+| <!-- md:github issue-154 right --> Issue, right aligned       | `<!-- @md:github issue-154 right -->` |
+| <!-- md:github issue-154 left --> Issue, left aligned         | `<!-- @md:github issue-154 left -->`  |
+| <!-- md:github pull-154 --> Pull request                      | `<!-- @md:github pull-154 -->`        |
+| <!-- md:github pull-154 right --> Pull request, right aligned | `<!-- @md:github pull-154 right -->`  |
+| <!-- md:github pull-154 left --> Pull request, left aligned   | `<!-- @md:github pull-154 left -->`   |
 
 
 <br />
@@ -263,52 +269,41 @@ Denotes a specified command argument.
 
 ### <!-- md:default -->  Default Value { #default data-toc-label="Default Values" }
 
-=== "Description"
+This badge denotes the default value for a setting. If you need to revert a setting back to the default
+value; this is the value you should use.
 
-    Denotes what the default value is for a particular setting. If you ever change a setting and wish to revert back to the
-    default value; this is the value you should use.
-
-    `Examples`
-
-    :   <!-- md:default --> Specified setting has a default value  `<!-- @md:default -->`
-    :   <!-- md:default none --> Specified setting has no default value and is empty  `<!-- @md:default none -->`
-    :   <!-- md:default computed --> Specified setting is automatically computed by the app  `<!-- @md:default computed -->`
-    :   <!-- md:default `false` --> Default value is false  `<!-- @md:default false -->`
-
+| Tag                                                              | Code                            |
+| ---------------------------------------------------------------- | ------------------------------- |
+| <!-- md:default --> Setting has default value                    | `<!-- @md:default -->`          |
+| <!-- md:default none --> Setting has no default value or empty   | `<!-- @md:default none -->`     |
+| <!-- md:default computed --> Setting is auto computed by the app | `<!-- @md:default computed -->` |
+| <!-- md:default `false` --> Default value is false               | `<!-- @md:default false -->`    |
 
 
 <br />
-
 
 
 ### <!-- md:command -->  Command { #command data-toc-label="Commands" }
 
-=== "Description"
+This badge denotes a command that can be executed via a terminal, command prompt or some other console.
 
-    Denotes that this item is a command which can be executed via a terminal, command prompt or some other console.
-
-    `Examples`
-
-    :   <!-- md:command --> Specified setting has a default value  `<!-- @md:command -->`
-    :   <!-- md:command `-s,  --start` --> Specified setting has a default value  `<!-- @md:command -s, --start -->`
-
+| Tag                                                                       | Code                               |
+| ------------------------------------------------------------------------- | ---------------------------------- |
+| <!-- md:command -->                                                       | `<!-- @md:command -->`             |
+| <!-- md:command `-s,  --start` -->                                        | `<!-- @md:command -s, --start -->` |
 
 
 <br />
 
 
-
 ### <!-- md:3rdparty -->  3rd Party { #3rdparty data-toc-label="3rd Party" }
 
-=== "Description"
+This badge denotes 3rd-party support for either another application, package, library, or external service.
 
-    Denotes that this item is provided by a 3rd party service or app which is not directly associated with this application.
-
-    `Examples`
-
-    :   <!-- md:3rdparty -->  `<!-- @md:3rdparty -->`
-    :   <!-- md:3rdparty mike -->  `<!-- @md:3rdparty mike -->`
-
+| Tag                       | Code                         |
+| ------------------------- | ---------------------------- |
+| <!-- md:3rdparty -->      | `<!-- @md:3rdparty -->`      |
+| <!-- md:3rdparty mike --> | `<!-- @md:3rdparty mike -->` |
 
 
 <br />
@@ -317,15 +312,16 @@ Denotes a specified command argument.
 
 ### <!-- md:docs -->  Documentation { #docs data-toc-label="View Documentation" }
 
-=== "Description"
 
-    Denotes that this item has additional documentation which the user can click the icon for and be taken to another site / page
+This badge denotes that this specific item has additional documentation which you can click the badge for, and be 
+taken to another website / page.
 
-    `Examples`
-
-    :   <!-- md:docs -->  `<!-- @md:docs -->`
-    :   <!-- md:docs ../services/blocklist.configserver.md self --> `<!-- @md:docs ../services/blocklist.configserver.md self -->`
-    :   <!-- md:docs ../services/blocklist.configserver.md new --> `<!-- @md:docs ../services/blocklist.configserver.md new -->`
+| Tag                                                         | Code                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------- |
+| <!-- md:docs -->                                            | `<!-- @md:docs -->`                                            |
+| <!-- md:docs ../services/blocklist.configserver.md self --> | `<!-- @md:docs ../services/blocklist.configserver.md self -->` |
+| <!-- md:docs ../services/blocklist.configserver.md new -->  | `<!-- @md:docs ../services/blocklist.configserver.md new -->`  |
+| <!-- md:docs https://google.com new -->                     | `<!-- @md:docs https://google.com new -->`                     |
 
 <br />
 
@@ -334,34 +330,35 @@ Denotes a specified command argument.
 
 ### <!-- md:plugin -->  Plugin { #plugin data-toc-label="Plugins" }
 
-=== "Description"
+This badge denotes that a specific feature requires a plugin in order to function.
 
-    Denotes that this item requires a specific plugin in order to function.
-
-    `Examples`
-
-    :   <!-- md:plugin -->  `<!-- @md:plugin -->`
-    :   <!-- md:plugin name -->  `<!-- @md:plugin name -->`
-    :   <!-- md:plugin [typeset] – built-in --> With Details  `<!-- @md:plugin [typeset] – built-in -->`
-
+| Tag                                          | Code                                       |
+| -------------------------------------------- | ------------------------------------------ |
+| <!-- md:plugin -->                           | `<!-- @md:plugin -->`                      |
+| <!-- md:plugin name -->                      | `<!-- @md:plugin name -->`                 |
+| <!-- md:plugin [typeset] – built-in -->      | `<!-- @md:plugin [typeset] – built-in -->` |
 
 
 <br />
 <br />
-
 
 
 ### <!-- md:feature -->  Feature { #feature data-toc-label="Features" }
 
-=== "Description"
+This badge denotes an optional feature within CSF. The name of the feature can have spaces. If you do not
+provide a name, only the icon is shown.
 
-    Denotes a feature available within the app.
+| Tag                                          | Code                                  |
+| -------------------------------------------- | ------------------------------------- |
+| <!-- md:feature --> Icon only                | `<!-- @md:feature -->`                |
+| <!-- md:feature GeoIP Blocking --> With name | `<!-- @md:feature GeoIP Blocking -->` |
+| <!-- md:feature `CC_DENY` --> Name as code   | ``<!-- @md:feature `CC_DENY` -->``    |
 
-    `Examples`
+This badge may also be used in a heading. The name will show in the table of contents:
 
-    :   <!-- md:feature -->  `<!-- @md:feature -->`
-    :   <!-- md:feature name -->  `<!-- @md:feature name -->`
-
+```markdown
+#### <!-- @md:feature GeoIP Blocking -->
+```
 
 
 <br />
@@ -370,32 +367,45 @@ Denotes a specified command argument.
 
 ### <!-- md:requires -->  Requires File { #requires data-toc-label="Requires" }
 
-=== "Description"
+This badge denotes a file which must exist in order for a feature to function. Hover over the icon to view
+which file is required. If you do not provide a file, only the icon is shown.
 
-    Denotes that a particular feature or functionality looks for, or requires a specific file on your system.
+| Tag                                                   | Code                                          |
+| ----------------------------------------------------- | --------------------------------------------- |
+| <!-- md:requires --> Icon only                        | `<!-- @md:requires -->`                       |
+| <!-- md:requires /etc/csf/csf.conf --> File path      | `<!-- @md:requires /etc/csf/csf.conf -->`     |
+| <!-- md:requires `/etc/csf/csf.conf` --> Path as code | ``<!-- @md:requires `/etc/csf/csf.conf` -->`` |
 
-    `Examples`
+The badge is usually located under the heading of the feature which needs the file:
 
-    :   <!-- md:requires -->  `<!-- @md:requires -->`
-    :   <!-- md:requires /etc/csf/csf.conf -->  `<!-- @md:requires /etc/csf/csf.conf -->`
-
+```markdown
+### CSGet
+<!-- @md:requires /etc/cron.daily/csget -->
+```
 
 
 <br />
 <br />
-
 
 
 ### <!-- md:source -->  Source File { #source data-toc-label="Source" }
 
-=== "Description"
+This badge denotes which file a setting or feature can be found in. It can also show the location of a file, such
+as a log or script. Hover over the icon to view the location. If you do not provide a file, only the icon is shown.
 
-    Denotes a feature's source file location. This explains what file the feature or setting can be found in.
+| Tag                                                 | Code                                        |
+| --------------------------------------------------- | ------------------------------------------- |
+| <!-- md:source --> Icon only                        | `<!-- @md:source -->`                       |
+| <!-- md:source /etc/csf/csf.conf --> File path      | `<!-- @md:source /etc/csf/csf.conf -->`     |
+| <!-- md:source get.sh --> File name                 | `<!-- @md:source get.sh -->`                |
+| <!-- md:source `/etc/csf/csf.conf` --> Path as code | ``<!-- @md:source `/etc/csf/csf.conf` -->`` |
 
-    `Examples`
+This badge is usually located under the heading of a setting. It can be used with other badges:
 
-    :   <!-- md:source -->  `<!-- @md:source -->`
-    :   <!-- md:source /etc/csf/csf.conf -->  `<!-- @md:source /etc/csf/csf.conf -->`
+```markdown
+#### LF_SSHD
+<!-- @md:flag required --> <!-- @md:source /etc/csf/csf.conf --> <!-- @md:default `5` -->
+```
 
 
 
@@ -406,119 +416,212 @@ Denotes a specified command argument.
 
 ### <!-- md:flag setting -->  Configurable Settings { #setting data-toc-label="Configurable Setting" }
 
-=== "Description"
+This badge denotes a setting which can be changed by the user, such as a setting in `/etc/csf/csf.conf`.
 
-    Denotes that this item is a configurable setting. Using this requires that you place it within a heading, typically `h4`
+| Tag                                | Code                                |
+| ---------------------------------- | ----------------------------------- |
+| <!-- md:flag setting --> Icon only | `<!-- @md:flag setting -->`         |
+| <!-- md:flag setting --> LF_SSHD   | `<!-- @md:flag setting --> LF_SSHD` |
 
-    `Examples`
+This badge is usually located in the heading of a setting. Other badges may be under the heading:
 
-    :   #### <!-- md:setting config.archive -->
+```markdown
+#### <!-- @md:flag setting --> LF_SSHD
+<!-- @md:source /etc/csf/csf.conf --> <!-- @md:default `5` -->
+```
 
-=== "Usage"
+<br />
 
-    ```markdown
-    #### <!-- @md:setting config.archive -->
-    ```
+You can also use `md:setting` to create a heading for a setting, which can be linked to from anywhere on the page. The
+full name is used for the link, and only the text after the last `.` is shown:
 
+#### <!-- md:setting csf.conf.LF_SSHD -->
+
+```markdown
+#### <!-- @md:setting csf.conf.LF_SSHD -->
+```
+
+To link to the setting, place the full name inside brackets:
+
+```markdown
+View the setting [csf.conf.LF_SSHD][] for more information.
+```
+
+The name does not need a `.`; you can also use `LF_SSHD`. `md:setting` must be the only thing in the heading, and cannot be
+used in a table.
 
 
 <br />
 <br />
 
 
+### <!-- md:argument -->  Command Argument { #argument data-toc-label="Command Argument" }
 
-### <!-- md:argument -->  Command Argument { #setting data-toc-label="Command Argument" }
+This badge denotes an argument which can be passed to a command, such as a protocol or port number. If you do not
+provide an argument, only the icon is shown.
 
-=== "Description"
+| Tag                                                                     | Code                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| <!-- md:argument --> Icon only                                          | `<!-- @md:argument -->`                                 |
+| <!-- md:argument --addport --> Argument                                 | `<!-- @md:argument --addport -->`                       |
+| <!-- md:argument `<port>` --> Value of an argument                      | ``<!-- @md:argument `<port>` -->``                      |
+| <!-- md:argument `--addport <protocol>:<port>` --> Argument with values | ``<!-- @md:argument `--addport <protocol>:<port>` -->`` |
+| <!-- md:argument [--addport][Cheatsheet] --> Argument with link         | `<!-- @md:argument [--addport][Cheatsheet] -->`         |
 
-    This symbol denotes that the thing described is a command argument.
+<br />
 
-    `Examples`
+If an argument has `<` or `>`, it must be placed inside backticks; otherwise the text will not show.
 
-    :   <!-- md:argument -->  `<!-- @md:argument -->`
-    :   <!-- md:argument [admonition][Admonition] -->  `<!-- @md:argument [admonition][Admonition] -->`
+This badge is usually above the description of an argument:
 
-    [Admonition]: https://python-markdown.github.io/extensions/admonition/
+```markdown
+<!-- @md:argument `<port>` -->
 
-=== "Usage"
+:   The `<port>` to add or remove from your whitelist. Valid port numbers range from `0` to `65535`.
+```
 
-    ```markdown
-    :   <!-- @md:argument [admonition][Admonition] -->
+<br />
 
-    [Admonition]: https://python-markdown.github.io/extensions/admonition/
-    ```
+A link can also be added using a ref style link, defined at the bottom of the page:
+
+```markdown
+<!-- @md:argument [--addport][Cheatsheet] -->
+
+[Cheatsheet]: ../usage/cheatsheet/commands.md
+```
+
+[Cheatsheet]: ../usage/cheatsheet/commands.md
 
 
-
+<br />
 <br />
 
 
 ### <!-- md:markdown -->  Markdown Extension { #markdown-extension data-toc-label="Markdown Extension" }
 
-=== "Description"
+This badge denotes a Markdown extension which must be enabled in `mkdocs.yml` in order for a feature of our documentation
+to function. If you do not provide a name, only the icon is shown.
 
-    This symbol denotes that the thing described is a Markdown element. When adding links, ensure you create a reference-style link
+| Tag                                                               | Code                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| <!-- md:markdown --> Icon only                                    | `<!-- @md:markdown -->`                          |
+| <!-- md:markdown admonition --> Extension                         | `<!-- @md:markdown admonition -->`               |
+| <!-- md:markdown `pymdownx.details` --> Extension as code         | ``<!-- @md:markdown `pymdownx.details` -->``     |
+| <!-- md:markdown [admonition][Admonition] --> Extension with link | `<!-- @md:markdown [admonition][Admonition] -->` |
 
-    `Examples`
+This badge is usually located under the heading of the feature which needs the extension:
 
-    :   <!-- md:markdown -->  `<!-- @md:markdown -->`
-    :   <!-- md:markdown [admonition][Admonition] -->  `<!-- @md:markdown [admonition][Admonition] -->`
+```markdown
+### Admonitions
+<!-- @md:markdown admonition -->
+```
 
-    [Admonition]: https://python-markdown.github.io/extensions/admonition/
+A link can also be added using a ref style link, defined at the bottom of the page:
 
-=== "Usage"
+```markdown
+<!-- @md:markdown [admonition][Admonition] -->
 
-    ```markdown
-    :   <!-- @md:markdown [admonition][Admonition] -->
+[Admonition]: https://python-markdown.github.io/extensions/admonition/
+```
 
-    [Admonition]: https://python-markdown.github.io/extensions/admonition/
-    ```
+[Admonition]: https://python-markdown.github.io/extensions/admonition/
 
 
 <br />
 <br />
-
 
 
 ### <!-- md:fileViewDLExt -->  File Preview { #file-preview data-toc-label="File Preview" }
 
-=== "Description"
+These badges show buttons which allow the user to **view** or **download** a file. Some badges also show the extension
+or name of the file. All links open in a new window.
 
-    Multiple badges exist which show buttons so that the user can **View** a file, **Download** a file, and also display an extension box which shows
-    the file extension itself.
+Add `left` / `l` or `right` / `r` to the end to align a badge. The default alignment is different for each badge.
 
-    <br />
+<br />
 
-    #### fileViewDLExt
+#### fileViewDLExt
 
-        1. View file button
-        2. Download file button
-        3. Box with extension of file
+Shows a view button, a download button, and the extension of the file. The first link is the file to view, and the second
+link is the file to download. The extension is only shown if the second link has one. If you do not provide
+a second link, only the view button is shown. Aligned to the right by default.
 
-    :   <!-- md:fileViewDLExt --> Icon Only `<!-- @md:fileViewDLExt -->`
-    :   <!-- md:fileViewDLExt test.zip https://example.com/test.zip left --> Left Aligned `<!-- @md:fileViewDLExt test.zip https://github.com/.com/test.zip left -->`
-    :   <!-- md:fileViewDLExt test.zip https://example.com/test.zip Right --> Right Aligned `<!-- @md:fileViewDLExt test.zip https://example.com/test.zip Right -->`
-    :   <!-- md:fileViewDLExt path/to/view path/to/download left --> View + Download Only (Left) `<!-- @md:fileViewDLExt path/to/view path/to/download -->`
+| Tag                                                                                                         | Code                                                     |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| <!-- md:fileViewDLExt --> Icon only                                                                         | `<!-- @md:fileViewDLExt -->`                             |
+| <!-- md:fileViewDLExt https://example.com/sample.txt https://example.com/sample.zip --> View + download     | `<!-- @md:fileViewDLExt VIEW_URL DOWNLOAD_URL -->`       |
+| <!-- md:fileViewDLExt https://example.com/sample.txt https://example.com/sample.zip right --> Right aligned | `<!-- @md:fileViewDLExt VIEW_URL DOWNLOAD_URL right -->` |
+| <!-- md:fileViewDLExt https://example.com/sample.txt https://example.com/sample.zip left --> Left aligned   | `<!-- @md:fileViewDLExt VIEW_URL DOWNLOAD_URL left -->`  |
 
-    <br />
+Full example:
 
-    #### fileDLExt
+```markdown
+<!-- @md:fileViewDLExt https://example.com/sample.txt https://example.com/sample.zip left -->
+```
 
-        1. Download file button
-        2. Box with extension of file
+<br />
 
-    :   <!-- md:fileDLExt https://raw.githubusercontent.com/Aetherinox/csf-firewall/main/extras/example_configs/etc/csf/csf.conf --> Download + Ext
-    :   <!-- md:fileDLExt https://example.com/files/sample.zip left --> Left Aligned `<!-- @md:fileDLExt https://example.com/files/sample.zip left -->`
-    :   <!-- md:fileDLExt https://example.com/files/sample.zip right --> Right Aligned `<!-- @md:fileDLExt https://example.com/files/sample.zip right -->`
+#### fileDLExt
 
-    <br />
+Shows a download button, and the extension of the file. Aligned to the right by default.
 
-    #### fileView
+| Tag                                                                       | Code                                                          |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| <!-- md:fileDLExt https://example.com/sample.zip --> Download             | `<!-- @md:fileDLExt https://example.com/sample.zip -->`       |
+| <!-- md:fileDLExt https://example.com/sample.zip right --> Right aligned  | `<!-- @md:fileDLExt https://example.com/sample.zip right -->` |
+| <!-- md:fileDLExt https://example.com/sample.zip left --> Left aligned    | `<!-- @md:fileDLExt https://example.com/sample.zip left -->`  |
+| <!-- md:fileDLExt https://example.com/download left --> No file extension | `<!-- @md:fileDLExt https://example.com/download left -->`    |
 
-        1. View file button
+<br />
 
-    :   <!-- md:fileView https://example.com/file.txt left --> Left Aligned `<!-- @md:fileView https://example.com/file.txt left -->`
-    :   <!-- md:fileView https://example.com/file.txt right --> Right Aligned `<!-- @md:fileView https://example.com/file.txt right -->`
+#### fileView
+
+Shows a view button for a specific file. Aligned to the right by default.
+
+| Tag                                                                     | Code                                                         |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| <!-- md:fileView https://example.com/sample.txt --> View                | `<!-- @md:fileView https://example.com/sample.txt -->`       |
+| <!-- md:fileView https://example.com/sample.txt right --> Right aligned | `<!-- @md:fileView https://example.com/sample.txt right -->` |
+| <!-- md:fileView https://example.com/sample.txt left --> Left aligned   | `<!-- @md:fileView https://example.com/sample.txt left -->`  |
+
+<br />
+
+#### fileSourceCode
+
+Shows a Github button, and the full name of the file. Used to link to a file in a Github repository. Aligned to the left
+by default.
+
+| Tag                                                                                                              | Code                                         |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| <!-- md:fileSourceCode https://github.com/Aetherinox/csf-firewall/blob/main/src/csget.pl --> Source code         | `<!-- @md:fileSourceCode FILE_URL -->`       |
+| <!-- md:fileSourceCode https://github.com/Aetherinox/csf-firewall/blob/main/src/csget.pl left --> Left aligned   | `<!-- @md:fileSourceCode FILE_URL left -->`  |
+| <!-- md:fileSourceCode https://github.com/Aetherinox/csf-firewall/blob/main/src/csget.pl right --> Right aligned | `<!-- @md:fileSourceCode FILE_URL right -->` |
+
+Full example:
+
+```markdown
+<!-- @md:fileSourceCode https://github.com/Aetherinox/csf-firewall/blob/main/src/csget.pl -->
+```
+
+<br />
+
+#### fileBaseView
+
+Shows the same button as `fileView`, but cannot be aligned. It stays in line with the text around it.
+
+| Tag                                                          | Code                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| <!-- md:fileBaseView https://example.com/sample.txt --> View | `<!-- @md:fileBaseView https://example.com/sample.txt -->` |
+
+<br />
+
+#### fileBaseDL
+
+Shows the same buttons as `fileDLExt`, but cannot be aligned. They stay in line with the text around them.
+
+| Tag                                                            | Code                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------- |
+| <!-- md:fileBaseDL https://example.com/sample.zip --> Download | `<!-- @md:fileBaseDL https://example.com/sample.zip -->` |
 
 <br />
 <br />
@@ -526,14 +629,19 @@ Denotes a specified command argument.
 
 ### <!-- md:sponsor -->  Insiders Sponsor { #sponsor data-toc-label="Sponsor" }
 
-=== "Description"
+This badge denotes something related to our **Insiders Program**, which is for users who support our development through
+donations. You can click on the badge to view more information about the program.
 
-    The pumping heart symbol denotes a person who has been generous enough to support our development
-    through donations.
+| Tag                                      | Code                                        |
+| ---------------------------------------- | ------------------------------------------- |
+| <!-- md:sponsor --> Icon only            | `<!-- @md:sponsor -->`                      |
+| <!-- md:sponsor --> **Insiders Program** | `<!-- @md:sponsor --> **Insiders Program**` |
 
-    `Examples`
+This badge does not have any options. It is usually located before the feature or reference it applies to:
 
-    :   <!-- md:sponsor --> Sponsor <!-- @md:sponsor --> 
+```markdown
+Learn more about the <!-- @md:sponsor --> **Insiders Program** below.
+```
 
 
 <br />
@@ -601,11 +709,316 @@ This is an example setting.
     This is an example setting.
     ```
 
+
 <br />
 <br />
 
 ---
 
+<br />
+<br />
+
+## Security Warnings
+
+The following is a list of **security warnings** you may see through-out our documentation. Take note of them, as they
+contain important information.
+
+<br />
+
+<style>
+.md-typeset .admonition.bug { display: inline-block !important; width: 48%; margin: 0 1% 1em 0 !important; vertical-align: top; }
+</style>
+
+!!! bug "Level 1 › Low"
+
+    <div class="security-severity security-severity--low" role="group" aria-label="Security update severity">
+        <span class="security-severity__label">Priority</span>
+        <strong class="security-severity__value">Low</strong>
+        <span class="security-severity__divider"></span>
+        <span class="security-severity__label">Severity</span>
+        <strong class="security-severity__score security-severity__score--1" aria-label="1 out of 5">
+            <span class="security-severity-score">
+                <span class="security-severity-score__current">1</span>
+                <span class="security-severity-score__separator">/</span>
+                <span class="security-severity-score__maximum">5</span>
+            </span>
+        </strong>
+    </div>
+
+    A **security vulnerability** affecting ConfigServer Security & Firewall has
+    been identified and resolved in the update outlined on this page.
+
+!!! bug "Level 2 › Medium"
+
+    <div class="security-severity security-severity--medium" role="group" aria-label="Security update severity">
+        <span class="security-severity__label">Priority</span>
+        <strong class="security-severity__value">Medium</strong>
+        <span class="security-severity__divider"></span>
+        <span class="security-severity__label">Severity</span>
+        <strong class="security-severity__score security-severity__score--2" aria-label="2 out of 5">
+            <span class="security-severity-score">
+                <span class="security-severity-score__current">2</span>
+                <span class="security-severity-score__separator">/</span>
+                <span class="security-severity-score__maximum">5</span>
+            </span>
+        </strong>
+    </div>
+
+    A **security vulnerability** affecting ConfigServer Security & Firewall has
+    been identified and resolved in the update outlined on this page.
+
+!!! bug "Level 3 › High"
+
+    <div class="security-severity security-severity--high" role="group" aria-label="Security update severity">
+        <span class="security-severity__label">Priority</span>
+        <strong class="security-severity__value">High</strong>
+        <span class="security-severity__divider"></span>
+        <span class="security-severity__label">Severity</span>
+        <strong class="security-severity__score security-severity__score--3" aria-label="3 out of 5">
+            <span class="security-severity-score">
+                <span class="security-severity-score__current">3</span>
+                <span class="security-severity-score__separator">/</span>
+                <span class="security-severity-score__maximum">5</span>
+            </span>
+        </strong>
+    </div>
+
+    A **security vulnerability** affecting ConfigServer Security & Firewall has
+    been identified and resolved in the update outlined on this page.
+
+!!! bug "Level 4 › Urgent"
+
+    <div class="security-severity security-severity--urgent" role="group" aria-label="Security update severity">
+        <span class="security-severity__label">Priority</span>
+        <strong class="security-severity__value">Urgent</strong>
+        <span class="security-severity__divider"></span>
+        <span class="security-severity__label">Severity</span>
+        <strong class="security-severity__score security-severity__score--4" aria-label="4 out of 5">
+            <span class="security-severity-score">
+                <span class="security-severity-score__current">4</span>
+                <span class="security-severity-score__separator">/</span>
+                <span class="security-severity-score__maximum">5</span>
+            </span>
+        </strong>
+    </div>
+
+    A **security vulnerability** affecting ConfigServer Security & Firewall has
+    been identified and resolved in the update outlined on this page.
+
+!!! bug "Level 5 › Critical"
+
+    <div class="security-severity security-severity--critical" role="group" aria-label="Security update severity">
+        <span class="security-severity__label">Priority</span>
+        <strong class="security-severity__value">Critical</strong>
+        <span class="security-severity__divider"></span>
+        <span class="security-severity__label">Severity</span>
+        <strong class="security-severity__score security-severity__score--5" aria-label="5 out of 5">
+            <span class="security-severity-score">
+                <span class="security-severity-score__current">5</span>
+                <span class="security-severity-score__separator">/</span>
+                <span class="security-severity-score__maximum">5</span>
+            </span>
+        </strong>
+    </div>
+
+    A **security vulnerability** affecting ConfigServer Security & Firewall has
+    been identified and resolved in the update outlined on this page.
+
+
+<br />
+<br />
+
+---
+
+<br />
+<br />
+
+## Admonitions
+
+The following are a list of admonitions that you will see throughout our documentation. They can contain important 
+information, or even tips.
+
+<br />
+
+??? note "Admonition: Note"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+    If you use nginx, set `MODSEC_LOG` to your nginx error log, such as `/var/log/nginx/error.log`.
+
+
+??? example "Admonition: Example"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? abstract "Admonition: Abstract"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+    If you use nginx, set `MODSEC_LOG` to your nginx error log, such as `/var/log/nginx/error.log`.
+
+
+??? info "Admonition: Info"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+    If you use nginx, set `MODSEC_LOG` to your nginx error log, such as `/var/log/nginx/error.log`.
+
+
+??? tip "Admonition: Tip"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? success "Admonition: Success"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? question "Admonition: Question"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? warning "Admonition: Warning"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? failure "Admonition: Failure"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? danger "Admonition: Danger"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? bug "Admonition: Bug"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+
+??? quote "Admonition: Quote"
+
+    `LF_BIND` and `LF_APACHE_401` are disabled by default. If you want to use them, set how many attempts are allowed
+    before an IP address is blocked:
+
+    ```ini title="/etc/csf/csf.conf"
+    LF_BIND = "100"
+    LF_APACHE_401 = "10"
+    ```
+
+    Be careful with `LF_BIND`. A blocked IP can no longer look up any domains hosted on your server, so it is reocmmended 
+    to use a high number.
+
+<br />
+<br />
+
+---
+
+<br />
 <br />
 
 ## Icons
@@ -622,14 +1035,16 @@ Some parts of this documentation may also display icons in one of two ways
     ```
 
 <br />
+<br />
 
 ---
 
 <br />
+<br />
 
 ## Emoji in Tooltips
 
-You can display an emoji / icon search bar which can be called from a codeblock tooltip as shown below.
+Our docs may display an emoji icon search bar which allows for our emoji database to be searched.
 
 ``` html
 <span class="twemoji">
@@ -653,6 +1068,7 @@ You can display an emoji / icon search bar which can be called from a codeblock 
 
 ---
 
+<br />
 <br />
 
 ## Icon Search

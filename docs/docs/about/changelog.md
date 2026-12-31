@@ -17,6 +17,55 @@ tags:
 
 </p>
 
+### <!-- md:version stable- --> 16.05 <small>Dec 31 2026</small> { id="16.05" }
+
+- `feat(get.sh)`: new script `get.sh`; download / install csf from one script 
+    - Download & install using:
+        - `bash <(curl -fsSL https://get.configserver.dev)`
+        - `bash <(wget -qO- https://get.configserver.dev)`
+- `feat(extras)`: add script `dns-whitelist.sh`, allow whitelisted IPs access to DNS / Pihole server (Docker support)
+    - Download at: [dns-whitelist.sh](https://github.com/Aetherinox/csf-firewall/blob/main/extras/scripts/dns-whitelist.sh)
+- `feat(package)`: add package `Colors`
+- `feat(package)`: add support for `NO_COLOR` env var for all output by csf/lfd <!-- md:github issue-157 right -->
+- `feat(install)`: add support for `NO_COLOR` env var in csf installer, can exclude color codes in output <!-- md:github issue-157 right -->
+- `feat(lfd)`: detect more failed **Dovecot** logins from all versions
+- `feat(csf)`: add rollback feature; new setting `ROLLBACK_ENABLE`, restore last working firewall rules if restart fails
+- `feat(csf)`: log all ssh actions to `/var/log/lfd.log`
+- `feat(conf)`: validate and log bad settings defined in `/etc/csf/csf.conf`
+- `fix(urlget)`: read correct exit code from curl / wget in lfd, good queries no longer report as failed <!-- md:version bug-16.02 right -->
+- `fix(alerts)`: prevent color codes in alerts, emails, logs
+- `fix(csf)`: stop comments from changing temp rules <!-- md:version bug-12.xx right --> <!-- md:github issue-166 right -->
+- `fix(csget)`: run `GET` downloads without shell, prevent quotes in `SPONSOR_LICENSE` running commands as root
+- `fix(csget)`: url encode `SPONSOR_LICENSE`, special characters in license can't break insiders update checks
+- `fix(csget)`: stop `csget` from crashing if bad version file downloaded; stop comparing `cxs`/`cmm` versions against csf
+- `fix(csget)`: write download errors to `.error` files; previously left empty, tells why update check failed
+- `fix(csget)`: remove large gap in terminal output when color output disabled
+- `fix(displayui)`: ignore blank logfile lines shown on csf web ui page "**View Iptables Log**" <!-- md:version bug-12.xx right -->
+- `fix(displayui)`: show date/time on "**View Iptables Log**" page <!-- md:version bug-14.xx right -->
+- `fix(displayui)`: support newer date/time log format `2026-12-21T14:07:36` <!-- md:version bug-12.xx right -->
+- `fix(sanity)`: support Windows line endings in `sanity.txt`
+- `fix(sanity)`: sanity check detected incorrect "out of range" values in `csf.conf`
+- `fix(sanity)`: reject text in number only settings, use default value instead
+- `fix(resellers)`: resellers can only allow, deny, unblock single IPs; restrict blocking massive ranges (eg: `1.0.0.0/1`)
+- `fix(lookupip)`: show hostnames for IPv6 addresses without needing `Socket6` on servers where CSF can't use `host` cmd
+- `fix(lfd)`: use real IP when Dovecot username has fake `rip=`; prevent attackers from getting someone else's IP blocked
+- `fix(lfd)`: detect missed logins and denied requests missed in Postfix, BIND, Apache, ModSecurity (nginx) logs
+- `fix(lfd)`: ignore IPs copied inside ICMP error logs; no longer count toward port scan blocks
+- `fix(sendmail)`: improve security of alert emails, and how they are sent
+- `fix(ui)`: improve security of iptables status checks in web interface
+- `fix(config)`: check `csf.conf` values when config is loaded; replace bad values with default
+- `fix(security)`: run firewall commands in csf/lfd without shell <!-- md:version bug-9.xx right -->
+- `fix(security)`: fix security vulnerability in `csf.conf` settings <!-- md:version bug-9.xx right -->
+- `fix(csf)`: show startup warnings when csf is restarted from web interface
+- `fix(lfd)`: write `csf.conf` warnings to `lfd.log` when lfd starts
+- `fix(csf)`: start CSF normally if `FASTSTART` fails to restore firewall rules after reboot; server isn't left without a firewall
+- `fix(pre.d)`: csf loader `pre.d` not properly listing all loaded scripts for user
+- `fix(post.d)`: csf loader `post.d` not properly listing all loaded scripts for user
+- `fix(urlget)`: ensure urlget checks new setting `URLGET_SSL_DISABLED` <!-- md:version bug-16.04 right -->
+- `docs(install)`: add instructions for activating install with `NO_COLOR` <!-- md:github issue-157 right -->
+
+<br />
+
 ### <!-- md:version stable- --> 16.04 <small>Dec 20 2026</small> { id="16.04" }
 
 - `feat(conf)`: Add new setting `URLGET_SSL_DISABLED`
@@ -42,18 +91,18 @@ tags:
 - `feat(packages)`: Detect missing dependencies on server
 - `refactor(cloudflare)`: Revise `"csf.cloudflare"` header with better instructions
 - `refactor(modules)`: Call imported subs by fully qualified name 
-- `fix(cloudflare)`: Failed requests logged an empty message <!-- md:github issue-154 right --> <!-- md:version bug-14.x right -->
-- `fix(cloudflare)`: CLI joined domain args with no separator <!-- md:github issue-154 right --> <!-- md:version bug-14.x right -->
+- `fix(cloudflare)`: Failed requests logged an empty message <!-- md:version bug-14.xx right --> <!-- md:github issue-154 right -->
+- `fix(cloudflare)`: CLI joined domain args with no separator <!-- md:version bug-14.xx right --> <!-- md:github issue-154 right -->
 - `fix(cloudflare)`: Automatic blocks never sent to Cloudflare <!-- md:github issue-154 right -->
 - `fix(security)`: HTTPS requests now verify certificates
 - `fix(install)`: Certain folders allow transverse permission for owner
-- `fix(cpanel)`: Remove deprecated `"icon.gif"`; error "No such file or directory" <!-- md:version bug-12.x right -->
+- `fix(cpanel)`: Remove deprecated `"icon.gif"`; error "No such file or directory" <!-- md:version bug-12.xx right -->
 - `fix(webmin)`: Authentic theme not showing confirmation dialog for service shutdown
 - `refactor(install)`: Revised installation process and better output to the user
 - `fix(lfd)`: Process tracking checks raw socket hex instead of calling `addr_parse` for every socket <!-- md:github issue-153 right -->
 - `fix(killssh)`: Match blocked IP on raw `/proc` hex <!-- md:github issue-153 -->
-- `perf(checkip)`: `addr_parse` no longer uses `Net::IP` or `Math::BigInt`; perf boost <!-- md:github issue-153 right --> <!-- md:version bug-15.02 right -->
-- `fix(getethdev)`: Passing binary without exec bit to getethdev can cause lfd to crash <!-- md:version bug-14.x right -->
+- `perf(checkip)`: `addr_parse` no longer uses `Net::IP` or `Math::BigInt`; perf boost <!-- md:version bug-15.02 right --> <!-- md:github issue-153 right -->
+- `fix(getethdev)`: Passing binary without exec bit to getethdev can cause lfd to crash <!-- md:version bug-14.xx right -->
 - `fix(blocklists)`: Update url for ciarmy.com => https://cinsscore.com in `csf.blocklist`
 
 <br />
