@@ -122,16 +122,22 @@ our $ipv6reg     = qr/(?<![A-Za-z0-9_.:%-])($ipv6address)(?![A-Za-z0-9_.:%-])/;
 
 my %config;
 my %configsetting;
-my $configfile  = "/etc/csf/csf.conf";
 my $warning;
 my $version;
+my %defaults;
 my $slurpreg 	= ConfigServer::Slurp->slurpreg;
 my $cleanreg 	= ConfigServer::Slurp->cleanreg;
-my %defaults;
-my $defaultsfile = "/usr/local/csf/lib/defaults.txt";
 
 # #
-#   Declare › Value Checks
+#   Declare › Files
+# #
+
+my $file_config     = "/etc/csf/csf.conf";
+my $file_defaults   = "/usr/local/csf/lib/defaults.txt";
+my $file_sanity     = "/usr/local/csf/lib/sanity.txt";
+
+# #
+#   Declare › Check › Value
 #   
 #   The commands below are used in iptable commands, which are allowed
 #   to run as room.
@@ -241,7 +247,7 @@ sub loadconfig
 	undef %config;
 	undef $warning;
 
-	my @file = ConfigServer::Slurp::slurp( $configfile );
+	my @file = ConfigServer::Slurp::slurp( $file_config );
 	foreach my $line ( @file )
 	{
 		$line =~ s/$cleanreg//g;
@@ -264,12 +270,12 @@ sub loadconfig
 		}
 		else
 		{
-			Carp::croak( "*Error* Invalid configuration line [$line] in $configfile" );
+			Carp::croak( "*Error* Invalid configuration line [$line] in $file_config" );
 		}
 	
 		if ( $configsetting{$name} )
 		{
-			Carp::croak( "*Error* Setting $name is repeated in $configfile - you must remove the duplicates and then restart csf and lfd" );
+			Carp::croak( "*Error* Setting $name is repeated in $file_config - you must remove the duplicates and then restart csf and lfd" );
 		}
 	
 		$config{$name}          = $value;
@@ -325,7 +331,7 @@ sub loadconfig
 		my $target = _drop_target( $config{$name} );
 		if ( !defined( $target ) )
 		{
-			$warning   .= "*WARNING* $name in $configfile must be DROP, REJECT, or TARPIT - set to DROP\n";
+			$warning   .= "*WARNING* $name in $file_config must be DROP, REJECT, or TARPIT - set to DROP\n";
 			$target     = "DROP";
 		}
 
@@ -338,6 +344,7 @@ sub loadconfig
 	# #
 
 	_check_values( grep { !/\ACLUSTER_(?:SENDTO|RECVFROM)\z/ } sort keys %value_checks );
+	_check_numbers( );
 
 	# #
 	#   Set by CSF only; ignore value if added to csf.conf
@@ -911,7 +918,7 @@ sub getsingle
 	$item = _trim( $item, 1 );
 	return undef if !defined( $item ) || $item eq "";
 
-	open ( my $IN, "<", $configfile ) or return undef;
+	open ( my $IN, "<", $file_config ) or return undef;
 	CORE::flock( $IN, Fcntl::LOCK_SH() );
 
 	my $value;
@@ -950,13 +957,13 @@ sub getsingle
 		else
 		{
 			close( $IN );
-			Carp::croak( "*Error* Invalid configuration line [$line] in $configfile" );
+			Carp::croak( "*Error* Invalid configuration line [$line] in $file_config" );
 		}
 
 		if ( $found )
 		{
 			close( $IN );
-			Carp::croak( "*Error* Setting $item is repeated in $configfile - you must remove the duplicates and then restart csf and lfd" );
+			Carp::croak( "*Error* Setting $item is repeated in $file_config - you must remove the duplicates and then restart csf and lfd" );
 		}
 
 		$value  = $setting;
@@ -977,9 +984,9 @@ sub getdefault
 {
 	my $item = _trim( shift, 1 );
 
-	if ( -e $defaultsfile )
+	if ( -e $file_defaults )
 	{
-		open ( my $IN, "<", $defaultsfile ) or die "Cannot open $defaultsfile: $!";
+		open ( my $IN, "<", $file_defaults ) or die "Cannot open $file_defaults: $!";
 		CORE::flock( $IN, Fcntl::LOCK_SH() );
 		my @data = <$IN>;
 		close ( $IN );
@@ -1203,7 +1210,6 @@ sub _drop_target
 		if !defined( $value );
 
 	$value = join( ' ', split( ' ', $value ) );
-
 	return $value
 		if $value =~ /\A(?:DROP|REJECT(?: --reject-with [a-z0-9-]+)?|TARPIT(?: --(?:tarpit|honeypot|reset))?)\z/;
 
@@ -1211,12 +1217,12 @@ sub _drop_target
 }
 
 # #
-#   Config › Check Values
+#   Config › Check › Values
 #   
 #   Check settings listed in %value_checks. Bad vals replaced with default.
 #   Bad items removed. Throw warning to user.
 #   
-#   Empty and missing settings are skipped.
+#   Empty and missing settings skipped.
 #   
 #   @params     names           list            Names of settings to check
 #   @return                     void
@@ -1248,8 +1254,51 @@ sub _check_values
 		}
 
 		$config{$name}  = @valid ? join( ',', @valid ) : $check->{default};
-		$warning       .= "*WARNING* $name in $configfile is not valid - "
+		$warning       .= "*WARNING* $name in $file_config is not valid - "
 		                . ( @valid ? "removed bad entries" : $config{$name} eq "" ? "ignored" : "set to $config{$name}" ) . "\n";
+	}
+
+	return;
+}
+
+# #
+#   Config › Check › Numbers
+#   
+#   Check settings in sanity.txt that only accept a num. If setting
+#   has text instead of a number, replace with default value.
+#   Throw user a warning.
+#   
+#   Numbers outside recommended range are not changed. 
+#   
+#   Empty / missing settings skipped.
+#   
+#   @eg         LF_SSHD = "abc"
+#                   >   5           Default from sanity.txt
+#               LF_SSHD = "500"
+#                   >   500         Not changed
+#   
+#   @return                     void
+# #
+
+sub _check_numbers
+{
+	return
+		if !-e $file_sanity;
+
+	foreach my $line ( ConfigServer::Slurp::slurp( $file_sanity ) )
+	{
+		$line =~ s/$cleanreg//g;
+
+		my ( $name, $range, $def ) = split( /=/, $line, 3 );
+		next
+			if !defined( $def ) or $def !~ /\A[0-9]+\z/ or $range !~ /\A[0-9|-]+\z/;
+
+		my $value = $config{$name};
+		next
+			if !defined( $value ) or $value !~ /\S/ or $value =~ /\A\s*-?[0-9]+(?:\.[0-9]+)?\s*\z/;
+
+		$config{$name}  = $def;
+		$warning        .= "*WARNING* $name in $file_config is not valid - set to $def\n";
 	}
 
 	return;

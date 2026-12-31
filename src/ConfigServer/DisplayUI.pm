@@ -2735,6 +2735,19 @@ EOD
             }
         }
 
+        # #
+        #   Bad values which were replaced with the default
+        # #
+
+        my $warnings = defined( $newconfig->{warning} ) ? $newconfig->{warning} : "";
+        foreach my $line ( split( /\n/, $warnings ) )
+        {
+            if ( $line =~ /\A\*WARNING\* (\S+ in \S+ (?:is not valid|must be) .+)\z/ )
+            {
+                print "<br>WARNING: " . ConfigServer::Sanitize::html_escape( $1 ) . "\n";
+            }
+        }
+
         print "<div>Changes saved. You should restart both csf and lfd.</div>\n";
         print "<div><form action='$script' method='post'><input type='hidden' name='action' value='restartboth'><input type='submit' class='btn btn-default' value='Restart csf+lfd'></form></div>\n";
         &renderBtnReturn;
