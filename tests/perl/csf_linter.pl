@@ -1058,7 +1058,6 @@ my %net_calls =
 
     'global.sh' =>
     {
-        'eval'                      => 1,
         'perl'                      => 3,
     },
 
