@@ -427,10 +427,14 @@ elsif ( -e "/etc/cron.d/csf_update" )
 
 # #
 #	Warning › Startup
+#	
+#	Web interface restarts csf with -sf
 # #
 
 if ( ( $input{command} eq "--start" )
 or ( $input{command} eq "-s" )
+or ( $input{command} eq "--startf" )
+or ( $input{command} eq "-sf" )
 or ( $input{command} eq "--restart" )
 or ( $input{command} eq "-r" )
 or ( $input{command} eq "--restartall" )
@@ -1764,7 +1768,7 @@ sub dostart
         }
 
         ConfigServer::Logger::loginfo( "Initializing $C{bluel}csfpre$C{greym} script $C{bluel}${pre}$C{end}" );
-        &syscommand( __LINE__, "$path ; $pre" );
+        &syscommand( __LINE__, [ "/bin/sh", "-c", "$path ; $pre" ] );
     }
 
     if ($config{WATCH_MODE})
@@ -2247,7 +2251,7 @@ sub dostart
         }
 
         ConfigServer::Logger::loginfo( "Initializing $C{bluel}csfpost$C{greym} script $C{bluel}${post}$C{end}" );
-        &syscommand( __LINE__, "$path ; $post" );
+        &syscommand( __LINE__, [ "/bin/sh", "-c", "$path ; $post" ] );
     }
 
     # #
@@ -7886,6 +7890,10 @@ sub loadmodule
 #									&syscommand( __LINE__, 0, "$config{IPTABLES} -v -L -n --line-numbers" );
 #					empty	:	apply ASCII color codes
 #									&syscommand( __LINE__, "$config{IPTABLES} -v -L -n --line-numbers" );
+#	
+#	command:		str		:	split into args; no shell
+#					array	:	args used as-is
+#									&syscommand( __LINE__, [ "/bin/sh", "-c", "$path ; $pre" ] );
 # #
 
 sub syscommand
@@ -7905,6 +7913,22 @@ sub syscommand
     {
         $command  		= shift;
         $force    		= shift;
+    }
+
+    # #
+    #   Run without a shell, values from csf.conf can't run other cmds.
+    #   Any scripts that need shell pass their own args as an array.
+    # #
+
+    my @cmd;
+    if ( ref( $command ) eq "ARRAY" )
+    {
+        @cmd        = @{ $command };
+        $command    = join( " ", @cmd );
+    }
+    else
+    {
+        @cmd        = ConfigServer::Config::command_args( $command );
     }
 
     my $status			= 0;
@@ -7968,6 +7992,12 @@ sub syscommand
             print "debug[$line]: Command:$command\n";
         }
 
+        if ( !@cmd )
+        {
+            ConfigServer::Logger::logwarn( "Skipped invalid command from line $line [$command]" );
+            return;
+        }
+
         if ($iptableslock) {&iptableslock("lock")}
         my @output;
 
@@ -7979,7 +8009,7 @@ sub syscommand
                 local $SIG{'ALRM'} = sub {die "alarm\n"};
                 alarm($config{WAITLOCK_TIMEOUT});
                 my ($childin, $childout);
-                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
+                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, @cmd);
                 @output = <$childout>;
                 waitpid ($cmdpid, 0);
                 alarm(0);
@@ -7994,7 +8024,7 @@ sub syscommand
         else
         {
             my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, @cmd);
             @output = <$childout>;
             waitpid ($cmdpid, 0);
         }
@@ -8057,7 +8087,7 @@ sub syscommand
                 if ($config{DEBUG} >= 1) {print "debug[$line]: Retry (".($cnt+1).") [$command] due to [$output[0]]"}
                 if ($iptableslock) {&iptableslock("lock")}
                 my ($childin, $childout);
-                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $command);
+                my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, @cmd);
                 my @output = <$childout>;
                 waitpid ($cmdpid, 0);
                 if ($iptableslock) {&iptableslock("unlock")}

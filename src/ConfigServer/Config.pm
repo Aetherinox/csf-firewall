@@ -51,11 +51,11 @@ use strict;
 use lib '/usr/local/csf/lib';
 use version;
 use Fcntl ( );
-use Carp;
-use IPC::Open3;
-use ConfigServer::Slurp qw( );
-use ConfigServer::JSON qw( );
-use ConfigServer::Perl::URI qw( );
+use Carp ( );
+use IPC::Open3 ( );
+use ConfigServer::Slurp ( );
+use ConfigServer::JSON ( );
+use ConfigServer::Perl::URI ( );
 
 # #
 #   Declare › Export
@@ -131,6 +131,70 @@ my %defaults;
 my $defaultsfile = "/usr/local/csf/lib/defaults.txt";
 
 # #
+#   Declare › Value Checks
+#   
+#   The commands below are used in iptable commands, which are allowed
+#   to run as room.
+#   
+#   There are other security measures in place, and this is more of a
+#   secondary precaution in case another layer fails.
+#   
+#   Without these checks, users inject their own command in settings:
+#       eg:     ETH_DEVICE = "eth0; random-cmd"   
+#   
+#   Each pattern below defines the list of characters a setting is
+#   allowed to have. If a setting has anything else, then the setting
+#   is replaced with the default value.
+#   
+#   This check ONLY validates the characters in the setting, it does
+#   NOT validate the setting itself.
+#   
+#   @key        match           regex           Pattern the value must match
+#               default         str             Value to use if setting bad
+#               list            bool            Setting is comma separated list;
+#                                               check each item, remove only bad ones
+# #
+
+my $re_device   = qr/[A-Za-z0-9_][A-Za-z0-9_.:@+-]*/;       # eth0, eth+, eth0:1, br-lan
+my $re_rate     = qr/[0-9]+(?:\/[A-Za-z]+)?/;               # 100/s, 30/minute, 5
+my $re_number   = qr/[0-9]+/;                               # 150
+my $re_port     = qr/[A-Za-z0-9:][A-Za-z0-9:-]*/;           # 21, 135:139, ftp
+my $re_rule     = qr/[A-Za-z0-9:;]+/;                       # 22;tcp;5;300
+my $re_network  = qr/[0-9A-Fa-f.:\/,]+/;                    # 172.17.0.0/16
+my $re_host     = qr/[A-Za-z0-9:][A-Za-z0-9_.:\/-]*/;       # 192.0.2.1, host.domain.com
+
+my %value_checks =
+(
+	CLUSTER_PORT        => { match => $re_port,     default => "7777" },
+	CLUSTER_RECVFROM    => { match => $re_host,     default => "",              list => 1 },
+	CLUSTER_SENDTO      => { match => $re_host,     default => "",              list => 1 },
+	CONNLIMIT           => { match => $re_rule,     default => "",              list => 1 },
+	DOCKER_DEVICE       => { match => $re_device,   default => "docker0" },
+	DOCKER_NETWORK4     => { match => $re_network,  default => "172.17.0.0/16" },
+	DOCKER_NETWORK6     => { match => $re_network,  default => "" },
+	ETH_DEVICE          => { match => $re_device,   default => "" },
+	ETH6_DEVICE         => { match => $re_device,   default => "" },
+	ICMP_IN_RATE        => { match => $re_rate,     default => "1/s" },
+	ICMP_OUT_RATE       => { match => $re_rate,     default => "0" },
+	MESSENGER_BURST     => { match => $re_number,   default => "150" },
+	MESSENGER_HTML      => { match => $re_port,     default => "8888" },
+	MESSENGER_HTML_IN   => { match => $re_port,     default => "80",            list => 1 },
+	MESSENGER_HTTPS     => { match => $re_port,     default => "8887" },
+	MESSENGER_HTTPS_IN  => { match => $re_port,     default => "443",           list => 1 },
+	MESSENGER_RATE      => { match => $re_rate,     default => "100/s" },
+	MESSENGER_TEXT      => { match => $re_port,     default => "8889" },
+	MESSENGER_TEXT_IN   => { match => $re_port,     default => "21",            list => 1 },
+	PORTFLOOD           => { match => $re_rule,     default => "",              list => 1 },
+	PORTKNOCKING        => { match => $re_rule,     default => "",              list => 1 },
+	SMTP_PORTS          => { match => $re_port,     default => "25,465,587",    list => 1 },
+	SYNFLOOD_BURST      => { match => $re_number,   default => "150" },
+	SYNFLOOD_RATE       => { match => $re_rate,     default => "100/s" },
+	UDPFLOOD_BURST      => { match => $re_number,   default => "500" },
+	UDPFLOOD_LIMIT      => { match => $re_rate,     default => "100/s" },
+	USE_FTPHELPER       => { match => $re_port,     default => "0" },
+);
+
+# #
 #   Config › Trim
 #	
 #	Certain CSF features will append spaces or underscores_ to the end
@@ -145,7 +209,7 @@ my $defaultsfile = "/usr/local/csf/lib/defaults.txt";
 sub _trim
 {
 	my ( $s, $strip_underscore ) = @_;
-	return undef unless defined $s;
+	return undef unless defined( $s );
 
 	$s =~ s/^\s+|\s+$//g;
 	if ( $strip_underscore )
@@ -165,7 +229,7 @@ sub loadconfig
 	my $class 	= shift;
 	my $self    = {};
 
-	bless $self, $class;
+	bless( $self, $class );
 
 	if ( %config )
 	{
@@ -200,12 +264,12 @@ sub loadconfig
 		}
 		else
 		{
-			croak "*Error* Invalid configuration line [$line] in $configfile";
+			Carp::croak( "*Error* Invalid configuration line [$line] in $configfile" );
 		}
 	
 		if ( $configsetting{$name} )
 		{
-			croak "*Error* Setting $name is repeated in $configfile - you must remove the duplicates and then restart csf and lfd";
+			Carp::croak( "*Error* Setting $name is repeated in $configfile - you must remove the duplicates and then restart csf and lfd" );
 		}
 	
 		$config{$name}          = $value;
@@ -234,29 +298,55 @@ sub loadconfig
 
 	if ( $config{IPTABLES} eq "" or !( -x $config{IPTABLES} ) )
 	{
-		croak "*Error* The path to iptables is either not set or incorrect for IPTABLES [$config{IPTABLES}] in /etc/csf/csf.conf";
+		Carp::croak( "*Error* The path to iptables is either not set or incorrect for IPTABLES [$config{IPTABLES}] in /etc/csf/csf.conf" );
 	}
 
 	if ( -e "/proc/sys/net/netfilter/nf_conntrack_helper" and !$config{USE_FTPHELPER} )
 	{
 		my $setting = ConfigServer::Slurp::slurp( "/proc/sys/net/netfilter/nf_conntrack_helper" );
-		chomp $setting;
+		chomp( $setting );
 
 		if ( $setting == 0 )
 		{
 			open ( my $PROC, ">", "/proc/sys/net/netfilter/nf_conntrack_helper" );
 			print $PROC "1\n";
-			close $PROC;
+			close( $PROC );
 		}
 	}
 
-	if ( $config{WAITLOCK} )
+	# #
+	#   DROP, DROP_OUT are used in commands which are ran as root.
+	#   Only accept known targets:
+    #       DROP, REJECT, TARPIT
+	# #
+
+	foreach my $name ( "DROP", "DROP_OUT" )
 	{
-		$config{IPTABLESWAIT} = "--wait";
+		my $target = _drop_target( $config{$name} );
+		if ( !defined( $target ) )
+		{
+			$warning   .= "*WARNING* $name in $configfile must be DROP, REJECT, or TARPIT - set to DROP\n";
+			$target     = "DROP";
+		}
+
+		$config{$name} = $target;
 	}
 
-	my @results = &systemcmd( "$config{IPTABLES} $config{IPTABLESWAIT} --version" );
-	if ( $results[0] =~ /iptables v(\d+\.\d+\.\d+)/ )
+	# #
+	#   CLUSTER_SENDTO, CLUSTER_RECVFROM can be a path to a file; checked
+	#   later on once file is read.
+	# #
+
+	_check_values( grep { !/\ACLUSTER_(?:SENDTO|RECVFROM)\z/ } sort keys %value_checks );
+
+	# #
+	#   Set by CSF only; ignore value if added to csf.conf
+	# #
+
+	$config{IPTABLESWAIT} = $config{WAITLOCK} ? "--wait" : "";
+
+	my @results = iptablescmd( $config{IPTABLES}, "--version" );
+	if ( $results[ 0 ] =~ /iptables v(\d+\.\d+\.\d+)/ )
 	{
 		$version = $1;
 
@@ -266,17 +356,21 @@ sub loadconfig
 			my @ipdata;
 			eval
 			{
-				local $SIG{__DIE__} 	= undef;
-				local $SIG{'ALRM'}      = sub { die "alarm\n" };
+				local $SIG{__DIE__}     = undef;
+				local $SIG{ALRM}        = sub { die "alarm\n" };
 	
 				alarm( $config{WAITLOCK_TIMEOUT} );
 	
 				my ( $childin, $childout );
-				my $cmdpid  = open3( $childin, $childout, $childout, "$config{IPTABLES} --wait -L OUTPUT -nv" );
+
+				my $cmdpid  = IPC::Open3::open3(
+					$childin, $childout, $childout,
+					$config{IPTABLES}, qw( --wait -L OUTPUT -nv )
+				);
 				@ipdata     = <$childout>;
 
 				waitpid     ( $cmdpid, 0 );
-				chomp       @ipdata;
+				chomp( @ipdata );
 
 				if ( $ipdata[ 0 ] =~ /# Warning: iptables-legacy tables present/ )
 				{
@@ -288,7 +382,7 @@ sub loadconfig
 			alarm( 0 );
 			if ( $@ eq "alarm\n" )
 			{
-				croak "*ERROR* Timeout after $config{WAITLOCK_TIMEOUT} seconds for iptables --wait - WAITLOCK\n";
+				Carp::croak( "*ERROR* Timeout after $config{WAITLOCK_TIMEOUT} seconds for iptables --wait - WAITLOCK\n" );
 			}
 
 			if ( $ipdata[ 0 ] =~ /^Chain OUTPUT/ )
@@ -323,7 +417,7 @@ sub loadconfig
 		{
 			if ( $cc ne "" and ( ( length( $cc ) == 2 and $cc =~ /^[a-zA-Z][a-zA-Z]$/i) or ( length( $cc ) > 2 and $cc =~ /^AS\d+$/i ) ) )
 			{
-				$cc = lc $cc;
+				$cc = lc( $cc );
 				if ( $newcclist eq "" )
 				{
 					$newcclist = "$cc"
@@ -351,18 +445,18 @@ sub loadconfig
 
 	if ($config{DROP_OUT} ne "DROP")
 	{
-		my @data = &systemcmd("$config{IPTABLES} $config{IPTABLESWAIT} -N TESTDENY");
+		my @data = iptablescmd( $config{IPTABLES}, qw( -N TESTDENY ) );
 		unless ($data[0] =~ /^iptables/)
 		{
-			my @ipdata = &systemcmd("$config{IPTABLES} $config{IPTABLESWAIT} -I TESTDENY -j $config{DROP_OUT}");
+			my @ipdata = iptablescmd( $config{IPTABLES}, qw( -I TESTDENY -j ), split( ' ', $config{DROP_OUT} ) );
 			if ($ipdata[0] =~ /^iptables/)
 			{
 				$warning .= "*WARNING* Cannot use DROP_OUT value of [$config{DROP_OUT}] on this server, set to DROP\n";
 				$config{DROP_OUT} = "DROP";
 			}
 
-			&systemcmd("$config{IPTABLES} $config{IPTABLESWAIT} -F TESTDENY");
-			&systemcmd("$config{IPTABLES} $config{IPTABLESWAIT} -X TESTDENY");
+			iptablescmd( $config{IPTABLES}, qw( -F TESTDENY ) );
+			iptablescmd( $config{IPTABLES}, qw( -X TESTDENY ) );
 		}
 	}
 
@@ -373,7 +467,7 @@ sub loadconfig
     #   Set RAW to 1 when the PREROUTING chain can be read.
     # #
 
-	my @raw = &systemcmd( "$config{IPTABLES} $config{IPTABLESWAIT} -L PREROUTING -t raw" );
+	my @raw = iptablescmd( $config{IPTABLES}, qw( -L PREROUTING -t raw ) );
 	if ( $raw[ 0 ] =~ /^Chain PREROUTING/ )
     {
         $config{RAW} = 1
@@ -390,7 +484,7 @@ sub loadconfig
     #   Set MANGLE to 1 when the PREROUTING chain can be read.
     # #
 
-	my @mangle = &systemcmd( "$config{IPTABLES} $config{IPTABLESWAIT} -L PREROUTING -t mangle" );
+	my @mangle = iptablescmd( $config{IPTABLES}, qw( -L PREROUTING -t mangle ) );
 	if ( $mangle[0] =~ /^Chain PREROUTING/ )
     {
         $config{MANGLE} = 1
@@ -451,7 +545,7 @@ sub loadconfig
 		if ( $config{CONNLIMIT} and version->parse($version) >= version->parse("1.4.3")) {$config{CONNLIMIT6} = 1}
 		if ( $config{MESSENGER} and version->parse($version) >= version->parse("1.4.17")) {$config{MESSENGER6} = 1}
 		if ( $config{SMTP_REDIRECT} and version->parse($version) >= version->parse("1.4.17")) {$config{SMTP_REDIRECT6} = 1}
-		my @ipdata = &systemcmd("$config{IP6TABLES} $config{IPTABLESWAIT} -t nat -L POSTROUTING -nv");
+		my @ipdata = iptablescmd( $config{IP6TABLES}, qw( -t nat -L POSTROUTING -nv ) );
 
 		if ($ipdata[0] =~ /^Chain POSTROUTING/)
 		{
@@ -475,9 +569,9 @@ sub loadconfig
 			}
 		}
 
-		my @raw = &systemcmd("$config{IP6TABLES} $config{IPTABLESWAIT} -L PREROUTING -t raw");
+		my @raw = iptablescmd( $config{IP6TABLES}, qw( -L PREROUTING -t raw ) );
 		if ($raw[0] =~ /^Chain PREROUTING/) {$config{RAW6} = 1} else {$config{RAW6} = 0}
-		my @mangle = &systemcmd("$config{IP6TABLES} $config{IPTABLESWAIT} -L PREROUTING -t mangle");
+		my @mangle = iptablescmd( $config{IP6TABLES}, qw( -L PREROUTING -t mangle ) );
 		if ($mangle[0] =~ /^Chain PREROUTING/) {$config{MANGLE6} = 1} else {$config{MANGLE6} = 0}
 	}
 	elsif ($config{IPV6})
@@ -627,7 +721,7 @@ sub loadconfig
         CORE::flock( $FH, Fcntl::LOCK_SH() );
 		my @data = <$FH>;
 		close ($FH);
-		chomp @data;
+		chomp( @data );
 
 		if ( $data[0] =~ /^(\d+)\.(\d+)\.(\d+)/ )
 		{
@@ -659,9 +753,11 @@ sub loadconfig
 			$config{CLUSTER_RECVFROM} 		= join(",", ConfigServer::Slurp::slurp($config{CLUSTER_RECVFROM}));
 			if ( $config{DEBUG} >= 1 ) 		{ $warning .= "[$config{CLUSTER_RECVFROM}]\n" }
 		}
+
+		_check_values( "CLUSTER_SENDTO", "CLUSTER_RECVFROM" );
 	}
 
-	my @ipdata = &systemcmd( "$config{IPTABLES} $config{IPTABLESWAIT} -t nat -L POSTROUTING -nv" );
+	my @ipdata = iptablescmd( $config{IPTABLES}, qw( -t nat -L POSTROUTING -nv ) );
 	if ( $ipdata[0] =~ /^Chain POSTROUTING/ )
 	{
 		$config{NAT} = 1;
@@ -691,7 +787,7 @@ sub loadconfig
 		$config{cc_src} 		= "DB-IP";
 		$config{asn_src} 		= "iptoasn.com";
 		$config{ccl_src} 		= "ipdeny.com";
-		my ($month,$year) 		= sub{ 1+shift, 1900+shift }->((localtime time)[4,5]);
+		my ($month,$year) 		= sub{ 1+shift, 1900+shift }->( ( localtime( time( ) ) )[ 4, 5 ] );
 		$month 					= sprintf("%02d", $month);
 		$config{cc_country} 	= "http://download.db-ip.com/free/dbip-country-lite-$year-$month.csv.gz";
 		$config{cc_city} 		= "http://download.db-ip.com/free/dbip-city-lite-$year-$month.csv.gz";
@@ -699,7 +795,7 @@ sub loadconfig
 		$config{cc_cc} 			= "http://download.geonames.org/export/dump/countryInfo.txt";
 	}
 
-	$config{DOWNLOADSERVER} 	= &getdownloadserver;
+	$config{DOWNLOADSERVER} 	= getdownloadserver( );
 	$self->{warning} 			= $warning;
 
 	return $self;
@@ -813,7 +909,7 @@ sub getsingle
 	my ( $class, $item ) = @_;
 
 	$item = _trim( $item, 1 );
-	return undef if !defined $item || $item eq "";
+	return undef if !defined( $item ) || $item eq "";
 
 	open ( my $IN, "<", $configfile ) or return undef;
 	CORE::flock( $IN, Fcntl::LOCK_SH() );
@@ -854,13 +950,13 @@ sub getsingle
 		else
 		{
 			close( $IN );
-			croak "*Error* Invalid configuration line [$line] in $configfile";
+			Carp::croak( "*Error* Invalid configuration line [$line] in $configfile" );
 		}
 
 		if ( $found )
 		{
 			close( $IN );
-			croak "*Error* Setting $item is repeated in $configfile - you must remove the duplicates and then restart csf and lfd";
+			Carp::croak( "*Error* Setting $item is repeated in $configfile - you must remove the duplicates and then restart csf and lfd" );
 		}
 
 		$value  = $setting;
@@ -887,7 +983,7 @@ sub getdefault
 		CORE::flock( $IN, Fcntl::LOCK_SH() );
 		my @data = <$IN>;
 		close ( $IN );
-		chomp @data;
+		chomp( @data );
 
 		foreach my $line ( @data )
 		{
@@ -896,13 +992,13 @@ sub getdefault
 
 			$name   = _trim( $name, 1 );
 			$value 	= _trim( $value );
-			$value 	= undef if !defined $value || $value eq '';
+			$value 	= undef if !defined( $value ) || $value eq '';
 
 			$defaults{$name} = $value;
 		}
 	}
 
-	return $defaults{$item} if defined $defaults{$item};
+	return $defaults{$item} if defined( $defaults{$item} );
 	return undef;
 }
 
@@ -1015,10 +1111,10 @@ sub systemcmd
 	eval
 	{
 		my ( $childin, $childout );
-		my $pid     = open3( $childin, $childout, $childout, @command );
+		my $pid     = IPC::Open3::open3( $childin, $childout, $childout, @command );
 		@result     = <$childout>;
 		waitpid     ( $pid, 0 );
-		chomp       @result;
+		chomp( @result );
 
 		if ( $result[0] =~ /# Warning: iptables-legacy tables present/ )
 		{
@@ -1027,6 +1123,136 @@ sub systemcmd
 	};
 
 	return @result;
+}
+
+# #
+#   Config › iptables Command
+#   
+#   Run iptables / ip6tables without shell.
+#   
+#   @params     bin             str             Path to iptables / ip6tables
+#               args            list            Args for cmd
+#   @return                     list            Output from cmd
+# #
+
+sub iptablescmd
+{
+	my ( $bin, @args ) = @_;
+
+	return systemcmd( $bin, split( ' ', $config{IPTABLESWAIT} ), @args );
+}
+
+# #
+#   Config › Command Args
+#   
+#   Split cmd into args, run without a shell. Text in quotes stay
+#   together, quotes are removed.
+#   
+#   @eg         iptables -A INPUT -j DROP
+#                   >   iptables | -A | INPUT | -j | DROP
+#               iptables -j LOG --log-prefix 'Firewall: *TCP_IN Blocked* '
+#                   >   iptables | -j | LOG | --log-prefix | Firewall: *TCP_IN Blocked* 
+#   
+#   @params     command         str|undef       Cmd to split
+#   @return     args            list            Args for cmd
+#                                                   ( )         Empty, or quotes do not match
+# #
+
+sub command_args
+{
+	my ( $command ) = @_;
+	my @args;
+
+	return ( )
+		if !defined( $command );
+
+	while ( $command =~ /\G\s*((?:[^\s'"]+|'[^']*'|"[^"]*")+)/gc )
+	{
+		my $arg = $1;
+		$arg    =~ s/'([^']*)'|"([^"]*)"/defined( $1 ) ? $1 : $2/ge;
+		push( @args, $arg );
+	}
+
+	return ( )
+		if $command !~ /\G\s*\z/gc;
+
+	return @args;
+}
+
+# #
+#   Config › Drop Target
+#   
+#   Check the value for DROP / DROP_OUT.
+#   
+#   @eg         DROP
+#               REJECT
+#               REJECT --reject-with icmp-port-unreachable
+#               TARPIT
+#               TARPIT --reset
+#   
+#   @params     value           str|undef       Value from csf.conf
+#   @return                     str|undef       Clean value
+#                                                   undef       Not a valid target
+# #
+
+sub _drop_target
+{
+	my ( $value ) = @_;
+
+	return undef
+		if !defined( $value );
+
+	$value = join( ' ', split( ' ', $value ) );
+
+	return $value
+		if $value =~ /\A(?:DROP|REJECT(?: --reject-with [a-z0-9-]+)?|TARPIT(?: --(?:tarpit|honeypot|reset))?)\z/;
+
+	return undef;
+}
+
+# #
+#   Config › Check Values
+#   
+#   Check settings listed in %value_checks. Bad vals replaced with default.
+#   Bad items removed. Throw warning to user.
+#   
+#   Empty and missing settings are skipped.
+#   
+#   @params     names           list            Names of settings to check
+#   @return                     void
+# #
+
+sub _check_values
+{
+	my ( @names ) = @_;
+
+	foreach my $name ( @names )
+	{
+		my $check = $value_checks{$name};
+		my $value = $config{$name};
+
+		next
+			if !defined( $value ) or $value eq "";
+
+		$value =~ s/\A\s+|\s+\z//g;
+		$value =~ s/\s+//g
+			if $check->{list};
+
+		my @items   = $check->{list} ? grep { $_ ne "" } split( /,/, $value ) : ( $value );
+		my @valid   = grep { /\A$check->{match}\z/ } @items;
+
+		if ( @valid == @items )
+		{
+			$config{$name} = $value;
+			next;
+		}
+
+		$config{$name}  = @valid ? join( ',', @valid ) : $check->{default};
+		$warning       .= "*WARNING* $name in $configfile is not valid - "
+		                . ( @valid ? "removed bad entries" : $config{$name} eq "" ? "ignored" : "set to $config{$name}" ) . "\n";
+	}
+
+	return;
 }
 
 # #
@@ -1082,7 +1308,7 @@ sub getdownloadserver
 		CORE::flock( $DOWNLOAD, Fcntl::LOCK_SH() );
 		my @data = <$DOWNLOAD>;
 		close ( $DOWNLOAD );
-		chomp @data;
+		chomp( @data );
 	
 		foreach my $line ( @data ) 
 		{
@@ -1108,7 +1334,7 @@ sub getdownloadserver
 			}
 		}
 	
-		$chosen = $servers[ rand @servers ];
+		$chosen = $servers[ rand( @servers ) ];
 	}
 
 	# #

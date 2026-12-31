@@ -258,6 +258,22 @@ else
 }
 
 # #
+#   Log warnings found when loading csf.conf
+#   settings that are not valid, replace with default
+# #
+
+if ( $config->{warning} )
+{
+    foreach my $warning_line ( split( /\n/, $config->{warning} ) )
+    {
+        next
+            if $warning_line eq "";
+
+        ConfigServer::Logger::logfile( "normal", "warn", "[STARTUP] $warning_line" );
+    }
+}
+
+# #
 #   Testing flag.
 #	
 #	Enables a cron job to clear iptables if CSF has startup config 
@@ -632,6 +648,13 @@ $cidr           = Net::CIDR::Lite->new;
 $cidr6          = Net::CIDR::Lite->new;
 $gcidr          = Net::CIDR::Lite->new;
 $gcidr6         = Net::CIDR::Lite->new;
+
+# #
+#   Add IPv6 and IPv4 loopback ranges to their CIDR lists.
+#   
+#   Run each addition separately so that failures in one doesn't stop
+#   the other. Disable custom die handle, ignore errors from add().
+# #
 
 eval
 {
@@ -10912,7 +10935,7 @@ sub linefilter
 #   lfd › Iptables Command
 #   
 #   Supports two syntax of command inputs:
-#       1. Legacy (single string shell command)
+#       1. Legacy (single string; split into args, no shell)
 #       2. Arg Vector (argv) (prevent shell parsing)
 #           Supports max of 128 args (IPTABLES_ARGS_MAX)
 #   
@@ -10945,7 +10968,7 @@ sub iptablescmd
 
     local $SIG{CHLD} = 'DEFAULT';
 
-    my ( $argv, $command );
+    my ( $argv, $command, @cmd );
     if (ref($input) eq "ARRAY")
     {
         my $args_i = scalar @{$input};
@@ -11002,6 +11025,13 @@ sub iptablescmd
     {
         $command = $input;
         $command =~ s/;`|//g;
+        @cmd = ConfigServer::Config::command_args( $command );
+
+        if ( !@cmd )
+        {
+            ConfigServer::Logger::logfile( "normal", "error", "iptables: Skipped invalid command [ $command ] on line [ $line ]" );
+            return;
+        }
     }
     else
     {
@@ -11068,7 +11098,7 @@ sub iptablescmd
                 local $SIG{'ALRM'} = sub {die "alarm\n"};
                 alarm($config{WAITLOCK_TIMEOUT});
                 my ($childin, $childout);
-                my @open3_cmd   = $argv ? @{$argv} : ($command);
+                my @open3_cmd   = $argv ? @{$argv} : @cmd;
                 my $cmdpid      = IPC::Open3::open3( $childin, $childout, $childout, @open3_cmd );
                 @output         = <$childout>;
                 waitpid ($cmdpid, 0);
@@ -11081,7 +11111,7 @@ sub iptablescmd
             }
         } else {
             my ($childin, $childout);
-            my @open3_cmd   = $argv ? @{$argv} : ($command);
+            my @open3_cmd   = $argv ? @{$argv} : @cmd;
             my $cmdpid      = IPC::Open3::open3( $childin, $childout, $childout, @open3_cmd );
             @output         = <$childout>;
             waitpid ($cmdpid, 0);
@@ -11103,7 +11133,7 @@ sub iptablescmd
                 if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("debug[$line]: Retry (".($cnt+1).") [$command] due to [$output[0]]")}
                 if ($iptableslock) {&iptableslock("lock")}
                 my ($childin, $childout);
-                my @open3_cmd   = $argv ? @{$argv} : ($command);
+                my @open3_cmd   = $argv ? @{$argv} : @cmd;
                 my $cmdpid      = IPC::Open3::open3( $childin, $childout, $childout, @open3_cmd );
                 @output         = <$childout>;
                 waitpid ($cmdpid, 0);
@@ -15961,7 +15991,7 @@ sub faststart {
         } else {
             &iptableslock("lock");
             my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n" );
             print $childin "*filter\n".join("\n",@faststart4)."\nCOMMIT\n";
             close $childin;
             my @results = <$childout>;
@@ -15985,7 +16015,7 @@ sub faststart {
         } else {
             &iptableslock("lock");
             my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IPTABLES_RESTORE} $config{IPTABLESWAIT} -n");
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPTABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n" );
             print $childin "*nat\n".join("\n",@faststart4nat)."\nCOMMIT\n";
             close $childin;
             my @results = <$childout>;
@@ -16009,7 +16039,7 @@ sub faststart {
         } else {
             &iptableslock("lock");
             my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n" );
             print $childin "*filter\n".join("\n",@faststart6)."\nCOMMIT\n";
             close $childin;
             my @results = <$childout>;
@@ -16033,7 +16063,7 @@ sub faststart {
         } else {
             &iptableslock("lock");
             my ($childin, $childout);
-            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, "$config{IP6TABLES_RESTORE} $config{IPTABLESWAIT} -n");
+            my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IP6TABLES_RESTORE}, split( ' ', $config{IPTABLESWAIT} ), "-n" );
             print $childin "*nat\n".join("\n",@faststart6nat)."\nCOMMIT\n";
             close $childin;
             my @results = <$childout>;
