@@ -5,11 +5,12 @@
 #   @docs               https://docs.configserver.dev
 #   @download           https://download.configserver.dev
 #   @repo               https://github.com/Aetherinox/csf-firewall
-#   @copyright          Copyright (C) 2025-2026 Aetherinox
+#   @copyright          Copyright (C) 2025-2027 Aetherinox
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.20.2026
+#   @updated            12.31.2026
+#   @file               DisplayUI.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -5867,7 +5868,7 @@ sub version_manual
     my ( $ver_curr ) = @_;
 
     my $can_upgrade = 0;
-    my $url_scheme  = $config{URLGET_SSL_DISABLE} == 1 ? "http" : "https";
+    my $url_scheme  = $config{URLGET_SSL_DISABLED} == 1 ? "http" : "https";
     my $url_vertxt  = "${url_scheme}://$config{DOWNLOADSERVER}/csf/version.txt";
 
     # #
