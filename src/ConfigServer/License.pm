@@ -7,7 +7,7 @@
 #   @repo               https://github.com/Aetherinox/csf-firewall
 #   @copyright          Copyright (C) 2025-2026 Aetherinox
 #   @license            GPLv3
-#   @updated            12.13.2026
+#   @updated            12.20.2026
 #
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -357,6 +357,10 @@ sub _license_valid
 #   
 #   @note       Allows both function and class method calls for
 #               compatibility.
+#   
+#   @usage      Read SPONSOR_LICENSE from csf.conf (no license opt):
+#                   my %opts = _opts( );
+#   
 # #
 
 sub _opts

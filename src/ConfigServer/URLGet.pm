@@ -1807,6 +1807,11 @@ sub _post_curl
 #   wget never used, it can only take headers via argv.
 #   
 #   @note       Use sub { post() }, do not call this sub.
+#   
+#   @params     url             str             Req url
+#               headers         hashref         Header (name => value)
+#               body            str             Req body (bytes)
+#               limit           int             Timeout (secs)
 # #
 
 sub _post_route
