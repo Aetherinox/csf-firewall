@@ -198,6 +198,15 @@ By default, every blocklist is commented out with a ++"#"++ symbol at the beginn
 #   TOR|86400|0|https://check.torproject.org/cgi-bin/TorBulkExitList.py?ip=1.2.3.4
 
 # #
+#   @blocklist              TOR Exit Nodes List (IPv6)
+#   @details:               https://github.com/internetdata/tor-ip-database
+#   @notes                  The Tor Project's list above only has IPv4 addresses.
+#                           Requires IPV6 to be enabled in csf.conf
+# #
+
+#   TORV6|86400|0|https://github.com/internetdata/tor-ip-database/releases/latest/download/tor-exit-ipv6.txt
+
+# #
 #   @blocklist              BOGON list
 #   @details:               http://team-cymru.org/Services/Bogons
 # #
