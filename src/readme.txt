@@ -778,6 +778,10 @@ text [HOSTAME] which will be replaced by the servers FQDN hostname.
 
 The HTTPS service obtains the necessary certificates from MESSENGER_HTTPS_CONF.
 
+For servers running nginx, set MESSENGERV1WEBSERVER to "nginx"; the SNI
+certificates are then discovered from the nginx configuration files pointed to
+by MESSENGER_HTTPS_CONF.
+
 The HTML and HTTPS server ports should not be added to the TCP_IN list.
 
 There is a maximum of 15 ports allowed in MESSENGER_HTML_IN and
@@ -810,6 +814,10 @@ litespeed.main.txt
 litespeed.http.txt
 litespeed.https.txt
 
+nginx.main.txt
+nginx.http.txt
+nginx.https.txt
+
 *.main.txt can contain any web server directives required for the service to
 function.
 *.http.txt contains the configuration to offer the HTTP service
@@ -828,6 +836,11 @@ file which must contain appropriate web server configuration to allow PHP
 scripts to run under the MESSENGER_USER account. This line will be included
 within each MESSENGER VirtualHost container. This will replace the
 [MESSENGERV3PHPHANDLER] line from the csf webserver template files.
+
+On nginx, when MESSENGERV3PHPHANDLER is left empty the service creates a
+dedicated php-fpm pool (/run/php-fpm/csf-messenger.sock) running under
+MESSENGER_USER / MESSENGERV3GROUP, falling back to the system socket when
+that is unavailable.
 
 Messenger v2 and v3
 ===================

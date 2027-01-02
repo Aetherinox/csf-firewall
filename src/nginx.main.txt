@@ -1,0 +1,2 @@
+# CSF Messenger nginx configuration
+# Included from /etc/nginx/conf.d/*.conf inside http { } - only listen/server blocks belong here.
