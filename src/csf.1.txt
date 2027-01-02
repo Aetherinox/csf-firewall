@@ -270,6 +270,10 @@ Enable csf and lfd if previously disabled
 .B
 -v,  --version
 Show csf version
+.TP
+.B
+-n,  --news
+Show important news and security update information
 .SH FILES
 .I /etc/csf/csf.conf
 .RS

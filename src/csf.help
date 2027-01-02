@@ -207,6 +207,9 @@ OPTIONS
        -v,  --version
 	      Show csf version
 
+       -n,  --news
+	      Show important news and security update information
+
 FILES
        /etc/csf/csf.conf
 	      The system wide configuration file

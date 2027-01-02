@@ -5,11 +5,12 @@
 #   @docs               https://docs.configserver.dev
 #   @download           https://download.configserver.dev
 #   @repo               https://github.com/Aetherinox/csf-firewall
-#   @copyright          Copyright (C) 2025-2026 Aetherinox
+#   @copyright          Copyright (C) 2025-2027 Aetherinox
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.20.2026
+#   @updated            01.01.2027
+#   @file               Sanitize.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -77,6 +78,11 @@ web page, such as command output sent to a control panel. Control Web Panel
 will take the output of the 'csf --version' command and show it within their
 web page. This prevents xss exploits.
 
+=item news_read( )
+
+Read and filter the news message downloaded by csget. Returns the date, and a
+list of plain text paragraphs.
+
 =item uri_escape( $text )
 
 Percent-encode text for use in a url.
@@ -103,13 +109,25 @@ use lib '/usr/local/csf/lib';
 # #
 
 use Exporter    qw( import );
-our @EXPORT_OK   = qw( html_safe html_escape html_plain uri_escape strip_ansi );
+our @EXPORT_OK   = qw( html_safe html_escape html_plain uri_escape strip_ansi news_read );
 
 # #
 #   Declare › Version
 # #
 
-our $VERSION    = '16.04';
+our $VERSION    = '16.06';
+
+# #
+#   Declare › Constants
+#   
+#   NEWS_BYTES_MAX      Max size of the news message, including date line;
+#                       longer msgs cut, truncate with "..."
+# #
+
+use constant
+{
+    NEWS_BYTES_MAX  => 2048,        # 2 KiB
+};
 
 # #
 #   Sanitize › HTML › Whitelisted Tags / Attribs
@@ -496,6 +514,103 @@ sub html_plain
     my ( $text ) = @_;
 
     return html_escape( strip_ansi( $text, 1 ) );
+}
+
+# #
+#   Sanitize › News › Read
+#   
+#   Read short announcement downloaded by /etc/cron.daily/csget..
+#   Shown in web ui, and with commands:
+#       csf --news
+#       csf -n
+#   
+#   File downloaded from remote server, so we never trust it. Ensure
+#   text is only ever printed, not ran, and ensure we filter it first.
+#       -   Max allowed chars is NEWS_BYTES_MAX; add "..." to end
+#       -   Skip if file is web page / json (server likely sent error?)
+#       -   Only keeps letters, nums, and basic punctuation. Remove
+#               html, terminal codes, backticks, $, |, \, and control chars
+#   
+#   Returned text is plain text; still use html_escape( ) before showing
+#   it in a web page.
+#   
+#   File:       /var/lib/configserver/csf.notice
+#                   2027-01-02
+#   
+#                   First paragraph.
+#   
+#                   Second paragraph.
+#   
+#   @usage      my ( $date, @paragraphs ) = ConfigServer::Sanitize::news_read( );
+#   
+#   @return     date            str             Date; empty if no date or no message
+#               paragraphs      list            Plain text paragraphs; empty if no message
+# #
+
+sub news_read
+{
+    my $file = "/var/lib/configserver/csf.notice";
+    my $text = "";
+
+    open( my $NOTICE, "<", $file ) or return ( "" );
+    read( $NOTICE, $text, NEWS_BYTES_MAX * 2 );
+    close( $NOTICE );
+
+    # #
+    #   Msg too long, cut after last full word, truncae with '...'
+    #   
+    #   Blank lines at the end of the file don't count. Keep a space after
+    #   a link, so that dots don't become part of it.
+    # #
+
+    $text =~ s/[ \t\r\n]+\z//;
+
+    if ( length( $text ) > NEWS_BYTES_MAX )
+    {
+        $text   = substr( $text, 0, NEWS_BYTES_MAX + 1 );
+        $text   =~ s/[ \t\r\n]+[^ \t\r\n]{0,200}\z//;
+        $text   =~ s/[ \t\r\n.,:;!?\-]+\z//;
+        $text   .= $text =~ m{https?://[^ \t\r\n]+\z} ? " ..." : "...";
+    }
+
+    utf8::decode( $text );
+
+    $text =~ s/\A\x{FEFF}//;
+    $text =~ s/\r\n?/\n/g;
+
+    return ( "" )
+        if $text =~ /\A\s*[<{\[]/;
+
+    my $date    = "";
+    my $body    = $text;
+
+    if ( $text =~ /\A\s*([0-9]{4}-[0-9]{2}-[0-9]{2})[ \t]*(?:\n(.*))?\z/s )
+    {
+        $date   = $1;
+        $body   = defined( $2 ) ? $2 : "";
+    }
+
+    # #
+    #   Word processors change these; switch back to normal chars
+    # #
+
+    $body =~ tr/\x{2018}\x{2019}\x{201C}\x{201D}\x{2013}\x{2014}\x{2022}\x{00A0}/''""\-\-\- /;
+
+    my @paragraphs;
+    foreach my $line ( split( /\n\s*\n/, $body ) )
+    {
+        $line =~ s/\s+/ /g;
+        $line =~ s/[^A-Za-z0-9 .,:;'"!?()\/_=#&%+@*\-]//g;
+        $line =~ s/\A +| +\z//g;
+
+        push( @paragraphs, $line )
+            if $line ne "";
+    }
+
+    return ( "" )
+        if !@paragraphs;
+
+    return ( $date, @paragraphs );
 }
 
 # #

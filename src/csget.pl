@@ -6,11 +6,11 @@
 #   @docs               https://docs.configserver.dev
 #   @download           https://download.configserver.dev
 #   @repo               https://github.com/Aetherinox/csf-firewall
-#   @copyright          Copyright (C) 2025-2026 Aetherinox
+#   @copyright          Copyright (C) 2025-2027 Aetherinox
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.21.2026
+#   @updated            01.01.2027
 #   @file               csget.pl
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -510,6 +510,67 @@ sub exec_noshell
 
     waitpid( $pid, 0 );
     return $?;
+}
+
+# #
+#   News › Download
+#   
+#   Get a short release announcement which is shown in the csf web ui.
+#   Only saves the file; which is then filtered by DisplayUI when shown.
+#   
+#   Ensure saved file does not end with .txt extension, otherwise it
+#   will be deleted when csget starts.
+#   
+#   Skip if SSL disabled; someone could change the message.
+#   
+#   Server returns:
+#       Message     Replace old message
+#       Empty       Delete old message
+#       Error       Keep old message
+#   
+#   @params     server      str         Download server
+#   @return     ok          int         Download status
+#                                           1           Success
+#                                           0           Failed
+# #
+
+sub news_download
+{
+    my ( $server ) = @_;
+
+    return 0
+        if !SSL_ENABLED;
+
+    my $file    = "/var/lib/configserver/csf.notice";
+    my $tmp     = "$file.tmp";
+    my $url     = "$server/csf/notice.txt";
+    my @cmd     = split( ' ', $get_cmd );
+
+    unlink( $tmp );
+
+    my $raw     = $get_method eq "get"
+                    ? exec_noshell( $tmp, "/dev/null", 0, @cmd, $url )
+                    : exec_noshell( "/dev/null", "/dev/null", 0, @cmd, $tmp, $url );
+
+    if ( $raw != 0 )
+    {
+        unlink( $tmp );
+        log_dbg( "[INFO]: No notice downloaded from [ $C{bluel}\"$url\"$C{greym} ]; status = [ $C{bluel}\"$raw\"$C{greym} ]" );
+        return 0;
+    }
+
+    if ( -s $tmp )
+    {
+        rename( $tmp, $file );
+        log_dbg( "[PASS]: Downloaded notice from [ $C{greenl}\"$url\"$C{greym} ]" );
+    }
+    else
+    {
+        unlink( $tmp, $file );
+        log_dbg( "[INFO]: Notice is empty; removed old notice" );
+    }
+
+    return 1;
 }
 
 # #
@@ -1355,10 +1416,18 @@ for ( my $x = @downloadservers; --$x; )
 #   Loop Update URL
 # #
 
+my $notice_done = 0;
 foreach my $server ( @downloadservers )
 {
 
     log_dbg( "[INFO]: Connecting to server [ $C{bluel}\"$server\"$C{greym} ]" );
+
+    # #
+    #   News message for csf web ui; only need one server to work
+    # #
+
+    $notice_done = news_download( $server )
+        if !$notice_done and $versions{ "/csf/version.txt" };
 
     # #
     #   Loop $versions

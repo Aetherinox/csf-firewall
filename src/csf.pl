@@ -6,11 +6,11 @@
 #   @docs               https://docs.configserver.dev
 #   @download           https://download.configserver.dev
 #   @repo               https://github.com/Aetherinox/csf-firewall
-#   @copyright          Copyright (C) 2025-2026 Aetherinox
+#   @copyright          Copyright (C) 2025-2027 Aetherinox
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.28.2026
+#   @updated            01.01.2027
 #   @file               csf.pl
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -256,6 +256,7 @@ if ( ( -e "/etc/csf/csf.disable" ) and ( $input{command} ne "--enable" ) and ( $
 
     my %valid_cmds = map { $_ => 1 } (
         "-v",      "--version",
+        "-n",      "--news",
         "-c",      "--check",
         "-p",      "--ports",
         "-h",      "--help",
@@ -338,6 +339,7 @@ if ( $input{command} =~ /\A(?:-s|--start|-r|--restart|-ra|--restartall)\z/ or $i
 if 		( ( $input{command} eq "--status" )			or ( $input{command} eq "-l" ) ) 	{ &dostatus }
 elsif 	( ( $input{command} eq "--status6" ) 		or ( $input{command} eq "-l6" ) ) 	{ &dostatus6 }
 elsif 	( ( $input{command} eq "--version" ) 		or ( $input{command} eq "-v" ) ) 	{ &doversion }
+elsif 	( ( $input{command} eq "--news" ) 			or ( $input{command} eq "-n" ) ) 	{ donews( ) }
 elsif 	( ( $input{command} eq "--stop" )			or ( $input{command} eq "-f" ) ) 	{ &csflock( "lock" );&dostop(0);&csflock( "unlock" ) }
 elsif 	( ( $input{command} eq "--startf" ) 		or ( $input{command} eq "-sf" ) ) 	{ &csflock( "lock" );&dostop(1);&dostart;&csflock( "unlock" ) }
 elsif 	( ( $input{command} eq "--start" ) 			or ( $input{command} eq "-s" ) 		or ( $input{command} eq "--restart" ) or ( $input{command} eq "-r" ) ) { if ( $config{LFDSTART} ) { &lfdstart } else { &csflock( "lock" );&dostop(1);&dostart;&csflock( "unlock" ) } }
@@ -1032,9 +1034,64 @@ sub doversion
     return;
 }
 
-# end doversion
-###############################################################################
-# start dolfd
+# #
+#   News
+#   
+#   Show the latest news and important security announcements about
+#   ConfigServer. The same msg shown in the web ui.
+#   
+#   Message downloaded once a day by /etc/cron.daily/csget, and is
+#   filtered by the Sanitize module before being printed.
+#   
+#   @syntax         --news, -n
+#   @usage          csf --news
+#   @return         void
+# #
+
+sub donews
+{
+    my ( $date, @paragraphs ) = ConfigServer::Sanitize::notice_read( );
+
+    if ( !@paragraphs )
+    {
+        ConfigServer::Logger::loginfo( "There is no news right now$C{end}" );
+        return;
+    }
+
+    # #
+    #   Not in terminal; print plain text
+    # #
+
+    if ( !-t STDOUT )
+    {
+        print join( "\n\n", ( $date ne "" ? $date : ( ) ), @paragraphs ) . "\n";
+        return;
+    }
+
+    ConfigServer::Logger::loglabel( "" );
+    ConfigServer::Logger::loginfo( "$C{yellowd}ConfigServer News" . ( $date ne "" ? " $C{greyd}($date)" : "" ) . "$C{end}" );
+
+    foreach my $paragraph ( @paragraphs )
+    {
+        ConfigServer::Logger::loglabel( "" );
+
+        # #
+        #   Wrap long lines at 76 chars; don't break links
+        # #
+
+        while ( $paragraph =~ /\G(.{1,76}|\S+)(?:\s+|\z)/g )
+        {
+            my $line = $1;
+            $line =~ s{(https?://\S*[A-Za-z0-9/])}{$C{bluel}$1$C{end}}g;
+
+            ConfigServer::Logger::loglabel( $line );
+        }
+    }
+
+    ConfigServer::Logger::loglabel( "" );
+
+    return;
+}
 
 sub dolfd
 {
@@ -5354,27 +5411,6 @@ sub linefilter
     return;
 }
 
-sub autoupdates
-{
-    my $hour 		= int (rand(24));
-    my $minutes 	= int (rand(60));
-
-    unless (-d "/etc/cron.d")
-    {
-        mkdir "/etc/cron.d";
-        chmod( 0755, "/etc/cron.d" );
-    }
-    open (my $OUT,">", "/etc/cron.d/csf_update") or &error(__LINE__,"Could not create /etc/cron.d/csf_update: $!");
-    flock ($OUT, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/cron.d/csf_update: $!");
-    print $OUT <<END;
-SHELL=/bin/sh
-$minutes $hour * * * root /usr/sbin/csf -u
-END
-    close ($OUT);
-    return;
-}
-
-
 # #
 #	License › Verify
 #	
@@ -5541,12 +5577,15 @@ sub doupdate
             # #
             #   Download valid; unpack, run install.sh
             #   Stops before restarting services if install fails for some reason
+            #   
+            #   CSF_UPDATE tells installer to skip its own restart, since csf
+            #   and lfd are restarted below.
             # #
 
             if ( -s "/usr/src/csf.tgz" )
             {
                 ConfigServer::Logger::loginfo( "Unpacking new CSF package $C{bluel}/usr/src/csf.tgz$C{end}" );
-                if ( system( "cd /usr/src && tar -xzf csf.tgz && cd csf && sh install.sh" ) != 0 )
+                if ( system( "cd /usr/src && tar -xzf csf.tgz && cd csf && CSF_UPDATE=1 sh install.sh" ) != 0 )
                 {
                     ConfigServer::Logger::logfail( "The CSF update could not be installed; services were not restarted$C{end}" );
                     exit 1;
