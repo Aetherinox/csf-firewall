@@ -448,9 +448,9 @@ sub main
         print "</div>\n";
         &renderBtnReturn;
     }
-        elsif ( $FORM{action} eq "toggle_autoupdates" )
-    {
-        my $new_val = ( defined( $FORM{val} ) and $FORM{val} eq "1" ) ? "1" : "0";
+		elsif ( $FORM{action} =~ /^toggle_autoupdates_(0|1)$/ )
+	{
+		my $new_val = $1;
 
         sysopen( my $IN, "/etc/csf/csf.conf", Fcntl::O_RDWR() | Fcntl::O_CREAT() ) or die "Unable to open file: $!";
         flock( $IN, Fcntl::LOCK_SH() );
@@ -3971,7 +3971,7 @@ EOF
         my $au_btn     = $au_enabled ? "Disable" : "Enable";
 
         print "<tr><td>"
-            . "<a href='$script?action=toggle_autoupdates&val=$au_next' class='btn btn-default' style='width: 200px;'>$au_btn Auto Updates</a>"
+            . "<button name='action' value='toggle_autoupdates_$au_next' type='submit' class='btn btn-default' style='width: 200px;'>$au_btn Auto Updates</button>"
             . "</td><td style='width:100%'>"
             . "<b>Auto Updates: $au_status</b> <code>(AUTO_UPDATES = \"$config{AUTO_UPDATES}\")</code>"
             . "<br><span style='color:#C18E47;'>&#9888; <b>Major release note:</b> Please review the <a href='https://$config{DOWNLOADSERVER}/csf/changelog.txt' target='_blank'>Changelog</a> before upgrading.</span>"
