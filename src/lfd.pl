@@ -13690,9 +13690,10 @@ sub ui
                         print "Content-type: text/html\r\n";
                         print "\r\n";
                         print "<!DOCTYPE html>\n";
-                        print "<html>\n";
+                        print "<html lang='en'>\n";
                         print "<head>";
                         print "<meta charset=\"UTF-8\">\n";
+                        print "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
 
                         if ( $config{UI_CSP_ENABLED} == 1 && $csp_rule ne '' )
                         {
@@ -13713,426 +13714,445 @@ sub ui
 
 <style>
 
-\@-webkit-keyframes fade-in
-{
-    from { opacity: 0.6; }
-    to { opacity: 1; }
-}
-
-\@-moz-keyframes fade-in
-{
-    from { opacity: 0.6; }
-    to { opacity: 1; }
-}
-
-\@keyframes fade-in
-{
-    from { opacity: 0.6; }
-    to { opacity: 1; }
-}
-
-.fade
-{
-    animation-name:             fade-in, scale-in;
-    animation-duration:         1s, 0.5s;
-    animation-timing-function:  ease-in, linear;
-    animation-direction:        alternate, alternate;
-    animation-iteration-count:  infinite, 1;
-    transition: 				all 0.2s;
-    transform: 					scale(1);
-}
-
-\@keyframes scale-in
-{
-    from {
-        transform: scale(1, 1);
-    }
-    to {
-        transform: scale(1.1, 1.1);
-    }
-}
-
 /*
-    Animations › Pulsate
+    Theme › Light (default)
 */
-
-\@-webkit-keyframes pulsate
-{
-    0% { transform: scale(0.8); opacity: 0.5; }
-    50% { transform: scale(1); opacity: 1; }
-    100% { transform: scale(0.8); opacity: 0.5; }
-}
-
-\@keyframes pulsate
-{
-    0% { transform: scale(0.8); opacity: 0.5; }
-    50% { transform: scale(1); opacity: 1; }
-    100% { transform: scale(0.8); opacity: 0.5; }
-}
-
-.pulsate
-{
-    -webkit-animation: pulsate 3s ease-out;
-    -webkit-animation-iteration-count: infinite; 
-    animation: pulsate 3s ease-out;
-    animation-iteration-count: infinite;
-    opacity: 0.5;
-}
 
 :root,
 [data-theme="light"]
 {
-    --main-bg: 						#dedede;
-    --main-text:					#242424;
-    --login-container-bg: 			#dedede;
-    --login-container-border:		#e3e3e31a;
-    --login-footer-text-n: 			#868686;
-    --login-footer-text-l:			#dd761c;
-    --login-footer-text-h:			#ffa354;
+    color-scheme:               light;
 
-    --input-normal-text: 			#8D8D8D;
-    --input-normal-bg: 				#FFFFFF;
-    --input-normal-border: 			#f7f7f7;
-    --input-focus-line: 			#1F85DE;
-    --input-focus-bg: 				#FFFFFF;
-    --input-focus-border: 			#FFFFFF;
-    --input-focus-text: 			#353535;
-    --input-hover-line: 			#F82561;
-    --input-placeholder-text-n:		#707070;
-    --input-placeholder-text-f:		#000;
-    --theme-icon-svg:				#000;
-    --theme-icon-btn-bg-n:			#CCC;
-    --theme-icon-btn-bg-h:			#2168C5;
-    --theme-icon-btn-icon-n:		#fff;
-    --theme-icon-btn-icon-h:		#FFFFFF;
-    --login-failed-bg: 				#DD6969;
-    --login-failed-border: 			#e3e3e31a;
-    --login-failed-text: 			#FFF;
-    --login-failed-icon-warning: 	#FFF;
-    --login-failed-text-count: 		#FFF;
-    --login-btn-bg: 				#ca2956;
-    --login-btn-text: 				#FFFFFF;
-    --login-btn-border: 			#e3e3e31a;
+    --page-text:                #1d1d20;
 
-    .global-container-main
-    {
-        height:						100%;
-        background:					url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258'><path d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%23e4e4e4'/></svg>") no-repeat bottom center, linear-gradient(to bottom, #FFF 0%, #FFF 100%);
-        background-size: 			cover;
-        background-attachment: 		fixed;
-    }
+    --card-bg:                  #ffffff;
+    --card-border:              #d8d8dc;
+    --card-shadow:              0 24px 60px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 6%);
+
+    --field-bg:                 #f6f6f7;
+    --field-border:             #c4c4ca;
+    --field-border-hover:       #96969e;
+    --field-focus:              #ca2956;
+    --field-focus-ring:         rgb(202 41 86 / 22%);
+
+    --btn-bg:                   #ca2956;
+    --btn-bg-hover:             #b11f49;
+    --btn-text:                 #ffffff;
+
+    --error-bg:                 #fdecef;
+    --error-border:             #efb4c1;
+    --error-text:               #8c1233;
+
+    --toggle-bg:                rgb(0 0 0 / 6%);
+    --toggle-bg-hover:          rgb(0 0 0 / 12%);
+    --toggle-icon:              #3a3a40;
 }
+
+/*
+    Theme › Dark
+*/
 
 [data-theme="dark"]
 {
-    --main-bg: 						#1c1c1c;
-    --main-text:					#FFFFFF;
-    --login-container-bg: 			#282828;
-    --login-container-border:		#e3e3e31a;
-    --login-footer-text-n: 			#868686;
-    --login-footer-text-l:			#dd761c;
-    --login-footer-text-h:			#ffa354;
+    color-scheme:               dark;
 
-    --input-normal-text: 			#C4C4C4;
-    --input-normal-bg: 				#393939;
-    --input-normal-border: 			#e3e3e31a;
-    --input-focus-line: 			#1F85DE;
-    --input-focus-bg: 				#393939;
-    --input-focus-border: 			#e3e3e31a;
-    --input-focus-text: 			#F5F5F5;
-    --input-hover-line: 			#F82561;
-    --input-placeholder-text-n:		#707070;
-    --input-placeholder-text-f:		#919191;
-    --theme-icon-svg:				#FFF;
-    --theme-icon-btn-bg-n:			#383838;
-    --theme-icon-btn-bg-h:			#F11C63;
-    --theme-icon-btn-icon-n:		#707070;
-    --theme-icon-btn-icon-h:		#FFFFFF;
-    --login-failed-bg: 				#991b3f;
-    --login-failed-border: 			#e3e3e31a;
-    --login-failed-text: 			#FFF;
-    --login-failed-icon-warning: 	#FFF;
-    --login-failed-text-count: 		#FFF;
-    --login-btn-bg: 				#ca2956;
-    --login-btn-text: 				#FFFFFF;
-    --login-btn-border: 			#e3e3e31a;
+    --page-text:                #f4f4f5;
 
-    .global-container-main
-    {
-        height: 					100%;
-        background: 				url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258'><path d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%230f0f0f'/></svg>") no-repeat bottom center, linear-gradient(to bottom, #151515 0%, #2f2f2f 100%);
-        background-size: 			cover;
-        background-attachment: 		fixed;
-    }
+    --card-bg:                  #1a1a1b;
+    --card-border:              #343436;
+    --card-shadow:              0 28px 70px rgb(0 0 0 / 50%), 0 2px 8px rgb(0 0 0 / 30%);
+
+    --field-bg:                 #252527;
+    --field-border:             #47474b;
+    --field-border-hover:       #6c6c72;
+    --field-focus:              #ee5580;
+    --field-focus-ring:         rgb(238 85 128 / 28%);
+
+    --btn-bg:                   #ca2956;
+    --btn-bg-hover:             #dc3a68;
+    --btn-text:                 #ffffff;
+
+    --error-bg:                 #3a1722;
+    --error-border:             #74283f;
+    --error-text:               #ffc2d0;
+
+    --toggle-bg:                rgba(0, 0, 0, 0.26);
+    --toggle-bg-hover:          rgb(17, 17, 17);
+    --toggle-icon:              #ffffff;
 }
 
-html, body
+/*
+    Login › Page
+*/
+
+*,
+*::before,
+*::after
 {
-    height: 						100%;
-    margin:							0px;
+    box-sizing:                 border-box;
+}
+
+/*
+    Login › Size
+*/
+
+html
+{
+    font-size:                  16px;
+    font-size:                  max( 16px, min( 0.82vw, 1.9vh, 28px ) );
 }
 
 body
 {
-    background-color: 				var( --main-bg );
-    color:							var( --main-text );
-    font-family:					"Ubuntu", "Corbel", "Calibri", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    margin:                     0;
+    color:                      var( --page-text );
+    font-family:                "Ubuntu", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size:                  1rem;
+    line-height:                1.5;
 }
 
-.login-container
+/*
+    Login › Background
+*/
+
+.global-container-main
 {
-    background-color: 				var( --login-container-bg );
-    border:							1px solid var( --login-container-border );
-    border-radius:					4px;
-    padding:						15px;
-    min-width: 260px;
+    display:                    grid;
+    place-items:                center;
+    min-height:                 100vh;
+    min-height:                 100svh;
+    padding:                    5rem 1.25rem max( 5rem, 15vh );
+    background-repeat:          no-repeat;
+    background-position:        bottom center, bottom center, top left;
+    background-size:            max( 100%, 1123px ) max( 170px, min( 23vw, 32vh ) ), max( 140%, 1600px ) max( 230px, min( 32vw, 46vh ) ), 100% 100%;
 }
 
-.login-footer
+:root .global-container-main
 {
-    font-size: 						clamp(10px, 1.5vw, 14px);
-    padding-top: 					20px;
-    color: 							var( --login-footer-text-n );
+    background-color:           #f7f7f8;
+    background-image:           url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258' preserveAspectRatio='none'><path d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%23dcdce0'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258' preserveAspectRatio='none'><path transform='matrix(-1 0 0 1 1123 0)' d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%23ebebed'/></svg>"), linear-gradient( to bottom, #ffffff 0%, #f4f4f6 100% );
 }
 
-.login-footer a
+[data-theme="dark"] .global-container-main
 {
-    color: 							var( --login-footer-text-l );
-    text-decoration: 				none;
+    background-color:           #570024;
+    background-image:           url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258' preserveAspectRatio='none'><path d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%23141414'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1123 258' preserveAspectRatio='none'><path transform='matrix(-1 0 0 1 1123 0)' d='M327 115c95-9 218 57 337 39C778 136 803 90 912 41c51-19 141-38 195-38C1122 2 1137 2 1152 2c253-1 326 236 0 256l-1125 0L-31 257l-36-74c-34-60 43 23 104 24 116 0 198-83 290-92' fill='%23400a1f'/></svg>"), linear-gradient( to bottom, #8a003a 0%, #570024 100% );
 }
 
-.login-footer a:hover
+/*
+    Login › Box
+*/
+
+.login-card
 {
-    color: 							var( --login-footer-text-h );
-    transition: 					all 0.3s;
+    display:                    grid;
+    grid-template-columns:      minmax( 0, 0.82fr ) minmax( 0, 1fr );
+    width:                      100%;
+    max-width:                  52rem;
+    min-height:                 31rem;
+    overflow:                   hidden;
+    background-color:           var( --card-bg );
+    border-radius:              1.25rem;
+    box-shadow:                 0 0 0 1px var( --card-border ), var( --card-shadow );
 }
+
+/*
+    Login › Box › Brand
+    
+    I cut the large flame off at the edges on purpose
+*/
+
+.login-brand
+{
+    display:                    flex;
+    flex-direction:             column;
+    justify-content:            space-between;
+    padding:                    2.5rem;
+    color:                      #ffffff;
+    background-color:           #a80042;
+    background-image:           url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='24 40 194 402'><path d='M121 42c7 13 39 66 56 136 7-26 16-48 19-61 5.746-21.819 5.738-23.133 8-1 3 42 21 87 48 121 23 28 34 59 34 93 0 63-32.943 91.875-74.013 111.986-4-5 1-14 2-24 2-20-5-36-22-55-20-22-30-39-36-64-7 27-18 45-38 66-18 20-24 37-21 56 1 8 5 17 1 21-49-26-72-65-72-114 0-36 13-61 33-87 32-40 51-78 59-119 5-26 5-53 2-75-1-5-1-7 1-5Z' fill='%23c4104f'/></svg>");
+    background-repeat:          no-repeat;
+    background-position:        right -2.75rem bottom -9.5rem;
+    background-size:            auto 32rem;
+}
+
+.login-brand svg.login-logo
+{
+    display:                    block;
+    width:                      5.5rem;
+    height:                     5.5rem;
+    margin:                     -0.5rem 0 0 -0.3rem;
+}
+
+/*
+    Logo › Color
+*/
+
+.login-brand svg.login-logo path                { fill: #ffffff; }
+.login-brand svg.login-logo path:first-child    { fill: #a80042; }
+
+.login-brand a
+{
+    color:                      inherit;
+    text-decoration:            none;
+    border-radius:              0.25rem;
+}
+
+.login-brand a:hover
+{
+    text-decoration:            underline;
+    text-decoration-thickness:  2px;
+    text-underline-offset:      0.2em;
+}
+
+.login-brand p
+{
+    margin:                     0;
+}
+
+.login-name
+{
+    font-size:                  1.75rem;
+    font-weight:                500;
+    line-height:                1.2;
+    letter-spacing:             -0.015em;
+}
+
+.login-brand .login-version
+{
+    margin-top:                 0.75rem;
+    font-size:                  0.9375rem;
+}
+
+/*
+    Login › Box › Form
+*/
+
+.login-form
+{
+    align-self:                 center;
+    padding:                    2.5rem 3rem;
+}
+
+.login-form h1
+{
+    margin:                     0 0 1.5rem;
+    font-size:                  1.75rem;
+    font-weight:                500;
+    line-height:                1.2;
+    letter-spacing:             -0.015em;
+}
+
+/*
+    Login › Fields
+*/
+
+.login-field
+{
+    margin-bottom:              1.125rem;
+}
+
+.login-field label
+{
+    display:                    block;
+    margin-bottom:              0.375rem;
+    font-size:                  0.9375rem;
+}
+
+.login-field input
+{
+    display:                    block;
+    width:                      100%;
+    height:                     2.875rem;
+    padding:                    0 0.875rem;
+    color:                      inherit;
+    font:                       inherit;
+    background-color:           var( --field-bg );
+    border:                     1px solid var( --field-border );
+    border-radius:              0.5rem;
+    transition:                 border-color 0.15s, box-shadow 0.15s;
+}
+
+.login-field input:hover
+{
+    border-color:               var( --field-border-hover );
+}
+
+.login-field input:focus
+{
+    border-color:               var( --field-focus );
+    box-shadow:                 0 0 0 3px var( --field-focus-ring );
+    outline:                    2px solid transparent;
+}
+
+/*
+    Login › Button
+*/
 
 .btn-login
 {
-    background-color: 				var( --login-btn-bg );
-    color: 							var( --login-btn-text );
-    border: 						1px solid var( --login-btn-border );
-    border-radius: 					4px;
-    padding-left: 					4px;
-    padding-right: 					4px;
-    padding-top: 					7px;
-    padding-bottom: 				7px;
-    min-width: 						100px;
-    margin-top: 					15px;
-    cursor: 						pointer;
-    font-size: 						10pt;
-    font-weight: 					400;
+    display:                    block;
+    width:                      100%;
+    height:                     2.875rem;
+    margin-top:                 1.625rem;
+    color:                      var( --btn-text );
+    font:                       inherit;
+    font-weight:                500;
+    background-color:           var( --btn-bg );
+    border:                     0;
+    border-radius:              0.5rem;
+    cursor:                     pointer;
+    transition:                 background-color 0.15s;
 }
 
 .btn-login:hover
 {
-    transition: 					all 0.3s;
-    border: 						1px solid var( --login-btn-bg );
-    background:						var( --login-btn-bg );
-    filter: 						brightness( 120% );
+    background-color:           var( --btn-bg-hover );
 }
 
-input:not(.btn-login)
+.btn-login:focus-visible,
+#theme-toggle:focus-visible
 {
-    width:                          clamp(200px, 35vw, 400px);
-    max-width:                      400px;
-    min-width:                      200px;
-    padding:                        4px 10px;
-    color:                          var( --input-normal-text );
-    font-size:                      16pt;
-    font-family:                    "Ubuntu", "Corbel", "Calibri", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-    font-weight:                    300;
-    cursor:                         pointer;
-    text-align:                     center;
-    background-image:               linear-gradient( var( --input-hover-line ), var( --input-hover-line ) ), none;
-    background-repeat:              no-repeat;
-    background-position:            50% 100%;
-    background-size:                0% 2px;
-    background-color:               var( --input-normal-bg );
-    border:                         1px solid var( --input-normal-border );
-    transition:
-        background-size 0.3s ease,
-        background-position 0.3s ease,
-        color 0.3s ease,
-        border-color 0.3s ease;
+    outline:                    3px solid var( --field-focus );
+    outline-offset:             3px;
 }
 
-input:hover
+.login-brand a:focus-visible
 {
-    background-size:                100% 2px;
-    background-position:            50% 100%;
-    background-color:               var( --input-hover-bg, var( --input-normal-bg ) );
+    outline:                    2px solid #ffffff;
+    outline-offset:             4px;
 }
 
-input:focus
+/*
+    Login › Failed
+*/
+
+.login-failed
 {
-    color:                          var( --input-focus-text );
-    background-color:               var( --input-focus-bg );
-    background-image:               linear-gradient(var( --input-focus-line ), var( --input-focus-line ) ), none;
-    background-size:                100% 2px;
-    background-position:            50% 100%;
-    border-color:                   var( --input-focus-border );
-    outline:                        none;
+    display:                    flex;
+    gap:                        0.625rem;
+    margin-bottom:              1.375rem;
+    padding:                    0.75rem 0.875rem;
+    color:                      var( --error-text );
+    font-size:                  0.9375rem;
+    background-color:           var( --error-bg );
+    border:                     1px solid var( --error-border );
+    border-radius:              0.5rem;
 }
 
-input::placeholder
+.login-failed svg
 {
-    font-weight:                    lighter;
-    opacity:                        0.8;
-    color:                          var( --input-placeholder-text-n );
+    flex:                       0 0 auto;
+    width:                      1.125rem;
+    height:                     1.125rem;
+    margin-top:                 2px;
+    fill:                       currentColor;
 }
 
-input:focus::placeholder
+.login-failed p
 {
-    opacity:                        0.2;
-    color:                          var( --input-placeholder-text-f );
-    transition:                     0.7s;
+    margin:                     0;
 }
 
-img.login-logo, svg.login-logo
+.login-failed span
 {
-    width: 							100px;
-    animation-name:             	fade-in, scale-in;
-    animation-duration:         	1s, 0.5s;
-    animation-timing-function:  	ease-in, linear;
-    animation-direction:        	alternate, alternate;
-    animation-iteration-count:  	infinite, 1;
-    transition: 					all 0.3s;
-    opacity: 						0.5;
-    transform: 						scale( 1.1 );
+    white-space:                nowrap;
 }
 
-img.login-logo:not(:hover), svg.login-logo:not(:hover)
-{
-    transition: 					all 0.3s;
-    opacity: 						1;
-    transform: 						scale( 1 );
-}
-
-img.login-logo:hover, svg.login-logo:hover
-{
-    animation-name:             	fade-in, scale-in;
-    animation-duration:         	1s, 0.5s;
-    animation-timing-function:  	ease-in, linear;
-    animation-direction:        	alternate, alternate;
-    animation-iteration-count:  	infinite, 1;
-    transition: 					all 0.3s;
-    opacity: 						0.5;
-    transform: 						scale( 1.1 );
-}
-
-.login-form
-{
-    display: 						flex;
-    flex-direction: 				column;
-    align-items: 					center;
-}
-
-.login-container-logo
-{
-    margin-top: 					-75px;
-    margin-bottom:					20px;
-}
-
-.login-container-main
-{
-    position: 						fixed;
-    top: 							50%;
-    left: 							50%;
-    transform: 						translate( -50%, -50% );
-}
-
-.login-notify-failure
-{
-    background-color: 				var( --login-failed-bg );
-    border: 						0px solid var( --login-failed-border );
-    border-radius: 					4px;
-    display: 						flex;
-    justify-content: 				center;
-    align-items: 					center;
-    width: 							clamp( 150px, 35vw, 350px );
-    margin: 						0 auto;
-    color: 							var( --login-failed-text );
-    padding-top: 					clamp( 5px, 40vh, 8px );
-    padding-bottom: 				clamp( 5px, 40vh, 8px );
-    padding-left: 					clamp( 0.1em, 0.5vw, 1.5em );
-    padding-right: 					clamp( 0.1em, 0.5vw, 1.5em );
-    position: 						relative;
-    top: 							20px;
-}
-
-.login-notify-failure-icon
-{
-    text-align: 					left;
-    position: 						absolute;
-    left: 							5px;
-    width: 							18px;
-    padding: 						5px;
-    fill: 							var( --login-failed-icon-warning );
-    height: 						18px;
-    animation-name:             	fade-in, scale-in;
-    animation-duration:         	1s, 0.5s;
-    animation-timing-function:  	ease-in, linear;
-    animation-direction:        	alternate, alternate;
-    animation-iteration-count:  	infinite, 1;
-    transition: 					all 0.3s;
-    opacity: 						0.5;
-}
-
-.login-notify-failure-text
-{
-    font-size: 						0.9rem;
-    font-weight: 					300;
-}
-
-.login-notify-failure-count
-{
-    color: 							var( --login-failed-text-count );
-    right: 							10px;
-    font-size: 						0.8rem;
-    opacity: 						0.8;
-    position: 						absolute;
-}
+/*
+    Login › Theme button
+*/
 
 #theme-toggle
 {
-    position: 						fixed;
-    top: 							16px;
-    right: 							20px;
-    width: 							40px;
-    height: 						40px;
-    border: 						none;
-    border-radius: 					50%;
-    background-color: 				var( --theme-icon-btn-bg-n );
-    cursor: 						pointer;
-    display:						flex;
-    align-items: 					center;
-    justify-content: 				center;
-    z-index: 						1000;
-    transition: 					background-color 0.3s;
+    position:                   absolute;
+    top:                        1.25rem;
+    right:                      1.25rem;
+    display:                    flex;
+    align-items:                center;
+    justify-content:            center;
+    width:                      2.75rem;
+    height:                     2.75rem;
+    padding:                    0;
+    background-color:           var( --toggle-bg );
+    border:                     0;
+    border-radius:              50%;
+    cursor:                     pointer;
+    transition:                 background-color 0.15s;
 }
 
 #theme-toggle:hover
 {
-    background-color: 				var( --theme-icon-btn-bg-h );
+    background-color:           var( --toggle-bg-hover );
 }
 
 #theme-toggle svg
 {
-    width: 							20px;
-    height: 						20px;
-    pointer-events: 				none;
-    transition: 					transform 0.3s;
-    fill: 							var( --theme-icon-btn-icon-n );
+    width:                      1.25rem;
+    height:                     1.25rem;
+    fill:                       var( --toggle-icon );
+    pointer-events:             none;
 }
 
-#theme-toggle:hover svg
+/*
+    Login › Small Screens
+    
+    When screen gets too small, flip the red and flame from the side
+    to the top as a header bar.
+*/
+
+\@media ( max-width: 760px )
 {
-    width: 							20px;
-    height: 						20px;
-    pointer-events: 				none;
-    transition: 					transform 0.3s;
-    fill: 							var( --theme-icon-btn-icon-h );
+    .global-container-main
+    {
+        padding:                5rem 1rem max( 3rem, 14vh );
+    }
+
+    .login-card
+    {
+        grid-template-columns:  minmax( 0, 1fr );
+        max-width:              27rem;
+        min-height:             0;
+    }
+
+    .login-brand
+    {
+        flex-direction:         row;
+        align-items:            center;
+        justify-content:        flex-start;
+        gap:                    1rem;
+        padding:                1.25rem 1.5rem;
+        background-position:    right -2rem top 50%;
+        background-size:        auto 15rem;
+    }
+
+    .login-brand svg.login-logo
+    {
+        width:                  3.5rem;
+        height:                 3.5rem;
+        margin:                 0;
+    }
+
+    .login-name                     { font-size: 1.0625rem; line-height: 1.3; }
+    .login-brand .login-version     { margin-top: 0.125rem; font-size: 0.875rem; }
+    .login-form                     { padding: 1.75rem 1.5rem 2rem; }
+    .login-form h1                  { margin-bottom: 1.25rem; font-size: 1.5rem; }
+}
+
+/*
+    Login › Phone (Side Orientation)
+*/
+
+\@media ( max-height: 620px ) and ( min-width: 761px )
+{
+    .global-container-main          { padding: 1.5rem 5rem; }
+    .login-card                     { min-height: 0; }
+    .login-form                     { padding-top: 1.75rem; padding-bottom: 1.75rem; }
+}
+
+\@media ( prefers-reduced-motion: reduce )
+{
+    *                           { transition: none !important; }
 }
 
 </style>
@@ -14140,8 +14160,8 @@ EOF
                         print "</head>\n";
                         print "<body onload='document.getElementById(\"user\").focus()'>\n";
 
-                        print '<button id="theme-toggle">
-                            <svg id="theme-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="48" height="48" fill="currentColor">
+                        print '<button id="theme-toggle" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">
+                            <svg id="theme-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
                                 <!-- placeholder icon -->
                             </svg>
                         </button>';
@@ -14172,41 +14192,57 @@ EOF
                         })();
                         </script>';
 
-                        print "<div class='global-container-main'>";
-
                         # #
                         #	Login failed
+                        #
+                        #   Number of attempts only shows with UI_RETRY_SHOW_REMAINING
                         # #
+
+                        my $login_failed = "";
 
                         if ( $valid eq "fail" || $valid eq "login-retry" )
                         {
-                            my $auth_attempt_retry = $config{UI_RETRY_SHOW_REMAINING} == 1 ? "$fails{$peeraddress} / $config{UI_RETRY}" : "";
+                            my $auth_attempt_retry = $config{UI_RETRY_SHOW_REMAINING} == 1 ? " <span>Attempt $fails{$peeraddress} of $config{UI_RETRY}.</span>" : "";
 
-                            print "<div class='login-notify-failure'>\n";
-                            print "    <span class='login-notify-failure-icon'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 576 512'><path d='M569.517 440.013C587.975 472.007 564.806 512 527.94 512H48.054c-36.937 0-59.999-40.055-41.577-71.987L246.423 23.985c18.467-32.009 64.72-31.951 83.154 0l239.94 416.028zM288 354c-25.405 0-46 20.595-46 46s20.595 46 46 46 46-20.595 46-46-20.595-46-46-46zm-43.673-165.346l7.418 136c.347 6.364 5.609 11.346 11.982 11.346h48.546c6.373 0 11.635-4.982 11.982-11.346l7.418-136c.375-6.874-5.098-12.654-11.982-12.654h-63.383c-6.884 0-12.356 5.78-11.981 12.654z'/></svg></span>\n";
-                            print "    <span class='login-notify-failure-text'>Authentication failed</span>\n";
-                            print "    <span class='login-notify-failure-count'>$auth_attempt_retry</span>\n";
-                            print "</div>\n";
+                            $login_failed = <<"HTML_EOF";
+            <div class='login-failed' role='alert'>
+                <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 576 512' aria-hidden='true'><path d='M569.517 440.013C587.975 472.007 564.806 512 527.94 512H48.054c-36.937 0-59.999-40.055-41.577-71.987L246.423 23.985c18.467-32.009 64.72-31.951 83.154 0l239.94 416.028zM288 354c-25.405 0-46 20.595-46 46s20.595 46 46 46 46-20.595 46-46-20.595-46-46-46zm-43.673-165.346l7.418 136c.347 6.364 5.609 11.346 11.982 11.346h48.546c6.373 0 11.635-4.982 11.982-11.346l7.418-136c.375-6.874-5.098-12.654-11.982-12.654h-63.383c-6.884 0-12.356 5.78-11.981 12.654z'/></svg>
+                <p>Wrong username or password.$auth_attempt_retry</p>
+            </div>
+HTML_EOF
                         }
 
-                        print "<div class='login-container-main'>";
-                        print "<form action='/' method='post'><div class='login-form' align='center'>\n";
-print <<"SVG_EOF";
-<div class='login-container-logo'>
-    <a href='$app_github_url' target='_blank'>
-        $app_svg_logo_raw
-    </a>
-</div>
-SVG_EOF
-                        print "<table align='center' cellspacing='0' cellpadding='4' class='login-container'>\n";
-                        print "<tr><td><input placeholder='Username' id='user' name='csflogin' type='text' class='input' size='25'></td></tr>\n";
-                        print "<tr><td><input placeholder='Password' name='csfpassword' type='password' class='input' size='25'></td></tr>\n";
-                        print "<tr><td colspan='2' align='center'><input type='submit' value='Enter' class='btn-login'></td></tr>\n";
-                        print "<", "/table>";
-                        print "<div class='login-footer'><a href='$app_github_url'>$app_title</a> v$version</div>";
-                        print "</div></form>\n";
-                        print "</div>";
-                        print "</div>";
+                        # #
+                        #	Login form
+                        # #
+
+                        print <<"HTML_EOF";
+<main class='global-container-main'>
+    <div class='login-card'>
+        <div class='login-brand'>
+            <a href='$app_github_url' target='_blank' rel='noopener noreferrer' aria-label='$app_title on GitHub'>
+                $app_svg_logo_raw
+            </a>
+            <div>
+                <p class='login-name'><a href='$app_github_url' target='_blank' rel='noopener noreferrer'>$app_title</a></p>
+                <p class='login-version'>Version $version</p>
+            </div>
+        </div>
+        <form class='login-form' action='/' method='post'>
+            <h1>Sign in</h1>
+$login_failed            <div class='login-field'>
+                <label for='user'>Username</label>
+                <input id='user' name='csflogin' type='text' autocomplete='username' autocapitalize='none' spellcheck='false'>
+            </div>
+            <div class='login-field'>
+                <label for='password'>Password</label>
+                <input id='password' name='csfpassword' type='password' autocomplete='current-password'>
+            </div>
+            <button class='btn-login' type='submit'>Sign in</button>
+        </form>
+    </div>
+</main>
+HTML_EOF
                         print "\n</body>\n</html>\n";
                     }
 
