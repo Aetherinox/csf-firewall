@@ -1666,7 +1666,7 @@ sub dostart
         unlink ( "/etc/csf/csf.error" );
     }
 
-    &getethdev;
+    getethdev( );
     &modprobe;
 
     $noowner = 0;
@@ -2352,7 +2352,7 @@ sub doadd
     my ($ip,$comment) = split (/\s/,$input{argument},2);
     my $checkip = ConfigServer::CheckIP::checkip(\$ip);
 
-    &getethdev;
+    getethdev( );
 
     if ($ips{$ip} or $ipscidr->find($ip) or $ipscidr6->find($ip)) {
         print "add failed: $ip is one of this servers addresses!\n";
@@ -2436,7 +2436,7 @@ sub dodeny
     my ($ip,$comment) 	= split (/\s/,$input{argument},2);
     my $checkip 		= ConfigServer::CheckIP::checkip(\$ip);
 
-    &getethdev;
+    getethdev( );
 
     if ($ips{$ip} or $ipscidr->find($ip) or $ipscidr6->find($ip))
     {
@@ -2623,7 +2623,7 @@ sub dokill {
         return;
     }
 
-    &getethdev;
+    getethdev( );
 
     sysopen (my $DENY, "/etc/csf/csf.deny", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
     flock ($DENY, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
@@ -2695,7 +2695,7 @@ sub dokill {
 # start dokillall
 sub dokillall {
 
-    &getethdev;
+    getethdev( );
 
     sysopen (my $DENY, "/etc/csf/csf.deny", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.deny: $!");
     flock ($DENY, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.deny: $!");
@@ -2750,7 +2750,7 @@ sub doakill
         return;
     }
 
-    &getethdev;
+    getethdev( );
 
     sysopen (my $ALLOW, "/etc/csf/csf.allow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( )) or &error(__LINE__,"Could not open /etc/csf/csf.allow: $!");
     flock ($ALLOW, Fcntl::LOCK_EX( )) or &error(__LINE__,"Could not lock /etc/csf/csf.allow: $!");
@@ -4999,12 +4999,38 @@ sub version
     return $myv;
 }
 
+# #
+#   csf › Network › Get Interfaces
+#   
+#   Find every network interface and IP on this server, set which
+#   interface the firewall rules apply toward.
+#   
+#   Saves:
+#       %ifaces         All network interfaces
+#       %ips            All ip4 on this server
+#       $ipscidr6       All ip6 on this server; only if ip6 enabled.
+#                           Skip addresses that can't be added.
+#   
+#   Sets interface used by iptables rules:
+#       ETH_DEVICE      Blank       All ip4 interfaces except lo
+#                       Set         Only interface specified
+#       ETH6_DEVICE     Blank       Same as ETH_DEVICE
+#                       Set         Only interface specified
+#   
+#   An alias in ETH_DEVICE is removed, since iptables can't use them:
+#       eth0:1  =>  eth0
+#   
+#   @sets       $ethdevin       $ethdevout          Ip4 in / out
+#               $eth6devin      $eth6devout         Ip5 in / out
+#   @return     none
+# #
+
 sub getethdev
 {
-    my $ethdev 		= ConfigServer::GetEthDev->new();
+    my $ethdev      = ConfigServer::GetEthDev->new();
     my %g_ifaces    = $ethdev->ifaces;
-    my %g_ipv4 		= $ethdev->ipv4;
-    my %g_ipv6 		= $ethdev->ipv6;
+    my %g_ipv4      = $ethdev->ipv4;
+    my %g_ipv6      = $ethdev->ipv6;
 
     foreach my $key ( keys %g_ifaces )
     {
@@ -5028,20 +5054,28 @@ sub getethdev
         }
     }
 
-    ($config{ETH_DEVICE},undef) = split (/:/,$config{ETH_DEVICE},2);
-    if ($config{ETH_DEVICE} eq "") {
-        $ethdevin = "! -i lo";
-        $ethdevout = "! -o lo";
-    } else {
-        $ethdevin = "-i $config{ETH_DEVICE}";
-        $ethdevout = "-o $config{ETH_DEVICE}";
+    ( $config{ETH_DEVICE}, undef ) = split ( /:/, $config{ETH_DEVICE}, 2 );
+
+    if ( $config{ETH_DEVICE} eq "" )
+    {
+        $ethdevin       = "! -i lo";
+        $ethdevout      = "! -o lo";
     }
-    if ($config{ETH6_DEVICE} eq "") {
-        $eth6devin = $ethdevin;
-        $eth6devout = $ethdevout;
-    } else {
-        $eth6devin = "-i $config{ETH6_DEVICE}";
-        $eth6devout = "-o $config{ETH6_DEVICE}";
+    else
+    {
+        $ethdevin       = "-i $config{ETH_DEVICE}";
+        $ethdevout      = "-o $config{ETH_DEVICE}";
+    }
+
+    if ( $config{ETH6_DEVICE} eq "" )
+    {
+        $eth6devin      = $ethdevin;
+        $eth6devout     = $ethdevout;
+    }
+    else
+    {
+        $eth6devin      = "-i $config{ETH6_DEVICE}";
+        $eth6devout     = "-o $config{ETH6_DEVICE}";
     }
     return;
 }
@@ -6051,7 +6085,7 @@ sub dotempdeny
         print "failed: [$ip] is valid IPv6; but IPV6 is not enabled in csf.conf\n";
     }
 
-    &getethdev;
+    getethdev( );
 
     if ($ips{$ip} or $ipscidr->find($ip) or $ipscidr6->find($ip))
     {
@@ -6248,7 +6282,7 @@ sub dotempallow
     if ( !length $timeout || $timeout < 2 ) 	{ $timeout = 3600 }
     if ( $port =~ /\*/ )						{ $port = "" }
 
-    &getethdev;
+    getethdev( );
 
     if ($inout =~ /in/) {
         if ($port) {
@@ -6328,7 +6362,7 @@ sub dotemprm
         print "failed: [$ip] is valid IPv6 but IPV6 is not enabled in csf.conf\n";
     }
 
-    &getethdev;
+    getethdev( );
 
     if (! -z "/var/lib/csf/csf.tempban")
     {
@@ -6501,7 +6535,7 @@ sub dotemprmd
         print "failed: [$ip] is valid IPv6 but IPV6 is not enabled in csf.conf\n";
     }
 
-    &getethdev;
+    getethdev( );
 
     if (! -z "/var/lib/csf/csf.tempban")
     {
@@ -6607,7 +6641,7 @@ sub dotemprma
         print "failed: [$ip] is valid IPv6 but IPV6 is not enabled in csf.conf\n";
     }
 
-    &getethdev;
+    getethdev( );
 
     if (! -z "/var/lib/csf/csf.tempallow")
     {
@@ -6683,9 +6717,11 @@ sub dotemprma
 # end dotemprma
 ###############################################################################
 # start dotempf
-sub dotempf {
-    &getethdev;
-    if (! -z "/var/lib/csf/csf.tempban") {
+sub dotempf
+{
+    getethdev( );
+    if ( ! -z "/var/lib/csf/csf.tempban" )
+    {
         sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ));
         flock ($TEMPBAN, Fcntl::LOCK_EX( ));
         my @data = <$TEMPBAN>;

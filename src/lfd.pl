@@ -10,7 +10,8 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.19.2026
+#   @updated            01.01.2027
+#   @file               lfd.pl
 #   
 #   This program is free software; you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -101,7 +102,7 @@ return 1
 #   Declare › Version
 # #
 
-our $VERSION = "16.04";
+our $VERSION = "16.06";
 
 # #
 #   Declare › Constants
@@ -207,8 +208,8 @@ our (
 # #
 #   lfd › CSF › Disabled
 #   
-#   If csf is disabled by the user; file /etc/csf/csf.disable will
-#   be created as a way to keep track of CSF's status.
+#   If user disables csf, the file '/etc/csf/csf.disable' is created,
+#   as a way to keep track of CSF's status.
 # #
 
 if ( -e "/etc/csf/csf.disable" )
@@ -220,7 +221,8 @@ if ( -e "/etc/csf/csf.disable" )
 # #
 #   lfd › CSF › Errors
 #   
-#   Check the csf error file for any issues before starting lfd.
+#   File '/etc/csf/csf.error' is used for certain errors.
+#   If file not empty; abort.
 # #
 
 if ( -e "/etc/csf/csf.error" )
@@ -250,7 +252,7 @@ my $codename        = ConfigServer::Config->getCodename( );
 
 if ( !$config{LF_DAEMON} )
 {
-    &shutdown( __LINE__, "*Error* LF_DAEMON not enabled in /etc/csf/csf.conf" )
+    main::shutdown( __LINE__, "*Error* LF_DAEMON not enabled in /etc/csf/csf.conf" )
 }
 else
 {    
@@ -287,7 +289,7 @@ if ( $config->{warning} )
 
 if ( $config{TESTING} )
 {
-    &shutdown( __LINE__, "*Error* lfd will not run with TESTING enabled in /etc/csf/csf.conf" )
+    main::shutdown( __LINE__, "*Error* lfd will not run with TESTING enabled in /etc/csf/csf.conf" )
 }
 
 # #
@@ -531,14 +533,14 @@ else
 #   Define › App Variables
 # #
 
-my $app_title = ConfigServer::Sanitize::html_escape( APP_NAME() );
-my $app_github_url = APP_URL;
+my $app_title       = ConfigServer::Sanitize::html_escape( APP_NAME() );
+my $app_github_url  = APP_URL;
 my $app_svg_logo_raw = <<'SVG';
-<svg class="login-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="120" height="auto" preserveAspectRatio="xMidYMid meet">
+<svg class="login-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="120" height="120" preserveAspectRatio="xMidYMid meet">
     <g id="transformGroup" transform="scale(1) translate(0 0) rotate(0)">
-        <path d="M 153.171 309.301 C 148.062 327.815, 138.987 342.266, 119.133 363.500 C 109.551 373.749, 107.194 376.959, 102.985 385.500 C 100.275 391, 97.535 397.965, 96.897 400.979 C 95.424 407.931, 96.292 425.010, 98.416 430.876 C 100.650 437.047, 100.462 439.887, 97.750 440.926 C 95.766 441.686, 96.504 442.273, 104 445.893 C 132.088 459.458, 175.989 459.768, 204.481 446.604 C 210.886 443.645, 212.098 442.722, 211.493 441.263 C 210.463 438.780, 210.501 438.470, 212.999 429.045 C 214.880 421.949, 215.157 418.895, 214.727 410.045 C 213.852 392.089, 209.622 383.465, 192.358 364.444 C 173.286 343.430, 166.546 332.810, 160.138 313.672 C 157.960 307.167, 156.010 301.677, 155.806 301.472 C 155.601 301.268, 154.415 304.791, 153.171 309.301" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
-        <path d="M 120.443 42.092 C 120.072 42.692, 120.334 48.892, 121.025 55.868 C 122.734 73.123, 121.834 101.029, 119.098 115.650 C 113.658 144.719, 102.901 172.578, 86.723 199.500 C 79.301 211.850, 71.923 222.169, 58.657 238.756 C 46.630 253.794, 40.414 263.476, 35.702 274.509 C 28.692 290.924, 26 305.061, 26 325.455 C 26 359.052, 35.782 385.759, 56.918 409.867 C 67.788 422.265, 88.355 438.659, 95.136 440.331 C 99.522 441.412, 100.624 438.988, 98.594 432.724 C 93.944 418.376, 94.445 403.998, 100.066 390.496 C 104.313 380.295, 107.276 376.029, 119.039 363.175 C 133.842 347.001, 139.451 339.666, 144.411 330 C 148.769 321.509, 153.300 309.246, 154.557 302.548 C 154.923 300.597, 155.510 299.003, 155.861 299.007 C 156.213 299.011, 157.235 302.048, 158.133 305.757 C 163.479 327.837, 171.047 340.053, 198.553 371 C 206.162 379.561, 211.611 389.038, 214.079 398 C 216.152 405.531, 215.660 421.296, 213.056 430.746 C 209.570 443.393, 211.350 444.796, 222.095 437.873 C 244.494 423.441, 262.315 404.262, 272.925 383.171 C 277.465 374.146, 282.641 358.067, 284.570 347 C 286.561 335.581, 286.034 313.718, 283.487 302 C 278.365 278.442, 267.866 256.933, 252.003 237.500 C 225.216 204.685, 206.613 159.041, 204.156 120.105 C 203.619 111.600, 203.171 109.510, 201.691 108.605 C 199.052 106.992, 197.527 109.581, 196.129 118.050 C 195.486 121.940, 191.811 133.439, 187.961 143.602 C 184.112 153.765, 179.940 165.620, 178.691 169.947 L 176.420 177.814 173.725 163.521 C 168.619 136.444, 157.730 102.947, 146.074 78.467 C 140.130 65.984, 128.918 45.801, 126.231 42.750 C 124.499 40.784, 121.465 40.439, 120.443 42.092" stroke="none" fill="#cc1414" fill-rule="evenodd"/>
-        <path d="M 255.366 195.488 C 254.607 197.466, 258.183 203.384, 267.458 215.500 C 285.451 239.004, 288.248 242.987, 293.242 252.222 L 298.500 261.943 317.782 261.972 C 340.632 262.005, 343.009 261.400, 346.010 254.788 C 347.749 250.956, 347.958 248.130, 347.978 228.218 C 348.002 203.832, 347.410 200.562, 342.199 196.286 C 339.510 194.080, 339.342 194.072, 297.719 194.036 C 261.634 194.005, 255.859 194.203, 255.366 195.488 M 378.164 195.689 C 371.640 198.904, 371.500 199.581, 371.500 228 C 371.500 256.524, 371.638 257.177, 378.326 260.351 C 381.406 261.812, 387.258 262, 429.651 261.996 C 475.880 261.993, 477.612 261.924, 480.810 259.974 C 486.469 256.524, 487 253.781, 487 228 C 487 202.219, 486.469 199.476, 480.810 196.026 C 477.610 194.075, 475.902 194.008, 429.500 194.027 C 387.011 194.043, 381.117 194.234, 378.164 195.689 M 307.499 284.001 C 307.159 284.552, 307.902 289.615, 309.151 295.251 C 311.112 304.102, 311.444 308.638, 311.579 328.500 L 311.735 351.500 394.784 351.756 L 477.833 352.011 481.052 349.302 C 486.590 344.643, 487 342.435, 486.998 317.282 C 486.997 291.276, 486.516 289.226, 479.500 285.282 L 475.500 283.033 391.809 283.016 C 336.993 283.006, 307.904 283.346, 307.499 284.001 M 124.437 357.250 L 121.500 360.500 124.750 357.563 C 126.537 355.948, 128 354.485, 128 354.313 C 128 353.540, 127.175 354.221, 124.437 357.250 M 191 363.313 C 191 363.485, 192.463 364.948, 194.250 366.563 L 197.500 369.500 194.563 366.250 C 191.825 363.221, 191 362.540, 191 363.313 M 306.233 374.250 C 305.676 374.938, 303.326 380, 301.011 385.500 C 293.737 402.778, 283.812 418.621, 270.668 433.940 C 268.101 436.932, 266 440.004, 266 440.767 C 266 441.929, 271.858 442.100, 302.250 441.827 C 334.949 441.532, 338.860 441.321, 342.173 439.673 C 348.608 436.471, 349 434.525, 349 405.802 L 349 380.406 345.208 376.703 L 341.416 373 324.330 373 C 311.868  373, 306.971 373.338, 306.233 374.250 M 376.697 376.798 L 372.905 380.682 373.203 407.262 L 373.500 433.842 376 436.516 C 381.224 442.103, 380.227 442, 429.200 441.994 C 457.195 441.991, 475.917 441.595, 478.209 440.959 C 480.248 440.392, 483.286 438.560, 484.959 436.887 L 488 433.846 488 408.324 C 488 387.712, 487.712 382.194, 486.500 379.642 C 483.497 373.312, 485.379 373.529, 430.495 373.207 L 380.489 372.915 376.697 376.798 M 95.286 412.500 C 95.294 415.250, 95.488 416.256, 95.718 414.736 C  95.947 413.216, 95.941  410.966, 95.704 409.736 C 95.467 408.506, 95.279 409.750, 95.286 412.500 M 215.286 412.500 C 215.294 415.250, 215.488 416.256, 215.718 414.736 C 215.947 413.216, 215.941 410.966, 215.704 409.736 C 215.467 408.506, 215.279 409.750, 215.286 412.500" stroke="none" fill="#b3b3b3" fill-rule="evenodd"/>
+        <path d="M156 299c-7 27-18 45-38 66-18 20-24 37-21 56 1 8 5 17 1 21 16 9 36 14 57 14 20 0 36.657-3.514 57-14-4-5 1-14 2-24 2-20-5-36-22-55-20-22-30-39-36-64Z" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
+        <path d="M121 42c7 13 39 66 56 136 7-26 16-48 19-61 5.746-21.819 5.738-23.133 8-1 3 42 21 87 48 121 23 28 34 59 34 93 0 63-32.943 91.875-74.013 111.986-4-5 1-14 2-24 2-20-5-36-22-55-20-22-30-39-36-64-7 27-18 45-38 66-18 20-24 37-21 56 1 8 5 17 1 21-49-26-72-65-72-114 0-36 13-61 33-87 32-40 51-78 59-119 5-26 5-53 2-75-1-5-1-7 1-5Z" stroke="none" fill="#cc1414" fill-rule="evenodd"/>
+        <path d="M257 194h74c11 0 17 6 17 17v34c0 11-6 17-17 17h-33c-9-19-22-38-38-58-6-7-8-10-3-10Zm132 0h81c11 0 17 6 17 17v34c0 11-6 17-17 17h-81c-11 0-17-6-17-17v-34c0-11 6-17 17-17Zm-81 89h162c11 0 17 6 17 17v35c0 8-3 13-10 17H312v-26c0-15-1-29-4-43Zm-1 90h25c11 0 17 6 17 17v35c0 11-6 17-17 17h-66c18-22 31-44 41-69Zm82 0h82c11 0 17 6 17 17v35c0 11-6 17-17 17h-82c-11 0-17-6-17-17v-35c0-11 6-17 17-17Z" stroke="none" fill="#b3b3b3" fill-rule="evenodd"/>
     </g>
 </svg>
 SVG
@@ -610,8 +612,8 @@ $tz 			= POSIX::strftime( "%z", localtime );
 # #
 
 $pidfile = "/var/run/lfd.pid";
-sysopen ( $PIDFILE, $pidfile, Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child( __LINE__, "*Error* unable to create lfd PID file [$pidfile] $!" );
-flock ( $PIDFILE, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child( __LINE__, "*Error* attempt to start lfd when it is already running" );
+sysopen ( $PIDFILE, $pidfile, Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__, "*Error* unable to create lfd PID file [$pidfile] $!" );
+flock ( $PIDFILE, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child( __LINE__, "*Error* attempt to start lfd when it is already running" );
 autoflush $PIDFILE 1;
 seek ( $PIDFILE, 0, 0 );
 truncate ( $PIDFILE, 0 );
@@ -638,7 +640,7 @@ $0 = "LFD Service";
 $SIG{INT}       = \&shutdown;
 $SIG{TERM}      = \&shutdown;
 $SIG{HUP}       = \&shutdown;
-$SIG{__DIE__}   = sub { &shutdown( @_ ); };
+$SIG{__DIE__}   = sub { main::shutdown( @_ ); };
 $SIG{CHLD}      = 'IGNORE';
 $SIG{PIPE}      = 'IGNORE';
 
@@ -784,16 +786,38 @@ if ( -e "/var/lib/csf/csf.dnscache" )   { unlink ( "/var/lib/csf/csf.dnscache" )
 if ( -e "/var/lib/csf/csf.gignore" )    { unlink ( "/var/lib/csf/csf.gignore" ) }
 
 # #
-#	
+#   lfd › Network › Get Interfaces
+#   
+#   Find every network interface and IP on this server, set which
+#   interface the firewall rules apply toward.
+#   
+#   Saves:
+#       %ifaces         All network interfaces
+#       %ips            All ip4 on this server
+#       $ipscidr6       All ip6 on this server; only if ip6 enabled.
+#                           Skip addresses that can't be added.
+#   
+#   Sets interface used by iptables rules:
+#       ETH_DEVICE      Blank       All ip4 interfaces except lo
+#                       Set         Only interface specified
+#       ETH6_DEVICE     Blank       Same as ETH_DEVICE
+#                       Set         Only interface specified
+#   
+#   An alias in ETH_DEVICE is removed, since iptables can't use them:
+#       eth0:1  =>  eth0
+#   
+#   @sets       $ethdevin       $ethdevout          Ip4 in / out
+#               $eth6devin      $eth6devout         Ip6 in / out
+#   @return     none
 # #
 
-&getethdev;
+getethdev( );
 
 # #
 #	Open version.txt
 # #
 
-open ( my $IN, "<", "/etc/csf/version.txt" ) or &shutdown( __LINE__, "Unable to open version.txt: $!" );
+open ( my $IN, "<", "/etc/csf/version.txt" ) or main::shutdown( __LINE__, "Unable to open version.txt: $!" );
 flock ( $IN, Fcntl::LOCK_SH( ) );
 $version = <$IN>;
 close ( $IN );
@@ -832,11 +856,11 @@ if ( ! -e $config{SENDMAIL} )
 
 if ( ConfigServer::Service::type( ) eq "systemd" )
 {
-    my @reply = &syscommand( __LINE__, $config{SYSTEMCTL}, "is-active", "firewalld" );
+    my @reply = syscommand( __LINE__, $config{SYSTEMCTL}, "is-active", "firewalld" );
     chomp @reply;
     if ( $reply[ 0 ] eq "active" or $reply[ 0 ] eq "activating" )
     {
-        &shutdown( __LINE__, "*Error* firewalld found to be running. You must stop and disable firewalld when using csf" );
+        main::shutdown( __LINE__, "*Error* firewalld found to be running. You must stop and disable firewalld when using csf" );
         exit 1;
     }
 }
@@ -920,7 +944,9 @@ if ( $config{RESTRICT_SYSLOG} == 1 )
                 LF_SSH_EMAIL_ALERT LF_SU_EMAIL_ALERT LF_CONSOLE_EMAIL_ALERT
                 LF_DISTATTACK LF_DISTFTP LT_POP3D LT_IMAPD PS_INTERVAL
                 UID_INTERVAL WEBMIN_LOG LF_WEBMIN_EMAIL_ALERT
-                PORTKNOCKING_ALERT LF_SUDO_EMAIL_ALERT}) {
+                PORTKNOCKING_ALERT LF_SUDO_EMAIL_ALERT})
+        {
+
         if ( $config{$_} != 0 )
         {
             $config{$_} = 0;
@@ -931,24 +957,24 @@ if ( $config{RESTRICT_SYSLOG} == 1 )
 
 # #
 #   RESTRICT_SYSLOG     (3)	Restrict syslog/rsyslog access to RESTRICT_SYSLOG_GROUP
-#                           ** RECOMMENDED **
+#                           (RECOMMENDED)
 # #
 
 elsif ( $config{RESTRICT_SYSLOG} == 3 )
 {
     ConfigServer::Logger::logfile( "Restricting syslog/rsyslog socket access to group [$config{RESTRICT_SYSLOG_GROUP}]..." );
-    &syslog_init;
+    syslog_init( );
 }
 
 # #
-#   SYSLOG				Log lfd messages to SYSLOG in addition to /var/log/lfd.log.
-#   					You must have the perl module Sys::Syslog installed to use this feature.
+#   SYSLOG              Log lfd messages to SYSLOG in addition to /var/log/lfd.log.
+#                       Must have perl module 'Sys::Syslog' installed to use this feature.
 #	
-#	SYSLOG_CHECK		Check whether syslog is running. Many of the lfd checks require syslog to
-#						be running correctly. This test will send a coded message to syslog every
-#						SYSLOG_CHECK seconds. lfd will check SYSLOG_LOG log lines for the coded
-#						message. If it fails to do so within SYSLOG_CHECK seconds an alert using
-#						syslogalert.txt is sent
+#	SYSLOG_CHECK        Check if syslog is running. Many of the lfd checks require syslog to
+#                       be running correctly. This test will send a coded message to syslog every
+#                       SYSLOG_CHECK seconds. lfd will check SYSLOG_LOG log lines for the coded
+#                       message. If it fails to do so within SYSLOG_CHECK seconds; an alert using
+#                       syslogalert.txt is sent
 # #
 
 if ( $config{SYSLOG} or $config{SYSLOG_CHECK} )
@@ -975,8 +1001,8 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Blocklists: Scanning
 
 if ( -e "/etc/csf/csf.blocklists" )
 {
-    my $count 		= 0;
-    my @entries 	= ConfigServer::Slurp::slurp( "/etc/csf/csf.blocklists" );
+    my $count_i     = 0;
+    my @entries     = ConfigServer::Slurp::slurp( "/etc/csf/csf.blocklists" );
 
     foreach my $line ( @entries )
     {
@@ -1026,7 +1052,7 @@ else
 
 if ( $cxsreputation and -e "/etc/cxs/cxs.blocklists" )
 {
-    my $count       = 0;
+    my $count_i     = 0;
     my $all         = 0;
     my @lines       = ConfigServer::Slurp::slurp( "/etc/cxs/cxs.blocklists" );
 
@@ -1056,11 +1082,11 @@ if ( $cxsreputation and -e "/etc/cxs/cxs.blocklists" )
             $blocklists{$name}{max}         = $max;
             $blocklists{$name}{url}         = $url;
 
-            $count++;
+            $count_i++;
         }
     }
 
-    ConfigServer::Logger::logfile( "(cxs.blocklists): " . ( $count > 0 ? $count : "0" ) . " entries" );
+    ConfigServer::Logger::logfile( "(cxs.blocklists): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
 }
 else
 {
@@ -1075,29 +1101,30 @@ my $blocklist_count = scalar( keys %blocklists );
 if ( $blocklist_count > 0 )
 {
     ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Blocklists: Importing $blocklist_count entries from /etc/csf/csf.blocklists and /etc/cxs/cxs.blocklists" );
-    &blocklist;
+    blocklist( );
     $blocklisttimeout = 0;
 }
 
 # #
 #	lfd › Ignore List › /etc/csf/csf.ignore
 #	
-#   The following IP addresses will be ignored by all lfd checks
-#   One IP address per line
+#   List IP4, IP6, or CIDR ranges for lfd to ignore.
+#   One entry per line, domain names skipped.
 #   
-#   CIDR addressing allowed with a quaded IP (e.g. 192.168.254.0/24)
+#   CIDR examples:
+#       192.168.254.0/24
+#       2001:db8::/64
 #   
-#   Only list IP addresses, not domain names (they will be ignored)
+#   Use 'Include /path/to/file' to load entries from another file.
 # #
 
 ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] csf.ignore: Scanning" );
 
 if ( -e "/etc/csf/csf.ignore" )
 {
-    my $count       = 0;
-    my @ignore      = ConfigServer::Slurp::slurp( "/etc/csf/csf.ignore" );
+    my $count_i = 0;
+    my @ignore  = ConfigServer::Slurp::slurp( "/etc/csf/csf.ignore" );
 
-    # Ignore Directive
     foreach my $line ( @ignore )
     {
         if ( $line =~ /^Include\s*(.*)$/ )
@@ -1110,10 +1137,12 @@ if ( -e "/etc/csf/csf.ignore" )
     foreach my $line ( @ignore )
     {
         $line =~ s/$cleanreg//g;
-        if ( $line eq "" ) { next }
-        if ( $line =~ /^\s*\#|Include/ ) { next }
-        my ( $first, undef ) = split( /\s/, $line );
-        my ( $ip, $iscidr )	= split( /\//, $first );
+    
+        if ( $line eq "" )                  { next }
+        if ( $line =~ /^\s*\#|Include/ )    { next }
+    
+        my ( $first, undef )    = split( /\s/, $line );
+        my ( $ip, $iscidr )     = split( /\//, $first );
 
         if ( ConfigServer::CheckIP::checkip( \$first ) )
         {
@@ -1124,7 +1153,7 @@ if ( -e "/etc/csf/csf.ignore" )
             else
             {
                 $ignoreips{$ip} = 1;
-                $count++;
+                $count_i++;
 
                 ConfigServer::Logger::logfile( "(csf.ignore): + $ip" );
             }
@@ -1139,11 +1168,19 @@ if ( -e "/etc/csf/csf.ignore" )
     {
         if ( ConfigServer::CheckIP::checkip( \$entry ) == 6 )
         {
-            eval { local $SIG{__DIE__} = undef; $cidr6->add( $entry ) };
+            eval
+            {
+                local $SIG{__DIE__} = undef;
+                $cidr6->add( $entry );
+            };
         }
         else
         {
-            eval { local $SIG{__DIE__} = undef; $cidr->add( $entry ) };
+            eval
+            {
+                local $SIG{__DIE__} = undef;
+                $cidr->add( $entry );
+            };
         }
 
         if ( $@ )
@@ -1152,7 +1189,7 @@ if ( -e "/etc/csf/csf.ignore" )
         }
     }
 
-    ConfigServer::Logger::logfile( "(csf.ignore): " . ( $count > 0 ? $count : "0" ) . " entries" );
+    ConfigServer::Logger::logfile( "(csf.ignore): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
 }
 else
 {
@@ -1162,45 +1199,38 @@ else
 # #
 #	lfd › Ignore List › /etc/csf/csf.rignore
 #	
-#   The following is a list of domains and partial domain that lfd process
-#   tracking will ignore based on reverse and forward DNS lookups. An example of
-#   its use is to prevent web crawlers from being blocked by lfd, e.g.
-#   .googlebot.com and .crawl.yahoo.net
+#   List of full/partial domains that lfd will ignore.
 #   
-#   You must use either a Fully Qualified Domain Name (FQDN) or a unique ending
-#   subset of the domain name which must begin with a dot (wildcards are NOT
-#   otherwise permitted)
+#   Must use either FQDN or unique ending subset of domain name which has to
+#   start with a dot (wildcards not permitted).
 #   
-#   For example, the following are all valid entries:
+#   Eg (Valid Entries):
 #       www.configserver.dev
 #       .configserver.dev
 #       .googlebot.com
 #       .crawl.yahoo.net
-#       .search.msn.com
 #   
-#   The following are NOT valid entries:
+#   Eg (Not Valid Entries):
 #       *.configserver.dev
 #       *google.com
-#       google.com (unless the lookup is EXACTLY google.com with no subdomain
+#       google.com          (unless lookup is EXACTLY 'google.com' with no subdomain)
 #   
-#   When a candidate IP address is inspected a reverse DNS lookup is performed on
-#   the IP address. A forward DNS lookup is then performed on the result from the
-#   reverse DNS lookup. The IP address will only be ignored if:
+#   A RDNS lookup finds the hostname for the IP. Then it checks which IP belongs
+#   to that hostname.
 #   
-#   1 		The results of the final lookup match original IP address       AND
-#   2(a) 	The results of the rDNS lookup match FQDN                  		OR
-#   2(b) 	The results of the rDNS lookup match partial subset of
-#			the domain
+#   IP is ignored only when both conditions are met:
+#       1.  Forward lookup returns original IP
+#       2.  Hostname matches a configured full hostname or partial domain.
 #   
-#   Note:   If the DNS lookups are too slow or do not return the expected results
-#           the IP address will be counted towards the blocking trigger as normal
+#   If lookup takes too long or check fails, IP still counts toward
+#   blocking threshold.
 # #
 
 ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] csf.rignore: Scanning" );
 
 if ( -e "/etc/csf/csf.rignore" )
 {
-    my $count 		= 0;
+    my $count_i     = 0;
     my @entries 	= ConfigServer::Slurp::slurp( "/etc/csf/csf.rignore" );
 
     foreach my $line ( @entries )
@@ -1699,7 +1729,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] LOAD Tracking [" . (
 
 if ( $config{PT_LOAD} )
 {
-    &loadcheck;
+    loadcheck( );
     $loadtimeout = 0;
 }
 
@@ -1870,8 +1900,8 @@ if ( $config{MESSENGER} )
             if ( -e "/var/cpanel/users/$config{MESSENGER_USER}" )
             {
                 ConfigServer::Logger::logfile( "normal", "error", "[MessengerV2] Service Disabled - Cannot run service using a cPanel account: [$config{MESSENGER_USER}]" );
-                $config{MESSENGER} 		= 0;
-                $config{MESSENGERV2} 	= 0;
+                $config{MESSENGER}      = 0;
+                $config{MESSENGERV2}    = 0;
 
                 &messengerstop( 2 );
             }
@@ -2163,29 +2193,38 @@ if ( $config{CC_LOOKUPS} )
 }
 
 # #
-#	lfd › Country Codes
-#	
-#	CC_DENY				Deny incoming connections from the listed countries on all ports.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
-#	
-#	CC_ALLOW			Allow incoming connections from the listed countries on all ports.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
-#	
-#	CC_ALLOW_FILTER		Only allow connections from the listed countries, while still applying
-#						port and packet filtering rules. All other connections are dropped.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
-#	
-#	CC_ALLOW_PORTS		Allow the listed countries access only to the ports defined in
-#						CC_ALLOW_PORTS_TCP and CC_ALLOW_PORTS_UDP.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
-#	
-#	CC_DENY_PORTS		Deny the listed countries access to the ports defined in
-#						CC_DENY_PORTS_TCP and CC_DENY_PORTS_UDP.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
-#	
-#	CC_ALLOW_SMTPAUTH	Only advertise SMTP AUTH in Exim to the listed countries to help
-#						reduce distributed SMTP AUTH attacks.
-#						Use two-letter ISO country codes, e.g. "US,GB,DE".
+#   lfd › Country Codes
+#   
+#   CC_DENY             Deny incoming connections from the listed countries on
+#                       all ports.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
+#   
+#   CC_ALLOW            Allow incoming connections from the listed countries on
+#                       all ports.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
+#   
+#   CC_ALLOW_FILTER     Only allow connections from the listed countries, while
+#                       still applying port and packet filtering rules. All other
+#                       connections are dropped.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
+#   
+#   CC_ALLOW_PORTS      Allow the listed countries access only to the ports
+#                       defined in CC_ALLOW_PORTS_TCP and CC_ALLOW_PORTS_UDP.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
+#   
+#   CC_DENY_PORTS       Deny the listed countries access to the ports defined in
+#                       CC_DENY_PORTS_TCP and CC_DENY_PORTS_UDP.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
+#   
+#   CC_ALLOW_SMTPAUTH   Only advertise SMTP AUTH in Exim to the listed countries
+#                       to help reduce distributed SMTP AUTH attacks.
+#                       Use two-letter ISO country codes.
+#                           eg: "US,GB,DE"
 # #
 
 my $cc_enabled = grep { $config{$_} } qw(
@@ -2211,14 +2250,16 @@ if ( $cc_enabled )
 }
 
 # #
-#   CC_IGNORE			Any countries defined in CC_IGNORE will tell lfd to skip auto-blocking for
-#   					IPs from these specified countries/ASNs.
+#   CC_IGNORE           Any countries defined in CC_IGNORE will tell lfd to skip
+#                       auto-blocking for IPs from these specified countries/ASNs.
 #   
-#   					Does NOT override CC_DENY or any other firewall block rules.
+#                       Does NOT override CC_DENY or any other firewall block rules.
 #   
-#   					This setting requires CC_LOOKUPS to be enabled, or CC_IGNORE is ignored.
+#                       This setting requires CC_LOOKUPS to be enabled, or 
+#                       CC_IGNORE is ignored.
 #   
-#   					Each option is a comma separated list of CC's, e.g. "US,GB,DE,AS15169"
+#                       Each option is a comma separated list of CC's.
+#                           eg: "US,GB,DE,AS15169"
 # #
 
 ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] CC Ignore Countries [" . ( $cc_ignore ne '' ? $cc_ignore : "Disabled" ) . "]" );
@@ -2258,7 +2299,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Integrity Tracking [
 my $MIN_INTEGRITY_INTERVAL = 120;
 if ( $config{LF_INTEGRITY} )
 {
-    &integrity;
+    integrity( );
     $integritytimeout = 0;
 
     if ( $config{LF_INTEGRITY} < $MIN_INTEGRITY_INTERVAL )
@@ -2291,7 +2332,7 @@ if ( $config{LF_EXPLOIT} )
 
     if ( -e "/etc/csf/csf.suignore" )
     {
-        my $count       = 0;
+        my $count_i     = 0;
         my @entries     = ConfigServer::Slurp::slurp( "/etc/csf/csf.suignore" );
 
         foreach my $line ( @entries )
@@ -2310,13 +2351,13 @@ if ( $config{LF_EXPLOIT} )
             if ( $line =~ /^\s*\#|Include/ ) { next }
 
             $suignore{$line} = 1;
-            $count++;
+            $count_i++;
         }
 
-        ConfigServer::Logger::logfile( "(csf.suignore): " . ( $count > 0 ? $count : "0" ) . " entries" );
+        ConfigServer::Logger::logfile( "(csf.suignore): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
     }
 
-    &exploit;
+    exploit( );
     $exploittimeout = 0;
 
     if ( $config{LF_EXPLOIT} < 60 )
@@ -2340,17 +2381,17 @@ if ( $config{X_ARF} )
 
 # #
 #   Enable Directory Watching
-#	
-#	This enables lfd to check /tmp and /dev/shm directories for suspicious
-#	files, i.e. script exploits. If a suspicious file is found an email alert 
-#	is sent. One alert per file per LF_FLUSH interval is sent.
+#   
+#   This enables lfd to check /tmp and /dev/shm directories for suspicious
+#   files, i.e. script exploits. If a suspicious file is found an email alert 
+#   is sent. One alert per file per LF_FLUSH interval is sent.
 #   
 #   To enable this feature set the following to the checking interval in seconds.
 #   To disable set to "0"
 # # 
 
-my $dirwatch = defined( $config{LF_DIRWATCH}) ? $config{LF_DIRWATCH} : '' ;
-$dirwatch =~ s/^\s+|\s+$//g;
+my $dirwatch    = defined( $config{LF_DIRWATCH}) ? $config{LF_DIRWATCH} : '' ;
+$dirwatch       =~ s/^\s+|\s+$//g;
 
 ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Directory Watch (Core) [" . ( $dirwatch =~ /^\d+$/ && $dirwatch > 0 ? "Enabled ($dirwatch seconds)" : "Disabled" ) . "]" );
 
@@ -2358,8 +2399,8 @@ if ( $dirwatch )
 {
     if ( -e "/etc/csf/csf.fignore" )
     {
-        my $count 		= 0;
-        my @entries 	= ConfigServer::Slurp::slurp( "/etc/csf/csf.fignore" );
+        my $count_i     = 0;
+        my @entries     = ConfigServer::Slurp::slurp( "/etc/csf/csf.fignore" );
 
         foreach my $line ( @entries )
         {
@@ -2395,10 +2436,10 @@ if ( $dirwatch )
                 $skipfile{$line} = 1;
             }
 
-            $count++;
+            $count_i++;
         }
 
-        ConfigServer::Logger::logfile( "(csf.fignore): " . ( $count > 0 ? $count : "0" ) . " entries" );
+        ConfigServer::Logger::logfile( "(csf.fignore): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
     }
 
     if ( -e "/var/lib/csf/csf.tempfiles" ) { unlink ( "/var/lib/csf/csf.tempfiles" ) }
@@ -2417,8 +2458,8 @@ if ( $dirwatch )
 #   Set to disable set to "0"
 # # 
 
-my $dirwatch_file = defined( $config{LF_DIRWATCH_FILE}) ? $config{LF_DIRWATCH_FILE} : '' ;
-$dirwatch_file =~ s/^\s+|\s+$//g;
+my $dirwatch_file   = defined( $config{LF_DIRWATCH_FILE}) ? $config{LF_DIRWATCH_FILE} : '' ;
+$dirwatch_file      =~ s/^\s+|\s+$//g;
 
 ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Directory Watch (File) [" . ( $dirwatch_file =~ /^\d+$/ && $dirwatch_file > 0 ? "Enabled ($dirwatch_file seconds)" : "Disabled" ) . "]" );
 
@@ -2426,8 +2467,8 @@ if ( $config{LF_DIRWATCH_FILE} )
 {
     if ( -e "/etc/csf/csf.dirwatch" )
     {
-        my $count 		= 0;
-        my @entries 	= ConfigServer::Slurp::slurp( "/etc/csf/csf.dirwatch" );
+        my $count_i     = 0;
+        my @entries     = ConfigServer::Slurp::slurp( "/etc/csf/csf.dirwatch" );
     
         foreach my $line ( @entries )
         {
@@ -2446,7 +2487,7 @@ if ( $config{LF_DIRWATCH_FILE} )
             if ( -e $line )
             {
                 $dirwatchfile{$line} = 1;
-                $count++;
+                $count_i++;
             }
             else
             {
@@ -2454,9 +2495,9 @@ if ( $config{LF_DIRWATCH_FILE} )
             }
         }
 
-        ConfigServer::Logger::logfile( "(csf.dirwatch): " . ( $count > 0 ? $count : "0" ) . " entries" );
+        ConfigServer::Logger::logfile( "(csf.dirwatch): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
 
-        &dirwatchfile;
+        dirwatchfile( );
         $dirwatchfiletimeout = 0;
     }
 }
@@ -2484,7 +2525,7 @@ if ( $config{LF_SCRIPT_ALERT} )
 {
     if ( -e "/etc/csf/csf.signore" )
     {
-        my $count       = 0;
+        my $count_i     = 0;
         my @entries     = ConfigServer::Slurp::slurp( "/etc/csf/csf.signore" );
 
         foreach my $line ( @entries )
@@ -2502,10 +2543,10 @@ if ( $config{LF_SCRIPT_ALERT} )
             if ( $line eq "" ) { next }
             if ( $line =~ /^\s*\#|Include/ ) { next }
             $skipscript{$line} = 1;
-            $count++;
+            $count_i++;
         }
 
-        ConfigServer::Logger::logfile( "(csf.signore): " . ( $count > 0 ? $count : "0" ) . " entries" );
+        ConfigServer::Logger::logfile( "(csf.signore): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
     }
 }
 
@@ -2522,7 +2563,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Email Queue Tracking
 
 if ( $config{LF_QUEUE_ALERT} )
 {
-    &queuecheck;
+    queuecheck( );
     $queuetimeout = 0;
 
     if ( $config{LF_QUEUE_INTERVAL} < 30 )
@@ -2551,7 +2592,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] ModSecurity IP DB Tr
 
 if ( $config{LF_MODSECIPDB_ALERT} )
 {
-    &modsecipdbcheck;
+    modsecipdbcheck( );
     $modsecipdbchecktimeout = 0;
 }
 
@@ -2579,8 +2620,8 @@ if ( $rt_enabled )
         if ( -e "/etc/csf/csf.mignore" )
         {
 
-            my $count 		= 0;
-            my @entries 	= ConfigServer::Slurp::slurp("/etc/csf/csf.mignore");
+            my $count_i     = 0;
+            my @entries     = ConfigServer::Slurp::slurp("/etc/csf/csf.mignore");
 
             foreach my $line ( @entries )
             {
@@ -2597,10 +2638,10 @@ if ( $rt_enabled )
                 if ( $line eq "" ) { next }
                 if ( $line =~ /^\s*\#|Include/ ) { next }
                 $rtignore{$line} = 1;
-                $count++;
+                $count_i++;
             }
 
-            ConfigServer::Logger::logfile( "(csf.mignore): " . ( $count > 0 ? $count : "0" ) . " entries" );
+            ConfigServer::Logger::logfile( "(csf.mignore): " . ( $count_i > 0 ? $count_i : "0" ) . " entries" );
         }
     }
 }
@@ -2642,7 +2683,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Netblock Tracking ["
 
 if ( $config{LF_PERMBLOCK} or $config{LF_NETBLOCK} )
 {
-    my $count = 0;
+    my $count_i = 0;
 
     sysopen ( my $TEMPIP, "/var/lib/csf/csf.tempip", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
     flock ( $TEMPIP, Fcntl::LOCK_EX( ) );
@@ -2670,14 +2711,14 @@ if ( $config{LF_PERMBLOCK} or $config{LF_NETBLOCK} )
         unless ( $old )
         {
             print $TEMPIP "$line\n";
-            $count++;
+            $count_i++;
         }
     }
 
     close ( $TEMPIP );
 
-    my $count_old = scalar( @data ) - $count;
-    ConfigServer::Logger::logfile( "(csf.tempip): " . ( $count > 0 ? $count : "0" ) . " entries (removed $count_old)" );
+    my $count_old = scalar( @data ) - $count_i;
+    ConfigServer::Logger::logfile( "(csf.tempip): " . ( $count_i > 0 ? $count_i : "0" ) . " entries (removed $count_old)" );
 }
 
 # # 
@@ -2718,7 +2759,7 @@ if ( $config{ST_SYSTEM} )
     while ( my $line = <$SYSSTAT> )
     {
         chomp $line;
-        my ($thistime, undef) = split( /\,/, $line );
+        my ( $thistime, undef ) = split( /\,/, $line );
 
         if ( $time - $thistime > ( 86400 * $config{ST_SYSTEM_MAXDAYS} ) )
         {
@@ -2847,7 +2888,7 @@ ConfigServer::Logger::logfile( "normal", "info", "[STARTUP] Connection Tracking"
 
 if ( $config{CT_LIMIT} )
 {
-    &connectiontracking;
+    connectiontracking( );
     $cttimeout = 0;
     if ( $config{CT_INTERVAL} < 10 )
     {
@@ -2898,8 +2939,10 @@ if ( $config{PT_LIMIT} )
         foreach my $line ( @entries )
         {
             $line =~ s/$cleanreg//g;
+
             if ( $line eq "" ) { next }
             if ( $line =~ /^\s*\#|Include/ ) { next }
+        
             my ( $item, $rule ) = split( /:/, $line, 2 );
             $rule =~ s/\r|\n//g;
             $rule =~ s/\s*$//g;
@@ -2938,7 +2981,7 @@ if ( $config{PT_LIMIT} )
         unlink ( "/var/lib/csf/csf.tempusers" );
     }
 
-    &processtracking;
+    processtracking( );
     $pttimeout = 0;
 
     if ( $config{PT_INTERVAL} < 10 )
@@ -3180,13 +3223,13 @@ while ( 1 )
 
         if ( ( $pid ne $file_pid ) or ( $pidino ne $file_ino ) )
         {
-            &shutdown( __LINE__, "*Error* pid mismatch or missing [mem=$pid file=$file_pid ino_mem=$pidino ino_file=$file_ino]" );
+            main::shutdown( __LINE__, "*Error* pid mismatch or missing [mem=$pid file=$file_pid ino_mem=$pidino ino_file=$file_ino]" );
         }
     }
 
     if ( -e "/etc/csf/csf.error" )
     {
-        &shutdown( __LINE__, "*Error* You have an unresolved error when starting csf. You need to restart csf successfully before restarting lfd (see /etc/csf/csf.error). *lfd stopped*");
+        main::shutdown( __LINE__, "*Error* You have an unresolved error when starting csf. You need to restart csf successfully before restarting lfd (see /etc/csf/csf.error). *lfd stopped*");
     }
 
     my $perms = sprintf "%04o", ( stat( "/etc/csf" ) )[ 2 ] & oct( "07777" );
@@ -3441,7 +3484,7 @@ while ( 1 )
             if ($value =~ /\"(.*)\"/) {
                 $value = $1;
             } else {
-                &shutdown(__LINE__,"*Error* Invalid configuration line in csf.tempconf");
+                main::shutdown( __LINE__,"*Error* Invalid configuration line in csf.tempconf");
             }
             $config{$name} = $value;
         }
@@ -3512,28 +3555,42 @@ while ( 1 )
         close ( $IN );
     }
 
-    if ($config{RESTRICT_SYSLOG} == 3) {&syslog_perms}
-    foreach my $lgfile (keys %logfiles) {
+    if ( $config{RESTRICT_SYSLOG} == 3 )
+    {
+        syslog_perms( );
+    }
+
+    foreach my $lgfile (keys %logfiles)
+    {
         if ($lgfile eq "") { next }
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start",$lgfile,$timer)}
         my $totlines = 0;
         my @data;
-        while (my $line = &getlogfile($lgfile,$count,$totlines) )  {
-            if ($line eq "reopen") {
+
+        while ( my $line = &getlogfile($lgfile,$count,$totlines) )
+        {
+            if ($line eq "reopen")
+            {
                 undef @data;
                 last;
-            } else {
+            }
+            else
+            {
                 $totlines ++;
                 push @data, $line;
             }
         }
+
         if ($config{DEBUG} >= 2) {ConfigServer::Logger::logfile("debug: Parsing $lgfile ($totlines lines)")}
-        foreach my $line ( @data ) {
+
+        foreach my $line ( @data )
+        {
             if ( ($lastline ne "") and ($line =~ /^\S+\s+\d+\s+\S+ \S+ last message repeated (\d+) times/) ) {
                 my $hits = $1;
                 if ($hits > 100) {$hits = 100}
-                for (my $x = 0;$x <$hits ;$x++) {
+                for (my $x = 0;$x <$hits ;$x++)
+                {
                     &dochecks($lastline,$lgfile);
                 }
             } else {
@@ -3553,7 +3610,7 @@ while ( 1 )
         $cttimeout+=$duration;
         if ($cttimeout >= $config{CT_INTERVAL}) {
             $cttimeout = 0;
-            &connectiontracking;
+            connectiontracking( );
         }
     }
 
@@ -3585,7 +3642,7 @@ while ( 1 )
         $blocklisttimeout+=$duration;
         if ($blocklisttimeout >= 300) {
             $blocklisttimeout = 0;
-            &blocklist;
+            blocklist( );
         }
     }
 
@@ -3605,32 +3662,41 @@ while ( 1 )
         }
     }
 
-    if ($config{LOGSCANNER}) {
+    if ($config{LOGSCANNER})
+    {
         my ($sec,$min,$hour,$mday,$mon,$year,$wday,$yday,$isdst) = localtime(time);
         my $lastrun;
 
-        if (-e "/var/lib/csf/csf.lastlogrun") {
+        if (-e "/var/lib/csf/csf.lastlogrun")
+        {
             my @data = ConfigServer::Slurp::slurp("/var/lib/csf/csf.lastlogrun");
             $loginterval = $lastrun = $data[ 0 ];
         }
-        if ($loginterval eq "") {
+    
+        if ($loginterval eq "")
+        {
             if ($config{LOGSCANNER_INTERVAL} eq "hourly") {$loginterval = $hour}
             if ($config{LOGSCANNER_INTERVAL} eq "daily") {$loginterval = $mday}
         }
-        if (-e "/var/lib/csf/csf.logrun") {
+
+        if (-e "/var/lib/csf/csf.logrun")
+        {
             unlink "/var/lib/csf/csf.logrun";
-            &logscanner($hour);
+            logscanner($hour);
         }
-        elsif ($config{LOGSCANNER_INTERVAL} eq "hourly" and $loginterval ne $hour) {
+        elsif ($config{LOGSCANNER_INTERVAL} eq "hourly" and $loginterval ne $hour)
+        {
             $loginterval = $hour;
-            &logscanner($hour);
+            logscanner($hour);
         }
-        elsif ($config{LOGSCANNER_INTERVAL} eq "daily" and $loginterval ne $mday) {
+        elsif ($config{LOGSCANNER_INTERVAL} eq "daily" and $loginterval ne $mday)
+        {
             $loginterval = $mday;
-            &logscanner($hour);
+            logscanner($hour);
         }
 
-        if ($lastrun ne $loginterval) {
+        if ($lastrun ne $loginterval)
+        {
             $lastrun = $loginterval;
             sysopen (my $LOGRUN, "/var/lib/csf/csf.lastlogrun", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ) );
             flock ($LOGRUN, Fcntl::LOCK_EX( ) );
@@ -3639,69 +3705,86 @@ while ( 1 )
         }
     }
 
-    if ($config{LF_INTEGRITY}) {
+    if ($config{LF_INTEGRITY})
+    {
         $integritytimeout+=$duration;
-        if ($integritytimeout >= $config{LF_INTEGRITY}) {
+        if ($integritytimeout >= $config{LF_INTEGRITY})
+        {
             $integritytimeout = 0;
-            &integrity;
+            integrity( );
         }
     }
 
-    if ($config{LF_QUEUE_ALERT}) {
+    if ($config{LF_QUEUE_ALERT})
+    {
         $queuetimeout+=$duration;
-        if ($queuetimeout >= $config{LF_QUEUE_INTERVAL}) {
+        if ($queuetimeout >= $config{LF_QUEUE_INTERVAL})
+        {
             $queuetimeout = 0;
-            &queuecheck;
+            queuecheck( );
         }
     }
 
-    if ($config{LF_MODSECIPDB_ALERT}) {
+    if ($config{LF_MODSECIPDB_ALERT})
+    {
         $modsecipdbchecktimeout+=$duration;
-        if ($modsecipdbchecktimeout >= 3600) {
+        if ($modsecipdbchecktimeout >= 3600)
+        {
             $modsecipdbchecktimeout = 0;
-            &modsecipdbcheck;
+            modsecipdbcheck( );
         }
     }
 
-    if ($config{LF_EXPLOIT}) {
+    if ($config{LF_EXPLOIT})
+    {
         $exploittimeout+=$duration;
-        if ($exploittimeout >= $config{LF_EXPLOIT}) {
+        if ($exploittimeout >= $config{LF_EXPLOIT})
+        {
             $exploittimeout = 0;
-            &exploit;
+            exploit( );
         }
     }
 
-    if ($config{LF_DIRWATCH}) {
+    if ($config{LF_DIRWATCH})
+    {
         $dirwatchtimeout+=$duration;
-        if (not -e "/var/lib/csf/csf.dwdisable") {
-            if ($dirwatchtimeout >= $config{LF_DIRWATCH}) {
+        if (not -e "/var/lib/csf/csf.dwdisable")
+        {
+            if ($dirwatchtimeout >= $config{LF_DIRWATCH})
+            {
                 $dirwatchtimeout = 0;
-                &dirwatch;
+                dirwatch( );
             }
         }
     }
 
-    if ($config{LF_DIRWATCH_FILE}) {
+    if ($config{LF_DIRWATCH_FILE})
+    {
         $dirwatchfiletimeout+=$duration;
-        if ($dirwatchfiletimeout >= $config{LF_DIRWATCH_FILE}) {
-            &dirwatchfile;
+        if ($dirwatchfiletimeout >= $config{LF_DIRWATCH_FILE})
+        {
+            dirwatchfile( );
             $dirwatchfiletimeout = 0;
         }
     }
 
-    if ($config{PT_LOAD}) {
+    if ($config{PT_LOAD})
+    {
         $loadtimeout+=$duration;
-        if ($loadtimeout >= $config{PT_LOAD}) {
+        if ($loadtimeout >= $config{PT_LOAD})
+        {
             $loadtimeout = 0;
-            &loadcheck;
+            loadcheck( );
         }
     }
 
-    if ($config{PT_LIMIT}) {
+    if ($config{PT_LIMIT})
+    {
         $pttimeout+=$duration;
-        if ($pttimeout >= $config{PT_INTERVAL}) {
+        if ($pttimeout >= $config{PT_INTERVAL})
+        {
             $pttimeout = 0;
-            &processtracking;
+            processtracking( );
         }
     }
 
@@ -3776,11 +3859,13 @@ while ( 1 )
         }
     }
 
-    if ($config{INTERWORX}) {
-        if (ConfigServer::Slurp::slurp("/etc/csf/apf_stub.pl") ne ConfigServer::Slurp::slurp("/etc/apf/apf") ) {
-            &syscommand(__LINE__,"cp -af /etc/csf/apf_stub.pl /etc/apf/apf");
-            &syscommand(__LINE__,"chmod 750 /etc/apf/apf");
-            ConfigServer::Logger::logfile ("InterWorx: Reapplied apf stub");
+    if ($config{INTERWORX})
+    {
+        if (ConfigServer::Slurp::slurp("/etc/csf/apf_stub.pl") ne ConfigServer::Slurp::slurp("/etc/apf/apf") )
+        {
+            syscommand( __LINE__, "cp -af /etc/csf/apf_stub.pl /etc/apf/apf" );
+            syscommand( __LINE__, "chmod 750 /etc/apf/apf" );
+            ConfigServer::Logger::logfile( "InterWorx: Reapplied apf stub" );
         }
     }
 
@@ -4406,7 +4491,7 @@ sub getlogfile {
         if ($config{LOGFLOOD_ALERT}) {
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/logfloodalert.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[text\]/$text/ig;
                 push @message, $line;
             }
@@ -4475,13 +4560,13 @@ sub globlog
 sub lockhang
 {
     $SIG{CHLD} = 'IGNORE';
-    if (!defined ( $childpid = fork ) )
+    if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","lockhang",$timer)}
         $0 = "lfd - (child) checking for lock hang";
@@ -4518,65 +4603,90 @@ sub lockhang
     }
     return;
 }
-# end lockhang
-###############################################################################
-# start syslog_init
-sub syslog_init {
+
+sub syslog_init
+{
     local $SIG{CHLD} = 'DEFAULT';
     my %syslogusers;
     my @entries = ConfigServer::Slurp::slurp("/etc/csf/csf.syslogusers");
-    foreach my $line ( @entries ) {
-        if ( $line =~ /^Include\s*(.*)$/ ) {
+    foreach my $line ( @entries )
+    {
+        if ( $line =~ /^Include\s*(.*)$/ )
+        {
             my @incfile = ConfigServer::Slurp::slurp( $1 );
             push @entries, @incfile;
         }
     }
-    foreach my $line ( @entries ) {
+
+    foreach my $line ( @entries )
+    {
         $line =~ s/$cleanreg//g;
-        if ( $line eq "" ) { next }
-        if ( $line =~ /^\s*\#|Include/ ) { next }
-        if ($line =~ /^[a-zA-Z0-9]+([\_\s\-\.]?[a-zA-Z0-9])*$/) {$syslogusers{$line} = 1}
+        if ( $line eq "" )                  { next }
+        if ( $line =~ /^\s*\#|Include/ )    { next }
+
+        if ( $line =~ /^[a-zA-Z0-9]+([\_\s\-\.]?[a-zA-Z0-9])*$/ )
+        {
+            $syslogusers{$line} = 1;
+        }
     }
 
     $sysloggid = getgrnam($config{RESTRICT_SYSLOG_GROUP});
-    unless ($sysloggid) {&syscommand(__LINE__,"/usr/sbin/groupadd","-r",$config{RESTRICT_SYSLOG_GROUP})}
-    $sysloggid = getgrnam($config{RESTRICT_SYSLOG_GROUP});
-    unless ($sysloggid) {
+    unless ( $sysloggid )
+    {
+        syscommand( __LINE__,"/usr/sbin/groupadd","-r",$config{RESTRICT_SYSLOG_GROUP})
+    }
+
+    $sysloggid = getgrnam( $config{RESTRICT_SYSLOG_GROUP} );
+    unless ( $sysloggid )
+    {
         ConfigServer::Logger::logfile("RESTRICT_SYSLOG: *Error* Failed to create group: [$config{RESTRICT_SYSLOG_GROUP}], RESTRICT_SYSLOG disabled");
         $config{RESTRICT_SYSLOG} = 0;
         return;
     }
 
-    my (undef,undef,$gid,$members) = getgrgid($sysloggid);
-    foreach my $name (split(/\s+/,$members) ) {$syslogusers{$name} = 0}
-    foreach my $name (keys %syslogusers) {
-        if ($syslogusers{$name} and getpwnam($name) ne "") {
-            &syscommand(__LINE__,"/usr/sbin/usermod","-a","-G",$config{RESTRICT_SYSLOG_GROUP},$name);
-            if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("debug: RESTRICT_SYSLOG: User $name added to group $config{RESTRICT_SYSLOG_GROUP}")}
+    my (undef,undef,$gid,$members) = getgrgid( $sysloggid );
+    foreach my $name ( split( /\s+/, $members ) )
+    {
+        $syslogusers{$name} = 0;
+    }
+
+    foreach my $name ( keys %syslogusers )
+    {
+        if ( $syslogusers{$name} and getpwnam( $name ) ne "" )
+        {
+            syscommand( __LINE__, "/usr/sbin/usermod", "-a", "-G", $config{RESTRICT_SYSLOG_GROUP}, $name );
+            if ( $config{DEBUG} >= 1 )
+            {
+                ConfigServer::Logger::logfile( "debug: RESTRICT_SYSLOG: User $name added to group $config{RESTRICT_SYSLOG_GROUP}" );
+            }
         }
     }
     return;
 }
-# end syslog_init
-###############################################################################
-# start syslog_perms
-sub syslog_perms {
+
+sub syslog_perms
+{
     my $newpid = 1;
     my @socketids;
     my @sockets;
+
     if (-S "/dev/log") {push @sockets, "/dev/log"}
     if (-S "/usr/share/cagefs-skeleton/dev/log") {push @sockets, "/usr/share/cagefs-skeleton/dev/log"}
 
-    if ($syslogpid) {
+    if ( $syslogpid )
+    {
         if (readlink("/proc/$syslogpid/exe") =~ m[^(/sbin/syslog)|(/sbin/rsyslog)|(/usr/sbin/syslog)|(/usr/sbin/rsyslog)]) {$newpid = 0}
     }
 
-    if ($newpid) {
-        opendir (PROCDIR, "/proc");
-        while (my $pid = readdir(PROCDIR) ) {
+    if ( $newpid )
+    {
+        opendir ( PROCDIR, "/proc" );
+        while ( my $pid = readdir(PROCDIR) )
+        {
             if ($pid !~ /^\d+$/) { next }
             my $exe = readlink("/proc/$pid/exe");
-            if ($exe =~ m[^(/sbin/syslog)|(/sbin/rsyslog)|(/usr/sbin/syslog)|(/usr/sbin/rsyslog)]) {
+            if ( $exe =~ m[^(/sbin/syslog)|(/sbin/rsyslog)|(/usr/sbin/syslog)|(/usr/sbin/rsyslog)] )
+            {
                 $syslogpid = $pid;
                 last;
             }
@@ -4637,10 +4747,9 @@ sub syslog_perms {
     }
     return;
 }
-# end syslog_perms
-###############################################################################
-# start block
-sub block {
+
+sub block
+{
     my $ip = shift;
     my $ipcount = shift;
     my $app = shift;
@@ -4659,11 +4768,13 @@ sub block {
     $text =~ s/\n+/\n/g;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","block",$timer)}
         my %logapps;
@@ -4714,7 +4825,7 @@ sub block {
                 if ($allowip == 2) {$block .= " (IP match in GLOBAL_ALLOW, block may not work)"}
 
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[ipcount\]/$ipcount \($apptext\)/ig;
                     $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -4755,7 +4866,7 @@ sub block {
                     }
                 }
 
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$ip/ig;
                     $line =~ s/\[abuseip\]/$abusemsg/ig;
                     $line =~ s/\[iptype\]/$iptype/ig;
@@ -4801,11 +4912,13 @@ sub blockaccount
     }
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","blockaccount",$timer)}
         my $perm = 1;
@@ -4839,7 +4952,7 @@ sub blockaccount
             if ($perm) {$block = "Permanent Block [LF_DISTATTACK]"}
 
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[ip\]/distributed $app attack on account [$account]/ig;
                 $line =~ s/\[ipcount\]/$ipcount/ig;
                 $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -4856,23 +4969,24 @@ sub blockaccount
     }
     return;
 }
-# end blockaccount
-###############################################################################
-# start blockdistftp
-sub blockdistftp {
-    my $ipa = shift;
-    my @ips = @$ipa;
+
+sub blockdistftp
+{
+    my $ipa     = shift;
+    my @ips     = @$ipa;
     my $account = shift;
     my $ipcount = shift;
-    my $text = shift;
-    my $temp = shift;
+    my $text    = shift;
+    my $temp    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","blockdistftp",$timer)}
         my $perm = 1;
@@ -4894,7 +5008,7 @@ sub blockdistftp {
             if ($perm) {$block = "Permanent Block [LF_DISTFTP]"}
 
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[ip\]/distributed FTP Logins on account [$account]/ig;
                 $line =~ s/\[ipcount\]/$ipcount/ig;
                 $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -4916,23 +5030,24 @@ sub blockdistftp {
     }
     return;
 }
-# end blockdistftp
-###############################################################################
-# start blockdistsmtp
-sub blockdistsmtp {
-    my $ipa = shift;
-    my @ips = @$ipa;
+
+sub blockdistsmtp
+{
+    my $ipa     = shift;
+    my @ips     = @$ipa;
     my $account = shift;
     my $ipcount = shift;
-    my $text = shift;
-    my $temp = shift;
+    my $text    = shift;
+    my $temp    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","blockdistsmtp",$timer)}
         my $perm = 1;
@@ -4954,7 +5069,7 @@ sub blockdistsmtp {
             if ($perm) {$block = "Permanent Block [LF_DISTSMTP]"}
 
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[ip\]/distributed SMTP Logins on account [$account]/ig;
                 $line =~ s/\[ipcount\]/$ipcount/ig;
                 $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -5018,10 +5133,9 @@ sub disable404
     my ( $ip, $text ) = @_;
 
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -5071,7 +5185,7 @@ sub disable404
                 my $block = "Temporary Block for $config{LF_APACHE_404_PERM} seconds [LF_APACHE_404]";
                 if ($perm) {$block = "Permanent Block [LF_APACHE_404]"}
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[ipcount\]/$config{LF_APACHE_404}/ig;
                     $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -5097,11 +5211,13 @@ sub disable403 {
     my $text = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","disable403",$timer)}
 
@@ -5118,7 +5234,7 @@ sub disable403 {
                 my $block = "Temporary Block for $config{LF_APACHE_403_PERM} seconds [LF_APACHE_403]";
                 if ($perm) {$block = "Permanent Block [LF_APACHE_403]"}
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[ipcount\]/$config{LF_APACHE_403}/ig;
                     $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -5136,19 +5252,20 @@ sub disable403 {
     }
     return;
 }
-# end disable403
-###############################################################################
-# start disable401
-sub disable401 {
-    my $ip = shift;
-    my $text = shift;
+
+sub disable401
+{
+    my $ip      = shift;
+    my $text    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","disable401",$timer)}
 
@@ -5165,7 +5282,7 @@ sub disable401 {
                 my $block = "Temporary Block for $config{LF_APACHE_401_PERM} seconds [LF_APACHE_401]";
                 if ($perm) {$block = "Permanent Block [LF_APACHE_401]"}
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[ipcount\]/$config{LF_APACHE_401}/ig;
                     $line =~ s/\[iptick\]/$config{LF_INTERVAL}/ig;
@@ -5198,11 +5315,13 @@ sub logindisable {
     if ($app eq "imapd") {$port = "143"; $sport = "993"}
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","logindisable",$timer)}
         my $flush = (3600-$logintimeout{$app});
@@ -5217,7 +5336,7 @@ sub logindisable {
 
                 my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/tracking.txt");
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[app\]/$app/ig;
                     $line =~ s/\[logins\]/$logins/ig;
@@ -5246,16 +5365,18 @@ sub logindisable {
 
 sub portscans
 {
-    my $ip = shift;
-    my $count = shift;
-    my $blocks = shift;
+    my $ip      = shift;
+    my $count   = shift;
+    my $blocks  = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","portscans",$timer)}
 
@@ -5275,7 +5396,7 @@ sub portscans
                 if ($allowip == 2) {$block .= " (IP match in GLOBAL_ALLOW, block may not work)"}
 
                 my @message;
-                foreach my $line (@alert) {
+                foreach my $line ( @alert ) {
                     $line =~ s/\[ip\]/$tip/ig;
                     $line =~ s/\[count\]/$count/ig;
                     $line =~ s/\[blocks\]/$blocks/ig;
@@ -5313,7 +5434,7 @@ sub portscans
                         }
                     }
 
-                    foreach my $line (@alert) {
+                    foreach my $line ( @alert ) {
                         $line =~ s/\[ip\]/$ip/ig;
                         $line =~ s/\[abuseip\]/$abusemsg/ig;
                         $line =~ s/\[iptype\]/$iptype/ig;
@@ -5360,7 +5481,7 @@ sub uidscans
 
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -5423,7 +5544,7 @@ sub csfrestart
     $0 = "lfd - (re)starting csf...";
 
     ConfigServer::Logger::logfile( "[STATUS] csf (re)start requested - running *csf startup*..." );
-    &syscommand( __LINE__, "/usr/sbin/csf", "-sf" );
+    syscommand( __LINE__, "/usr/sbin/csf", "-sf" );
     ConfigServer::Logger::logfile( "[STATUS] csf (re)start completed" );
 
     if ( $config{DEBUG} >= 3 )
@@ -5463,7 +5584,7 @@ sub csfcheck
         $timer = &timer( "start", "csfcheck", $timer )
     }
 
-    my @ipdata = &syscommand( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n" );
+    my @ipdata = syscommand( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} -L LOCALINPUT -n" );
     chomp @ipdata;
     if ( $ipdata[ 0 ] =~ /# Warning: iptables-legacy tables present/)
     {
@@ -5480,15 +5601,15 @@ sub csfcheck
         {
             $0 = "lfd - starting csf...";
             ConfigServer::Logger::logfile( "iptables appears to have been flushed - running *csf startup*..." );
-            &syscommand( __LINE__, "/usr/sbin/csf", "-sf" );
+            syscommand( __LINE__, "/usr/sbin/csf", "-sf" );
             ConfigServer::Logger::logfile( "csf startup completed" );
             $0 = "lfd - processing";
         }
 
         if ( $config{INTERWORX} )
         {
-            &syscommand( __LINE__, "cp -af /etc/csf/apf_stub.pl /etc/apf/apf" );
-            &syscommand( __LINE__, "chmod 750 /etc/apf/apf" );
+            syscommand( __LINE__, "cp -af /etc/csf/apf_stub.pl /etc/apf/apf" );
+            syscommand( __LINE__, "chmod 750 /etc/apf/apf" );
         }
 
         if ( -e "/usr/local/cpanel/version" )
@@ -5530,19 +5651,21 @@ sub csfcheck
                 }
                 if ($current ne $cpconfig{version}) {
                     $SIG{CHLD} = 'IGNORE';
-                    unless (defined ($childpid = fork) ) {
-                        &shutdown(__LINE__,"*Error* cannot fork: $!");
-                    } 
+                    if ( !defined( $childpid = fork ) )
+                    {
+                        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+                    }
+
                     $forks{$childpid} = 1;
-                    unless ($childpid) {
+                    unless ( $childpid ) {
                         local $SIG{CHLD} = 'DEFAULT';
                         my $timer = time;
                         if ($config{DEBUG} >= 3) {$timer = &timer("start","cpanelcheck",$timer)}
                         $0 = "lfd - (child) cPanel upgraded...";
 
                         my $lockstr = "LF_CSF";
-                        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-                        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+                        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( "*Error* Unable to open /var/lib/csf/lock/$lockstr.lock" );
+                        flock ( $THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child( "*Lock Error* [$lockstr] still active - section skipped" );
                         print $THISLOCK time;
 
                         ConfigServer::Logger::logfile("cPanel upgrade detected, restarting ConfigServer services...");
@@ -5562,8 +5685,8 @@ sub csfcheck
                                 local $SIG{__DIE__} = undef;
                                 local $SIG{'ALRM'} = sub {die};
                                 alarm(30);
-                                &syscommand(__LINE__,"/sbin/service","pure-uploadscript","restart");
-                                &syscommand(__LINE__,"/scripts/restartsrv_ftpserver");
+                                syscommand( __LINE__,"/sbin/service","pure-uploadscript","restart");
+                                syscommand( __LINE__,"/scripts/restartsrv_ftpserver");
                                 alarm( 0 );
                             };
                             alarm( 0 );
@@ -5575,7 +5698,7 @@ sub csfcheck
                                 local $SIG{__DIE__} = undef;
                                 local $SIG{'ALRM'} = sub {die};
                                 alarm(30);
-                                &syscommand(__LINE__,"/sbin/service","osmd","restart");
+                                syscommand( __LINE__,"/sbin/service","osmd","restart");
                                 alarm( 0 );
                             };
                             alarm( 0 );
@@ -5587,7 +5710,7 @@ sub csfcheck
                                 local $SIG{__DIE__} = undef;
                                 local $SIG{'ALRM'} = sub {die};
                                 alarm(30);
-                                &syscommand(__LINE__,"/sbin/service","MailScanner","restart");
+                                syscommand( __LINE__,"/sbin/service","MailScanner","restart");
                                 alarm( 0 );
                             };
                             alarm( 0 );
@@ -5639,10 +5762,9 @@ sub loadcheck
     }
 
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -5654,8 +5776,8 @@ sub loadcheck
         $0 = "lfd - (child) checking load...";
 
         my $lockstr = "PT_LOAD";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         open (my $IN, "<", "/proc/loadavg");
@@ -5674,7 +5796,7 @@ sub loadcheck
         {
             ConfigServer::Logger::logfile("*LOAD* $config{PT_LOAD_AVG} minute load average is $reportload, threshold is $config{PT_LOAD_LEVEL} - email sent");
 
-            sysopen (my $LOAD, "/var/lib/csf/csf.load", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot write to file: $!");
+            sysopen (my $LOAD, "/var/lib/csf/csf.load", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot write to file: $!");
             flock ($LOAD, Fcntl::LOCK_EX( ) );
             seek ($LOAD, 0, 0);
             truncate ($LOAD, 0);
@@ -5684,11 +5806,10 @@ sub loadcheck
             if ( $config{PT_LOAD_ACTION} and -e "$config{PT_LOAD_ACTION}" and -x "$config{PT_LOAD_ACTION}" )
             {
                 $SIG{CHLD} = 'IGNORE';
-
                 my $ptchildpid = fork;
                 if ( !defined $ptchildpid )
                 {
-                    shutdown( __LINE__, "*Error* cannot fork: $!" );
+                    shutdown_child( __LINE__, "*Error* cannot fork: $!" );
                 }
 
                 # Run block in child process
@@ -5704,7 +5825,7 @@ sub loadcheck
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
                 alarm(15);
-                @proclist = &syscommand(__LINE__,$config{PS},"axuf");
+                @proclist = syscommand( __LINE__,$config{PS},"axuf");
                 alarm( 0 );
             };
             alarm( 0 );
@@ -5715,7 +5836,7 @@ sub loadcheck
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
                 alarm(10);
-                @vmstat = &syscommand(__LINE__,$config{VMSTAT});
+                @vmstat = syscommand( __LINE__,$config{VMSTAT});
                 alarm( 0 );
             };
             alarm( 0 );
@@ -5727,7 +5848,7 @@ sub loadcheck
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
                 alarm(10);
-                @netstat = &syscommand(__LINE__,$config{NETSTAT}, "-autpn");
+                @netstat = syscommand( __LINE__,$config{NETSTAT}, "-autpn");
                 alarm( 0 );
             };
 
@@ -5770,10 +5891,9 @@ sub loadcheck
 
     return;
 }
-# end loadcheck
-###############################################################################
-# start denycheck
-sub denycheck {
+
+sub denycheck
+{
     my $ip = shift;
     my $port = shift;
     my $perm = shift;
@@ -5802,10 +5922,9 @@ sub denycheck {
 
     return $skip;
 }
-# end denycheck
-###############################################################################
-# start queuecheck
-sub queuecheck {
+
+sub queuecheck
+{
     if (-e "/var/lib/csf/csf.queue") {
         open (my $IN, "<", "/var/lib/csf/csf.queue");
         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -5818,19 +5937,22 @@ sub queuecheck {
             unlink ("/var/lib/csf/csf.queue");
         }
     }
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","queuecheck",$timer)}
         $0 = "lfd - (child) checking mail queue...";
 
         my $lockstr = "LF_QUEUE_INTERVAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my $queue;
@@ -5840,7 +5962,7 @@ sub queuecheck {
             local $SIG{__DIE__} = undef;
             local $SIG{'ALRM'} = sub {die};
             alarm(30);
-            $queue = (&syscommand(__LINE__,"/usr/sbin/exim","-bpc") )[ 0 ];
+            $queue = (syscommand( __LINE__,"/usr/sbin/exim","-bpc") )[ 0 ];
             alarm( 0 );
         };
         alarm( 0 );
@@ -5853,7 +5975,7 @@ sub queuecheck {
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
                 alarm(30);
-                $queue = (&syscommand(__LINE__,"/usr/sbin/exim","-C","/etc/exim_outgoing.conf","-bpc") )[ 0 ];
+                $queue = (syscommand( __LINE__,"/usr/sbin/exim","-C","/etc/exim_outgoing.conf","-bpc") )[ 0 ];
                 alarm( 0 );
             };
             alarm( 0 );
@@ -5867,7 +5989,7 @@ sub queuecheck {
             if ($timeout) {$report = $timeout}
             ConfigServer::Logger::logfile("*Email Queue* $report");
 
-            sysopen (my $QUEUE, "/var/lib/csf/csf.queue", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot write to file: $!");
+            sysopen (my $QUEUE, "/var/lib/csf/csf.queue", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot write to file: $!");
             flock ($QUEUE, Fcntl::LOCK_EX( ) );
             seek ($QUEUE, 0, 0);
             truncate ($QUEUE, 0);
@@ -5876,7 +5998,7 @@ sub queuecheck {
 
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/queuealert.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[text\]/$report/ig;
                 push @message, $line;
             }
@@ -5890,10 +6012,9 @@ sub queuecheck {
     }
     return;
 }
-# end queuecheck
-###############################################################################
-# start modsecipdbcheck
-sub modsecipdbcheck {
+
+sub modsecipdbcheck
+{
     if (-e "/var/lib/csf/csf.modsecipdbcheck") {
         open (my $IN, "<", "/var/lib/csf/csf.modsecipdbcheck");
         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -5906,19 +6027,22 @@ sub modsecipdbcheck {
             unlink ("/var/lib/csf/csf.modsecipdbcheck");
         }
     }
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","modsecipdbcheck",$timer)}
         $0 = "lfd - (child) checking modsec ip db...";
 
         my $lockstr = "LF_MODSECIPDB_ALERT";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my $size = (stat $config{LF_MODSECIPDB_FILE})[ 7 ]/(1024*1024*1024);
@@ -5927,7 +6051,7 @@ sub modsecipdbcheck {
             $size = sprintf("%.2f", $size);
             my $report = "ModSecurity persistent IP database ($config{LF_MODSECIPDB_FILE}) size is ${size}GB";
 
-            sysopen (my $QUEUE, "/var/lib/csf/csf.modsecipdbcheck", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot write to file: $!");
+            sysopen (my $QUEUE, "/var/lib/csf/csf.modsecipdbcheck", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot write to file: $!");
             flock ($QUEUE, Fcntl::LOCK_EX( ) );
             seek ($QUEUE, 0, 0);
             truncate ($QUEUE, 0);
@@ -5936,7 +6060,7 @@ sub modsecipdbcheck {
 
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/modsecipdbalert.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[text\]/$report/ig;
                 push @message, $line;
             }
@@ -5950,17 +6074,13 @@ sub modsecipdbcheck {
     }
     return;
 }
-# end modsecipdbcheck
-###############################################################################
-# start connectiontracking
+
 sub connectiontracking
 {
-
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -5972,8 +6092,8 @@ sub connectiontracking
         $0 = "lfd - (child) connection tracking...";
 
         my $lockstr = "CT_INTERVAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my @connections;
@@ -6088,7 +6208,7 @@ sub connectiontracking
                         if ($allowip == 2) {$block .= " (IP match in GLOBAL_ALLOW, block may not work)"}
 
                         my @message;
-                        foreach my $line (@alert) {
+                        foreach my $line ( @alert ) {
                             $line =~ s/\[ip\]/$tip/ig;
                             $line =~ s/\[ipcount\]/$ipcnt{$ip}/ig;
                             $line =~ s/\[iptext\]/$iptext{$ip}/ig;
@@ -6125,7 +6245,7 @@ sub connectiontracking
                                 }
                             }
 
-                            foreach my $line (@alert) {
+                            foreach my $line ( @alert ) {
                                 $line =~ s/\[ip\]/$ip/ig;
                                 $line =~ s/\[abuseip\]/$abusemsg/ig;
                                 $line =~ s/\[iptype\]/$iptype/ig;
@@ -6172,7 +6292,7 @@ sub connectiontracking
                         if ($allowip == 2) {$block .= " (subnet match in GLOBAL_ALLOW, block may not work)"}
 
                         my @message;
-                        foreach my $line (@alert) {
+                        foreach my $line ( @alert ) {
                             $line =~ s/\[ip\]/$tip/ig;
                             $line =~ s/\[ipcount\]/$subcnt{$subnet}/ig;
                             $line =~ s/\[iptext\]/$subtext{$subnet}/ig;
@@ -6189,7 +6309,7 @@ sub connectiontracking
         
         if ($tfail) {
             $config{CT_INTERVAL} = $config{CT_INTERVAL} * 1.5;
-            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
             flock ($TEMPCONF, Fcntl::LOCK_EX( ) );
             print $TEMPCONF "CT_INTERVAL = \"$config{CT_INTERVAL}\"\n";
             close ( $TEMPCONF );
@@ -6203,23 +6323,24 @@ sub connectiontracking
     }
     return;
 }
-# end connectiontracking
-###############################################################################
-# start accounttracking
-sub accounttracking {
+
+sub accounttracking
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","accounttracking",$timer)}
         $0 = "lfd - (child) account tracking...";
 
         my $lockstr = "AT_INTERVAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my $report = "";
@@ -6258,7 +6379,7 @@ sub accounttracking {
 
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/accounttracking.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[report\]/$report/ig;
                 push @message, $line;
             }
@@ -6272,30 +6393,31 @@ sub accounttracking {
     }
     return;
 }
-# end accounttracking
-###############################################################################
-# start syslogcheck
-sub syslogcheck {
+
+sub syslogcheck
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","syslogcheck",$timer)}
         $0 = "lfd - (child) SYSLOG check...";
 
         my $lockstr = "SYSLOG_CHECK";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         ConfigServer::Logger::logfile("*SYSLOG CHECK* Failed to detect check line [$syslogcheckcode] sent to SYSLOG");
 
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/syslogalert.txt");
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[code\]/$syslogcheckcode/ig;
             $line =~ s/\[log\]/$config{SYSLOG_LOG}/ig;
             push @message, $line;
@@ -6309,26 +6431,24 @@ sub syslogcheck {
     }
     return;
 }
-# end syslogcheck
-###############################################################################
-# start processtracking
+
 sub processtracking
 {
     $SIG{CHLD} = 'IGNORE';
-    unless ( defined ( $childpid = fork ) )
+    if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__,"*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","processtracking",$timer)}
         $0 = "lfd - (child) process tracking...";
 
         my $lockstr = "PT_INTERVAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my %users;
@@ -6601,7 +6721,7 @@ sub processtracking
 
                             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/forkbombalert.txt");
                             my @message;
-                            foreach my $line (@alert) {
+                            foreach my $line ( @alert ) {
                                 $line =~ s/\[level\]/$config{PT_FORKBOMB}/ig;
                                 $line =~ s/\[text\]/$text/ig;
                                 push @message, $line;
@@ -6674,7 +6794,7 @@ sub processtracking
 
                         ConfigServer::Logger::logfile("*Suspicious Process* PID:$pid PPID:$ppid User:$user Uptime:$uptime secs EXE:$exe CMD:$cmdline");
 
-                        sysopen (my $TEMPPIDS, "/var/lib/csf/csf.temppids", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                        sysopen (my $TEMPPIDS, "/var/lib/csf/csf.temppids", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                         flock ($TEMPPIDS, Fcntl::LOCK_EX( ) );
                         print $TEMPPIDS time.":$pid\n";
                         if ($deleted and $ppid and ($ppid != $pid) ) {
@@ -6699,7 +6819,7 @@ sub processtracking
 
                         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/processtracking.txt");
                         my @message;
-                        foreach my $line (@alert) {
+                        foreach my $line ( @alert ) {
                             $line =~ s/\[pid\]/$pid (Parent PID:$ppid)/ig;
                             $line =~ s/\[user\]/$user/ig;
                             $line =~ s/\[uptime\]/$uptime/ig;
@@ -6714,9 +6834,11 @@ sub processtracking
 
                         if ($deleted and $config{PT_DELETED_ACTION} and -e "$config{PT_DELETED_ACTION}" and -x "$config{PT_DELETED_ACTION}") {
                             $SIG{CHLD} = 'IGNORE';
-                            unless (defined ($ptchildpid = fork) ) {
-                                &shutdown_child(__LINE__,"*Error* cannot fork: $!");
-                            } 
+                            if ( !defined( $ptchildpid = fork ) )
+                            {
+                                shutdown_child( __LINE__,"*Error* cannot fork: $!" );
+                            }
+
                             unless ($ptchildpid) {
                                 system($config{PT_DELETED_ACTION},$exe,$pid,$user,$ppid);
                                 ConfigServer::Logger::logfile("Executed PT_DELETED_ACTION for PID:$pid");
@@ -6740,7 +6862,7 @@ sub processtracking
                         }
                         $kill = "Killed";
                     } else {
-                        sysopen (my $TEMPUSERS, "/var/lib/csf/csf.tempusers", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                        sysopen (my $TEMPUSERS, "/var/lib/csf/csf.tempusers", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                         flock ($TEMPUSERS, Fcntl::LOCK_EX( ) );
                         print $TEMPUSERS time.":$user\n";
                         close ($TEMPUSERS);
@@ -6751,7 +6873,7 @@ sub processtracking
                     if (!$config{PT_USERKILL} or ($config{PT_USERKILL} and $config{PT_USERKILL_ALERT}) ) {
                         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/usertracking.txt");
                         my @message;
-                        foreach my $line (@alert) {
+                        foreach my $line ( @alert ) {
                             $line =~ s/\[user\]/$user/ig;
                             $line =~ s/\[count\]/$totproc{$user}{count} \($kill\)/ig;
                             $line =~ s/\[text\]/$totproc{$user}{text}/ig;
@@ -6762,10 +6884,13 @@ sub processtracking
                     }
                     if ($config{PT_USER_ACTION} and -e "$config{PT_USER_ACTION}" and -x "$config{PT_USER_ACTION}") {
                         $SIG{CHLD} = 'IGNORE';
-                        unless (defined ($ptchildpid = fork) ) {
-                            &shutdown_child(__LINE__,"*Error* cannot fork: $!");
-                        } 
-                        unless ($ptchildpid) {
+                        if ( !defined( $ptchildpid = fork ) )
+                        {
+                            shutdown_child( __LINE__,"*Error* cannot fork: $!" );
+                        }
+
+                        unless ($ptchildpid)
+                        {
                             system($config{PT_USER_ACTION},$totproc{$user}{pids});
                             exit;
                         }
@@ -6809,13 +6934,13 @@ sub processtracking
                     $level = "$procres{$pid}{uptime} > $config{PT_USERTIME} (seconds)";
                     ConfigServer::Logger::logfile("*User Processing* PID:$pid Kill:$config{PT_USERKILL} User:$procres{$pid}{user} Time:$procres{$pid}{uptime} EXE:$procres{$pid}{exe} CMD:$procres{$pid}{cmd}");
                 }
-                if ($report) {
+                if ( $report ) {
                     my $kill = "No";
                     if ($config{PT_USERKILL}) {
                         kill (9, $pid);
                         $kill = "Yes";
                     } else {
-                        sysopen (my $TEMPPIDS, "/var/lib/csf/csf.temppids", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                        sysopen (my $TEMPPIDS, "/var/lib/csf/csf.temppids", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                         flock ($TEMPPIDS, Fcntl::LOCK_EX( ) );
                         print $TEMPPIDS time.":$pid\n";
                         close ($TEMPPIDS);
@@ -6824,7 +6949,7 @@ sub processtracking
                     if (!$config{PT_USERKILL} or ($config{PT_USERKILL} and $config{PT_USERKILL_ALERT}) ) {
                         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/resalert.txt");
                         my @message;
-                        foreach my $line (@alert) {
+                        foreach my $line ( @alert ) {
                             $line =~ s/\[user\]/$procres{$pid}{user}/ig;
                             $line =~ s/\[cmd\]/$procres{$pid}{cmd}/ig;
                             $line =~ s/\[exe\]/$procres{$pid}{exet}/ig;
@@ -6839,10 +6964,13 @@ sub processtracking
 
                     if ($config{PT_USER_ACTION} and -e "$config{PT_USER_ACTION}" and -x "$config{PT_USER_ACTION}") {
                         $SIG{CHLD} = 'IGNORE';
-                        unless (defined ($ptchildpid = fork) ) {
-                            &shutdown_child(__LINE__,"*Error* cannot fork: $!");
-                        } 
-                        unless ($ptchildpid) {
+                        if ( !defined( $ptchildpid = fork ) )
+                        {
+                            shutdown_child( __LINE__,"*Error* cannot fork: $!" );
+                        }
+
+                        unless ($ptchildpid)
+                        {
                             system($config{PT_USER_ACTION},$pid);
                             exit;
                         }
@@ -6858,21 +6986,22 @@ sub processtracking
     }
     return;
 }
-# end processtracking
-###############################################################################
-# start sshalert
-sub sshalert {
+
+sub sshalert
+{
     my $account = shift;
     my $ip = shift;
     my $method = shift;
     my $text = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","sshalert",$timer)}
         ConfigServer::Logger::logfile("*SSH login* from $ip into the $account account using $method authentication");
@@ -6882,7 +7011,7 @@ sub sshalert {
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/sshalert.txt");
         my $tip = ConfigServer::LookUpIP::iplookup($ip);
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[ip\]/$tip/ig;
             $line =~ s/\[account\]/$account/ig;
             $line =~ s/\[method\]/$method/ig;
@@ -6897,21 +7026,22 @@ sub sshalert {
     }
     return;
 }
-# end sshalert
-###############################################################################
-# start sualert
-sub sualert {
-    my $suto = shift;
-    my $sufrom = shift;
-    my $status = shift;
-    my $text = shift;
+
+sub sualert
+{
+    my $suto    = shift;
+    my $sufrom  = shift;
+    my $status  = shift;
+    my $text    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","sualert",$timer)}
         ConfigServer::Logger::logfile("*SU login* from account $sufrom to account $suto: $status");
@@ -6920,7 +7050,7 @@ sub sualert {
 
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/sualert.txt");
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[to\]/$suto/ig;
             $line =~ s/\[from\]/$sufrom/ig;
             $line =~ s/\[status\]/$status/ig;
@@ -6935,21 +7065,22 @@ sub sualert {
     }
     return;
 }
-# end sualert
-###############################################################################
-# start sudoalert
-sub sudoalert {
-    my $suto = shift;
-    my $sufrom = shift;
-    my $status = shift;
-    my $text = shift;
+
+sub sudoalert
+{
+    my $suto    = shift;
+    my $sufrom  = shift;
+    my $status  = shift;
+    my $text    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","sudoalert",$timer)}
         ConfigServer::Logger::logfile("*SUDO login* from account $sufrom to account $suto: $status");
@@ -6958,7 +7089,7 @@ sub sudoalert {
 
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/sudoalert.txt");
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[to\]/$suto/ig;
             $line =~ s/\[from\]/$sufrom/ig;
             $line =~ s/\[status\]/$status/ig;
@@ -6973,20 +7104,21 @@ sub sudoalert {
     }
     return;
 }
-# end sudoalert
-###############################################################################
-# start webminalert
-sub webminalert {
-    my $account = shift;
-    my $ip = shift;
-    my $text = shift;
+
+sub webminalert
+{
+    my $account     = shift;
+    my $ip          = shift;
+    my $text        = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","webminalert",$timer)}
         ConfigServer::Logger::logfile("*Webmin login* from $ip into the $account account");
@@ -6996,7 +7128,7 @@ sub webminalert {
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/webminalert.txt");
         my $tip = ConfigServer::LookUpIP::iplookup($ip);
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[ip\]/$tip/ig;
             $line =~ s/\[account\]/$account/ig;
             $line =~ s/\[text\]/$text/ig;
@@ -7010,18 +7142,19 @@ sub webminalert {
     }
     return;
 }
-# end webminalert
-###############################################################################
-# start consolealert
-sub consolealert {
+
+sub consolealert
+{
     my $logline = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","consolealert",$timer)}
         ConfigServer::Logger::logfile("*CONSOLE login* to root");
@@ -7030,7 +7163,7 @@ sub consolealert {
 
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/consolealert.txt");
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[line\]/$logline/ig;
             push @message, $line;
         }
@@ -7042,20 +7175,21 @@ sub consolealert {
     }
     return;
 }
-# end consolealert
-###############################################################################
-# start cpanelalert
-sub cpanelalert {
-    my $ip = shift;
-    my $user = shift;
-    my $text = shift;
+
+sub cpanelalert
+{
+    my $ip      = shift;
+    my $user    = shift;
+    my $text    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","cpanelalert",$timer)}
         ConfigServer::Logger::logfile("*WHM/cPanel $user access* from $ip");
@@ -7065,7 +7199,7 @@ sub cpanelalert {
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/cpanelalert.txt");
         my $tip = ConfigServer::LookUpIP::iplookup($ip);
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[ip\]/$tip/ig;
             $line =~ s/\[user\]/$user/ig;
             $line =~ s/\[text\]/$text/ig;
@@ -7084,22 +7218,23 @@ sub cpanelalert {
     }
     return;
 }
-# end cpanelalert
-###############################################################################
-# start scriptalert
-sub scriptalert {
-    my $path = shift;
-    my $count = shift;
-    my $mails = shift;
+
+sub scriptalert
+{
+    my $path    = shift;
+    my $count   = shift;
+    my $mails   = shift;
     my $text;
     my $files;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","scriptalert",$timer)}
         if ($skipscript{$path}) {
@@ -7143,7 +7278,7 @@ sub scriptalert {
 
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/scriptalert.txt");
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[path\]/\'$path\'/ig;
             $line =~ s/\[count\]/$count/ig;
             $line =~ s/\[emails\]/$mails/ig;
@@ -7163,21 +7298,22 @@ sub scriptalert {
     }
     return;
 }
-# end scriptalert
-###############################################################################
-# start relayalert
-sub relayalert {
-    my $ip = shift;
-    my $cnt = shift;
-    my $check = shift;
-    my $mails = shift;
+
+sub relayalert
+{
+    my $ip      = shift;
+    my $cnt     = shift;
+    my $check   = shift;
+    my $mails   = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","relayalert",$timer)}
 
@@ -7218,7 +7354,7 @@ sub relayalert {
         if ($allowip == 2 and $block ne "No") {$block .= " (IP match in GLOBAL_ALLOW, block may not work)"}
 
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[ip\]/$tip/ig;
             $line =~ s/\[block\]/$block/ig;
             $line =~ s/\[check\]/$check/ig;
@@ -7240,19 +7376,20 @@ sub relayalert {
     }
     return;
 }
-# end relayalert
-###############################################################################
-# start portknocking
-sub portknocking {
-    my $ip = shift;
-    my $port = shift;
+
+sub portknocking
+{
+    my $ip      = shift;
+    my $port    = shift;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","portknocking",$timer)}
         ConfigServer::Logger::logfile("*Port Knocking* port $port opened by $ip");
@@ -7262,7 +7399,7 @@ sub portknocking {
         my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/portknocking.txt");
         my $tip = ConfigServer::LookUpIP::iplookup($ip);
         my @message;
-        foreach my $line (@alert) {
+        foreach my $line ( @alert ) {
             $line =~ s/\[ip\]/$tip/ig;
             $line =~ s/\[port\]/$port/ig;
             push @message, $line;
@@ -7275,23 +7412,24 @@ sub portknocking {
     }
     return;
 }
-# end portknocking
-###############################################################################
-# start blocklist
-sub blocklist {
+
+sub blocklist
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","blocklist",$timer)}
         $0 = "lfd - retrieving blocklists";
 
         my $lockstr = "BLOCKLISTS";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - retrieving blocklists (waiting for list lock)";
@@ -7350,7 +7488,7 @@ sub blocklist {
                 foreach my $bl (keys %blocklists) {
                     if ($bl eq $name) { next }
                     if (-e "/var/lib/csf/csf.block.$bl") {
-                        sysopen (my $BLOCK, "/var/lib/csf/csf.block.$bl", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                        sysopen (my $BLOCK, "/var/lib/csf/csf.block.$bl", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                         flock ($BLOCK, Fcntl::LOCK_SH( ) );
                         while (my $ipstr = <$BLOCK>) {
                             chomp $ipstr;
@@ -7366,13 +7504,17 @@ sub blocklist {
                     }
                 }
 
-                if (&csflock) {&lockfail("BLOCKLIST")}
+                if ( csflock( ) )
+                {
+                    lockfail( "BLOCKLIST" );
+                }
+
                 if ($verbose) {ConfigServer::Logger::logfile("Retrieved and blocking blocklist $name IP address ranges")}
                 my $drop = $config{DROP};
                 if ($config{DROP_IP_LOGGING}) {$drop = "BLOCKDROP"}
 
                 if ($text =~ m[^PK\x03\x04] or $text =~ m[^PK\x05\x06] or $text =~ m[^PK\x07\x08]) {
-                    sysopen (my $BLOCK, "/var/lib/csf/csf.block.${name}.zip", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                    sysopen (my $BLOCK, "/var/lib/csf/csf.block.${name}.zip", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                     flock ($BLOCK, Fcntl::LOCK_EX( ) );
                     print $BLOCK $text;
                     close ($BLOCK);
@@ -7381,7 +7523,7 @@ sub blocklist {
                         local $SIG{__DIE__} = undef;
                         local $SIG{'ALRM'} = sub {die};
                         alarm(180);
-                        @data = &syscommand(__LINE__,$config{UNZIP},"-p","/var/lib/csf/csf.block.${name}.zip");
+                        @data = syscommand( __LINE__,$config{UNZIP},"-p","/var/lib/csf/csf.block.${name}.zip");
                         alarm( 0 );
                     };
                     alarm( 0 );
@@ -7394,7 +7536,7 @@ sub blocklist {
                     }
                 }
 
-                sysopen (my $BLOCK, "/var/lib/csf/csf.block.$name", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                sysopen (my $BLOCK, "/var/lib/csf/csf.block.$name", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                 flock ($BLOCK, Fcntl::LOCK_EX( ) );
                 seek ($BLOCK, 0, 0);
                 truncate ($BLOCK, 0);
@@ -7402,7 +7544,11 @@ sub blocklist {
                 my @blocklist = split (/\n/,$text);
                 my %seen;
                 my @uniqueips = grep { ! $seen{ $_ }++ } @blocklist;
-                if ($config{FASTSTART}) {$faststart = 1}
+                if ( $config{FASTSTART} )
+                {
+                    $faststart = 1;
+                }
+
                 foreach my $line (@uniqueips) {
                     if ($line =~ /^\#/) { next }
                     if ($line =~ /($ipv4reg(\/\d+)?)/) {
@@ -7463,15 +7609,15 @@ sub blocklist {
                     }
                 } else {
                     if ($config{SAFECHAINUPDATE}) {
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEW$name");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEW$name");
                     } else {
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F $name");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F $name");
                     }
                     if ($config{IPV6}) {
                         if ($config{SAFECHAINUPDATE}) {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEW$name");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEW$name");
                         } else {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F $name");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F $name");
                         }
                     }
                     open (my $BLOCK, "<", "/var/lib/csf/csf.block.$name");
@@ -7482,55 +7628,59 @@ sub blocklist {
                         if ($line =~ /($ipv4reg(\/\d+)?)/) {
                             my $iprange = $1;
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEW$name -s $iprange -j $drop");
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEW$name -s $iprange -j $drop");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A $name -s $iprange -j $drop");
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A $name -s $iprange -j $drop");
                             }
                         }
                         elsif ($line =~ /($ipv6reg(\/\d+)?)/) {
                             my $iprange = $1;
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEW$name -s $iprange -j $drop");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEW$name -s $iprange -j $drop");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A $name -s $iprange -j $drop");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A $name -s $iprange -j $drop");
                             }
                         }
                     }
-                    close ($BLOCK);
-                    if ($config{FASTSTART}) {&faststart("Blocklist [$name]")}
+
+                    close ( $BLOCK );
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "Blocklist [$name]" );
+                    }
 
                     $config{LF_BOGON_SKIP} =~ s/\s//g;
                     if ($name eq "BOGON" and $config{LF_BOGON_SKIP} ne "") {
                         foreach my $device (split(/\,/,$config{LF_BOGON_SKIP}) ) {
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I NEWBOGON -i $device -j RETURN");
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I NEWBOGON -i $device -j RETURN");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I BOGON -i $device -j RETURN");
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I BOGON -i $device -j RETURN");
                             }
                         }
                     }
                     if ($config{SAFECHAINUPDATE}) {
                         if ($cxsreputation and $name =~ /^CXS_/ and $name ne "CXS_ALL" and $cxsports{$name} ne "") {
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j NEW$name");
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j $name");
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j NEW$name");
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j $name");
                         } else {
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEW$name");
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j $name");
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEW$name");
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j $name");
                         }
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F $name");
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X $name");
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEW$name $name");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F $name");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X $name");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEW$name $name");
                         if ($config{IPV6}) {
                             if ($cxsreputation and $name =~ /^CXS_/ and $name ne "CXS_ALL" and $cxsports{$name} ne "") {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j NEW$name");
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j $name");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j NEW$name");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT -p tcp -m multiport --dport $cxsports{$name} $ethdevin -j $name");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEW$name");
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j $name");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEW$name");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j $name");
                             }
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F $name");
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X $name");
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEW$name $name");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F $name");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X $name");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEW$name $name");
                         }
                     }
                 }
@@ -7652,18 +7802,20 @@ sub countrycode
     }
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","countrycode",$timer)}
         $0 = "lfd - retrieving countrycode lists";
 
         my $lockstr = "COUNTRYCODE";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - retrieving countrycode lists (waiting for list lock)";
@@ -7725,7 +7877,7 @@ sub countrycode
                         local $SIG{__DIE__} = undef;
                         local $SIG{'ALRM'} = sub {die};
                         alarm(180);
-                        @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-Country-CSV.zip");
+                        @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-Country-CSV.zip");
                         alarm( 0 );
                     };
                     alarm( 0 );
@@ -7753,7 +7905,7 @@ sub countrycode
                         local $SIG{__DIE__} = undef;
                         local $SIG{'ALRM'} = sub {die};
                         alarm(180);
-                        @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-ASN-CSV.zip");
+                        @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-ASN-CSV.zip");
                         alarm( 0 );
                     };
                     alarm( 0 );
@@ -7923,7 +8075,7 @@ sub countrycode
                         local $SIG{__DIE__} = undef;
                         local $SIG{'ALRM'}  = sub {die};
                         alarm( 180 );
-                        @data = &syscommand(__LINE__,$config{GUNZIP},"/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
+                        @data = syscommand( __LINE__,$config{GUNZIP},"/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
                         alarm( 0 );
                     };
 
@@ -8057,13 +8209,13 @@ sub countrycode
             if ($redo_allow_filter) {$cclist .= $config{CC_ALLOW_FILTER}.","}
             if ($redo_allow_ports) {$cclist .= $config{CC_ALLOW_PORTS}.","}
             if ($redo_deny_ports) {$cclist .= $config{CC_DENY_PORTS}}
-            if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {&iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF")}
+            if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF")}
             foreach my $cc (split(/\,/,$cclist) ) {
                 if ($cc eq "") { next }
                 undef @ipset;
                 $cc = lc $cc;
                 if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -m set --match-set cc_$cc src -j RETURN");}
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -m set --match-set cc_$cc src -j RETURN");}
                 if (-e "/var/lib/csf/zone/$cc.zone") {
                     ConfigServer::Logger::logfile("CC: Repopulating ipset cc_$cc with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
@@ -8086,31 +8238,39 @@ sub countrycode
                 }
             }
             if ($config{CC_ALLOW_FILTER} and $redo_allow_filter and $cnt > 0) {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
                 if ($config{LF_SPI}) {
                     my $statemodule = "-m state --state";
                     if ($config{USE_CONNTRACK}) {$statemodule = "-m conntrack --ctstate"}
                     if ($config{USE_FTPHELPER}) {
-                        &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
+                        syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
 
-                        &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
+                        syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
                     } else {
-                        &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
+                        syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
                     }
                 }
             }
         } else {
-            if ($config{CC_DENY} and $redo_deny) {
-                if (&csflock) {&lockfail("CC_DENY")}
+            if ($config{CC_DENY} and $redo_deny)
+            {
+                if ( csflock( ) )
+                {
+                    lockfail( "CC_DENY" );
+                }
+
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWCC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWCC_DENY");
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENY");
                 }
                 foreach my $cc (split(/\,/,$config{CC_DENY}) ) {
                     $cc = lc $cc;
                     if (-e "/var/lib/csf/zone/$cc.zone") {
-                        if ($config{FASTSTART}) {$faststart = 1}
+                        if ( $config{FASTSTART} )
+                        {
+                            $faststart = 1;
+                        }
                         ConfigServer::Logger::logfile("CC: Repopulating CC_DENY with IP addresses from [".uc($cc)."]");
                         open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
                         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8124,37 +8284,51 @@ sub countrycode
                                     if ($drop_cidr > $config{CC_DROP_CIDR}) { next }
                                 }
                                 if ($config{SAFECHAINUPDATE}) {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWCC_DENY -s $ip -j $drop");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWCC_DENY -s $ip -j $drop");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_DENY -s $ip -j $drop");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_DENY -s $ip -j $drop");
                                 }
                             }
                         }
+
                         close ( $IN );
-                        if ($config{FASTSTART}) {&faststart("CC_DENY [".uc($cc)."]")}
+
+                        if ( $config{FASTSTART} )
+                        {
+                            faststart( "CC_DENY [" . uc( $cc )."]" );
+                        }
+
                         ConfigServer::Logger::logfile("CC: Finished repopulating CC_DENY with IP addresses from [".uc($cc)."]");
                     }
                 }
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWCC_DENY");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENY");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENY");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_DENY");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWCC_DENY CC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWCC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_DENY");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWCC_DENY CC_DENY");
                 }
             }
 
-            if ($config{CC_ALLOW} and $redo_allow) {
-                if (&csflock) {&lockfail("CC_ALLOW")}
+            if ($config{CC_ALLOW} and $redo_allow)
+            {
+                if ( csflock( ) )
+                {
+                    lockfail( "CC_ALLOW" );
+                }
+
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWCC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWCC_ALLOW");
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
                 }
                 foreach my $cc (split(/\,/,$config{CC_ALLOW}) ) {
                     $cc = lc $cc;
                     if (-e "/var/lib/csf/zone/$cc.zone") {
-                        if ($config{FASTSTART}) {$faststart = 1}
+                        if ( $config{FASTSTART} )
+                        {
+                            $faststart = 1;
+                        }
                         ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOW with IP addresses from [".uc($cc)."]");
                         open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
                         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8168,38 +8342,53 @@ sub countrycode
                                     if ($drop_cidr > $config{CC_DROP_CIDR}) { next }
                                 }
                                 if ($config{SAFECHAINUPDATE}) {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWCC_ALLOW -s $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWCC_ALLOW -s $ip -j $accept");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOW -s $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOW -s $ip -j $accept");
                                 }
                             }
                         }
+
                         close ( $IN );
-                        if ($config{FASTSTART}) {&faststart("CC_ALLOW [".uc($cc)."]")}
+
+                        if ( $config{FASTSTART} )
+                        {
+                            faststart( "CC_ALLOW [" . uc( $cc )."]" );
+                        }
+
                         ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOW with IP addresses from [".uc($cc)."]");
                     }
                 }
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWCC_ALLOW");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOW");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOW");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWCC_ALLOW CC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWCC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOW");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWCC_ALLOW CC_ALLOW");
                 }
             }
 
-            if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {
+            if ( $config{CC_ALLOW_FILTER} and $redo_allow_filter )
+            {
                 my $cnt = 0;
-                if (&csflock) {&lockfail("CC_ALLOW_FILTER")}
+
+                if ( csflock( ) )
+                {
+                    lockfail( "CC_ALLOW_FILTER" );
+                }
+
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_ALLOWF");
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
                 }
                 foreach my $cc (split(/\,/,$config{CC_ALLOW_FILTER}) ) {
                     $cc = lc $cc;
                     if (-e "/var/lib/csf/zone/$cc.zone") {
-                        if ($config{FASTSTART}) {$faststart = 1}
+                        if ( $config{FASTSTART} )
+                        {
+                            $faststart = 1;
+                        }
                         ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOWF with IP addresses from [".uc($cc)."]");
                         open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
                         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8214,54 +8403,69 @@ sub countrycode
                                 }
                                 $cnt++;
                                 if ($config{SAFECHAINUPDATE}) {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -s $ip -j RETURN");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -s $ip -j RETURN");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -s $ip -j RETURN");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -s $ip -j RETURN");
                                 }
                             }
                         }
+
                         close ( $IN );
-                        if ($config{FASTSTART}) {&faststart("CC_ALLOW_FILTER [".uc($cc)."]")}
+
+                        if ( $config{FASTSTART} )
+                        {
+                            faststart( "CC_ALLOW_FILTER [" . uc( $cc )."]" );
+                        }
+
                         ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOWF with IP addresses from [".uc($cc)."]");
                     }
                 }
                 if ($config{SAFECHAINUPDATE}) {
-                    if ($cnt > 0) {&iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -j $drop")}
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWF");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWF");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOWF");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_ALLOWF CC_ALLOWF");
+                    if ($cnt > 0) {iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -j $drop")}
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOWF");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_ALLOWF CC_ALLOWF");
                 } else {
                     if ($cnt > 0) {
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
                         if ($config{LF_SPI}) {
                             my $statemodule = "-m state --state";
                             if ($config{USE_CONNTRACK}) {$statemodule = "-m conntrack --ctstate"}
                             if ($config{USE_FTPHELPER}) {
-                                &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
+                                syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
 
-                                &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
+                                syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
                             } else {
-                                &syscommand(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
+                                syscommand( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
                             }
                         }
                     }
                 }
             }
 
-            if ($config{CC_ALLOW_PORTS} and $redo_allow_ports) {
+            if ( $config{CC_ALLOW_PORTS} and $redo_allow_ports )
+            {
                 my $cnt = 0;
-                if (&csflock) {&lockfail("CC_ALLOW_PORTS")}
+
+                if ( csflock( ) )
+                {
+                    lockfail( "CC_ALLOW_PORTS" );
+                }
+
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_ALLOWP");
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
                 }
                 foreach my $cc (split(/\,/,$config{CC_ALLOW_PORTS}) ) {
                     $cc = lc $cc;
                     if (-e "/var/lib/csf/zone/$cc.zone") {
-                        if ($config{FASTSTART}) {$faststart = 1}
+                        if ( $config{FASTSTART} )
+                        {
+                            $faststart = 1;
+                        }
                         ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOWP with IP addresses from [".uc($cc)."]");
                         open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
                         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8276,38 +8480,53 @@ sub countrycode
                                 }
                                 $cnt++;
                                 if ($config{SAFECHAINUPDATE}) {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWP -s $ip -j CC_ALLOWPORTS");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_ALLOWP -s $ip -j CC_ALLOWPORTS");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWP -s $ip -j CC_ALLOWPORTS");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_ALLOWP -s $ip -j CC_ALLOWPORTS");
                                 }
                             }
                         }
+
                         close ( $IN );
-                        if ($config{FASTSTART}) {&faststart("CC_ALLOW_PORTS [".uc($cc)."]")}
+
+                        if ( $config{FASTSTART} )
+                        {
+                            faststart( "CC_ALLOW_PORTS [" . uc( $cc )."]" );
+                        }
+
                         ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOWP with IP addresses from [".uc($cc)."]");
                     }
                 }
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOWP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_ALLOWP CC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_ALLOWP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_ALLOWP CC_ALLOWP");
                 }
             }
 
-            if ($config{CC_DENY_PORTS} and $redo_deny_ports) {
+            if ( $config{CC_DENY_PORTS} and $redo_deny_ports )
+            {
                 my $cnt = 0;
-                if (&csflock) {&lockfail("CC_DENY_PORTS")}
+
+                if ( csflock( ) )
+                {
+                    lockfail( "CC_DENY_PORTS" );
+                }
+
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NCC_DENYP");
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENYP");
                 }
                 foreach my $cc (split(/\,/,$config{CC_DENY_PORTS}) ) {
                     $cc = lc $cc;
                     if (-e "/var/lib/csf/zone/$cc.zone") {
-                        if ($config{FASTSTART}) {$faststart = 1}
+                        if ( $config{FASTSTART} )
+                        {
+                            $faststart = 1;
+                        }
                         ConfigServer::Logger::logfile("CC: Repopulating CC_DENYP with IP addresses from [".uc($cc)."]");
                         open (my $IN, "<", "/var/lib/csf/zone/$cc.zone");
                         flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8322,23 +8541,29 @@ sub countrycode
                                 }
                                 $cnt++;
                                 if ($config{SAFECHAINUPDATE}) {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_DENYP -s $ip -j CC_DENYPORTS");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NCC_DENYP -s $ip -j CC_DENYPORTS");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_DENYP -s $ip -j CC_DENYPORTS");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A CC_DENYP -s $ip -j CC_DENYPORTS");
                                 }
                             }
                         }
+
                         close ( $IN );
-                        if ($config{FASTSTART}) {&faststart("CC_DENY_PORTS [".uc($cc)."]")}
+
+                        if ( $config{FASTSTART} )
+                        {
+                            faststart( "CC_DENY_PORTS [" . uc( $cc )."]" );
+                        }
+
                         ConfigServer::Logger::logfile("CC: Finished repopulating CC_DENYP with IP addresses from [".uc($cc)."]");
                     }
                 }
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_DENYP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENYP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENYP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_DENYP");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_DENYP CC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F CC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X CC_DENYP");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NCC_DENYP CC_DENYP");
                 }
             }
         }
@@ -8436,18 +8661,20 @@ sub countrycodelookups {
     }
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","countrycodelookups",$timer)}
         $0 = "lfd - retrieving countrycode lookups";
 
         my $lockstr = "CC_LOOKUPS";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - retrieving countrycodelookups lists (waiting for list lock)";
@@ -8521,14 +8748,14 @@ sub countrycodelookups {
                         alarm(180);
                         my ($childin, $childout, $cmdpid);
                         if ($config{CC_LOOKUPS} == 3) {
-                            @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-ASN-CSV.zip");
-                            @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-City-CSV.zip");
+                            @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-ASN-CSV.zip");
+                            @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-City-CSV.zip");
                         }
                         elsif ($config{CC_LOOKUPS} == 2) {
-                            @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-City-CSV.zip");
+                            @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-City-CSV.zip");
                         }
                         else {
-                            @data = &syscommand(__LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-Country-CSV.zip");
+                            @data = syscommand( __LINE__,$config{UNZIP},"-DDjod","/var/lib/csf/Geo/","/var/lib/csf/Geo/GeoLite2-Country-CSV.zip");
                         }
                         alarm( 0 );
                     };
@@ -8635,7 +8862,7 @@ sub countrycodelookups {
                             local $SIG{__DIE__} = undef;
                             local $SIG{'ALRM'} = sub {die};
                             alarm(180);
-                            @data = &syscommand(__LINE__,$config{GUNZIP},"/var/lib/csf/Geo/dbip-city-lite.csv.gz");
+                            @data = syscommand( __LINE__,$config{GUNZIP},"/var/lib/csf/Geo/dbip-city-lite.csv.gz");
                             alarm( 0 );
                         };
                         alarm( 0 );
@@ -8658,7 +8885,7 @@ sub countrycodelookups {
                                 local $SIG{__DIE__} = undef;
                                 local $SIG{'ALRM'} = sub {die};
                                 alarm(180);
-                                @data = &syscommand(__LINE__,$config{GUNZIP},"/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
+                                @data = syscommand( __LINE__,$config{GUNZIP},"/var/lib/csf/Geo/ip2asn-combined.tsv.gz");
                                 alarm( 0 );
                             };
                             alarm( 0 );
@@ -8682,7 +8909,7 @@ sub countrycodelookups {
                             local $SIG{__DIE__} = undef;
                             local $SIG{'ALRM'} = sub {die};
                             alarm(180);
-                            @data = &syscommand(__LINE__,$config{GUNZIP},"/var/lib/csf/Geo/dbip-country-lite.csv.gz");
+                            @data = syscommand( __LINE__,$config{GUNZIP},"/var/lib/csf/Geo/dbip-country-lite.csv.gz");
                             alarm( 0 );
                         };
                         alarm( 0 );
@@ -8887,12 +9114,12 @@ sub countrycode6
         if ($redo_allow_filter) {$cclist .= $config{CC_ALLOW_FILTER}.","}
         if ($redo_allow_ports) {$cclist .= $config{CC_ALLOW_PORTS}.","}
         if ($redo_deny_ports) {$cclist .= $config{CC_DENY_PORTS}}
-        if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {&iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF")}
+        if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF")}
         foreach my $cc (split(/\,/,$cclist) ) {
             if ($cc eq "") { next }
             undef @ipset;
             $cc = lc $cc;
-            if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {&iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -m set --match-set cc_6_$cc src -j RETURN")}
+            if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -m set --match-set cc_6_$cc src -j RETURN")}
             if (-e "/var/lib/csf/zone/$cc.zone6") {
                 ConfigServer::Logger::logfile("CC: Repopulating ipset cc_6_$cc with IP addresses from [".uc($cc)."]");
                 open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
@@ -8915,31 +9142,41 @@ sub countrycode6
             }
         }
         if ($config{CC_ALLOW_FILTER} and $redo_allow_filter and $cnt > 0) {
-            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
+            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
             if ($config{IPV6_SPI}) {
                 my $statemodule = "-m state --state";
                 if ($config{USE_FTPHELPER}) {
-                    &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
+                    syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
 
-                    &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
+                    syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
                 } else {
-                    &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
+                    syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
                 }
-                &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT}  -I CC_ALLOWF $eth6devin -p icmpv6 -j $accept");
+                syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT}  -I CC_ALLOWF $eth6devin -p icmpv6 -j $accept");
             }
         }
-    } else {
-        if ($config{CC_DENY} and $redo_deny) {
-            if (&csflock) {&lockfail("CC_DENY")}
+    }
+    else
+    {
+        if ( $config{CC_DENY} and $redo_deny )
+        {
+            if ( csflock( ) )
+            {
+                lockfail( "CC_DENY" );
+            }
+
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWCC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWCC_DENY");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENY");
             }
             foreach my $cc (split(/\,/,$config{CC_DENY}) ) {
                 $cc = lc $cc;
                 if (-e "/var/lib/csf/zone/$cc.zone6") {
-                    if ($config{FASTSTART}) {$faststart = 1}
+                    if ( $config{FASTSTART} )
+                    {
+                        $faststart = 1;
+                    }
                     ConfigServer::Logger::logfile("CC: Repopulating CC_DENY with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
                     flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8948,37 +9185,51 @@ sub countrycode6
                         my ($ip,undef) = split (/\s/,$line,2);
                         if (ConfigServer::CheckIP::cccheckip(\$ip) ) {
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWCC_DENY -s $ip -j $drop");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWCC_DENY -s $ip -j $drop");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_DENY -s $ip -j $drop");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_DENY -s $ip -j $drop");
                             }
                         }
                     }
+
                     close ( $IN );
-                    if ($config{FASTSTART}) {&faststart("CC_DENY [".uc($cc)."]")}
+
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "CC_DENY [" . uc( $cc )."]" );
+                    }
+
                     ConfigServer::Logger::logfile("CC: Finished repopulating CC_DENY with IP addresses from [".uc($cc)."]");
                 }
             }
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWCC_DENY");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENY");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENY");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_DENY");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWCC_DENY CC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWCC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_DENY");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWCC_DENY CC_DENY");
             }
         }
 
-        if ($config{CC_ALLOW} and $redo_allow) {
-            if (&csflock) {&lockfail("CC_ALLOW")}
+        if ( $config{CC_ALLOW} and $redo_allow )
+        {
+            if ( csflock( ) )
+            {
+                lockfail( "CC_ALLOW" );
+            }
+
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWCC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWCC_ALLOW");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
             }
             foreach my $cc (split(/\,/,$config{CC_ALLOW}) ) {
                 $cc = lc $cc;
                 if (-e "/var/lib/csf/zone/$cc.zone6") {
-                    if ($config{FASTSTART}) {$faststart = 1}
+                    if ( $config{FASTSTART} )
+                    {
+                        $faststart = 1;
+                    }
                     ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOW with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
                     flock ($IN, Fcntl::LOCK_SH( ) );
@@ -8987,38 +9238,52 @@ sub countrycode6
                         my ($ip,undef) = split (/\s/,$line,2);
                         if (ConfigServer::CheckIP::cccheckip(\$ip) ) {
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWCC_ALLOW -s $ip -j $accept");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWCC_ALLOW -s $ip -j $accept");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOW -s $ip -j $accept");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOW -s $ip -j $accept");
                             }
                         }
                     }
+
                     close ( $IN );
-                    if ($config{FASTSTART}) {&faststart("CC_ALLOW [".uc($cc)."]")}
+
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "CC_ALLOW [" . uc( $cc )."]" );
+                    }
+
                     ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOW with IP addresses from [".uc($cc)."]");
                 }
             }
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWCC_ALLOW");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOW");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOW");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWCC_ALLOW CC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWCC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOW");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWCC_ALLOW CC_ALLOW");
             }
         }
 
-        if ($config{CC_ALLOW_FILTER} and $redo_allow_filter) {
+        if ( $config{CC_ALLOW_FILTER} and $redo_allow_filter )
+        {
             my $cnt = 0;
-            if (&csflock) {&lockfail("CC_ALLOW_FILTER")}
+            if ( csflock( ) )
+            {
+                lockfail( "CC_ALLOW_FILTER" );
+            }
+
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_ALLOWF");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
             }
             foreach my $cc (split(/\,/,$config{CC_ALLOW_FILTER}) ) {
                 $cc = lc $cc;
                 if (-e "/var/lib/csf/zone/$cc.zone6") {
-                    if ($config{FASTSTART}) {$faststart = 1}
+                    if ( $config{FASTSTART} )
+                    {
+                        $faststart = 1;
+                    }
                     ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOWF with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
                     flock ($IN, Fcntl::LOCK_SH( ) );
@@ -9028,54 +9293,68 @@ sub countrycode6
                         if (ConfigServer::CheckIP::cccheckip(\$ip) ) {
                             $cnt++;
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -s $ip -j RETURN");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -s $ip -j RETURN");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -s $ip -j RETURN");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -s $ip -j RETURN");
                             }
                         }
                     }
+
                     close ( $IN );
-                    if ($config{FASTSTART}) {&faststart("CC_ALLOW_FILTER [".uc($cc)."]")}
+
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "CC_ALLOW_FILTER [" . uc( $cc )."]" );
+                    }
+
                     ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOWF with IP addresses from [".uc($cc)."]");
                 }
             }
             if ($config{SAFECHAINUPDATE}) {
-                if ($cnt > 0) {&iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -j $drop")}
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWF");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWF");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOWF");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_ALLOWF CC_ALLOWF");
+                if ($cnt > 0) {iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWF -j $drop")}
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOWF");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_ALLOWF CC_ALLOWF");
             } else {
                 if ($cnt > 0) {
-                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
+                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWF -j $drop");
                     if ($config{IPV6_SPI}) {
                         my $statemodule = "-m state --state";
                         if ($config{USE_FTPHELPER}) {
-                            &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
+                            syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule RELATED -m helper --helper ftp -j $accept");
 
-                            &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
+                            syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED -j $accept");
                         } else {
-                            &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
+                            syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I CC_ALLOWF $ethdevin $statemodule ESTABLISHED,RELATED -j $accept");
                         }
-                        &syscommand(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT}  -I CC_ALLOWF $eth6devin -p icmpv6 -j $accept");
+                        syscommand( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT}  -I CC_ALLOWF $eth6devin -p icmpv6 -j $accept");
                     }
                 }
             }
         }
 
-        if ($config{CC_ALLOW_PORTS} and $redo_allow_ports) {
+        if ( $config{CC_ALLOW_PORTS} and $redo_allow_ports )
+        {
             my $cnt = 0;
-            if (&csflock) {&lockfail("CC_ALLOW_PORTS")}
+            if ( csflock( ) )
+            {
+                lockfail( "CC_ALLOW_PORTS" );
+            }
+
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_ALLOWP");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
             }
             foreach my $cc (split(/\,/,$config{CC_ALLOW_PORTS}) ) {
                 $cc = lc $cc;
                 if (-e "/var/lib/csf/zone/$cc.zone6") {
-                    if ($config{FASTSTART}) {$faststart = 1}
+                    if ( $config{FASTSTART} )
+                    {
+                        $faststart = 1;
+                    }
                     ConfigServer::Logger::logfile("CC: Repopulating CC_ALLOWP with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
                     flock ($IN, Fcntl::LOCK_SH( ) );
@@ -9085,38 +9364,52 @@ sub countrycode6
                         if (ConfigServer::CheckIP::cccheckip(\$ip) ) {
                             $cnt++;
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWP -s $ip -j CC_ALLOWPORTS");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_ALLOWP -s $ip -j CC_ALLOWPORTS");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWP -s $ip -j CC_ALLOWPORTS");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_ALLOWP -s $ip -j CC_ALLOWPORTS");
                             }
                         }
                     }
+
                     close ( $IN );
-                    if ($config{FASTSTART}) {&faststart("CC_ALLOW_PORTS [".uc($cc)."]")}
+
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "CC_ALLOW_PORTS [" . uc( $cc )."]" );
+                    }
+
                     ConfigServer::Logger::logfile("CC: Finished repopulating CC_ALLOWP with IP addresses from [".uc($cc)."]");
                 }
             }
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOWP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_ALLOWP CC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_ALLOWP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_ALLOWP CC_ALLOWP");
             }
         }
 
-        if ($config{CC_DENY_PORTS} and $redo_deny_ports) {
+        if ( $config{CC_DENY_PORTS} and $redo_deny_ports )
+        {
             my $cnt = 0;
-            if (&csflock) {&lockfail("CC_DENY_PORTS")}
+            if ( csflock( ) )
+            {
+                lockfail( "CC_DENY_PORTS" );
+            }
+
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NCC_DENYP");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENYP");
             }
             foreach my $cc (split(/\,/,$config{CC_DENY_PORTS}) ) {
                 $cc = lc $cc;
                 if (-e "/var/lib/csf/zone/$cc.zone6") {
-                    if ($config{FASTSTART}) {$faststart = 1}
+                    if ( $config{FASTSTART} )
+                    {
+                        $faststart = 1;
+                    }
                     ConfigServer::Logger::logfile("CC: Repopulating CC_DENYP with IP addresses from [".uc($cc)."]");
                     open (my $IN, "<", "/var/lib/csf/zone/$cc.zone6");
                     flock ($IN, Fcntl::LOCK_SH( ) );
@@ -9126,42 +9419,47 @@ sub countrycode6
                         if (ConfigServer::CheckIP::cccheckip(\$ip) ) {
                             $cnt++;
                             if ($config{SAFECHAINUPDATE}) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_DENYP -s $ip -j CC_DENYPORTS");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NCC_DENYP -s $ip -j CC_DENYPORTS");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_DENYP -s $ip -j CC_DENYPORTS");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A CC_DENYP -s $ip -j CC_DENYPORTS");
                             }
                         }
                     }
+
                     close ( $IN );
-                    if ($config{FASTSTART}) {&faststart("CC_DENY_PORTS [".uc($cc)."]")}
+
+                    if ( $config{FASTSTART} )
+                    {
+                        faststart( "CC_DENY_PORTS [" . uc( $cc )."]" );
+                    }
+
                     ConfigServer::Logger::logfile("CC: Finished repopulating CC_DENYP with IP addresses from [".uc($cc)."]");
                 }
             }
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_DENYP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENYP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENYP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_DENYP");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_DENYP CC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NCC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j CC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F CC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X CC_DENYP");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NCC_DENYP CC_DENYP");
             }
         }
     }
     return;
 }
-# end countrycode6
-###############################################################################
-# start global
 
-sub global {
+sub global
+{
     ConfigServer::Logger::logfile( "debug:1", "info", "Running Global" );
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) )
+    if ( !defined( $childpid = fork ) )
     {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid)
+    unless ( $childpid )
     {
         ConfigServer::Logger::logfile( "debug:1", "info", "Global Started" );
         my $timer = time;
@@ -9169,8 +9467,8 @@ sub global {
         $0 = "lfd - retrieving global lists";
 
         my $lockstr = "LF_GLOBAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - retrieving global lists (waiting for list lock)";
@@ -9197,51 +9495,60 @@ sub global {
             }
             else
             {
-                if ( &csflock ) { &lockfail( "GLOBAL_ALLOW" ) }
+                if ( csflock( ) )
+                {
+                    lockfail( "GLOBAL_ALLOW" );
+                }
+
                 ConfigServer::Logger::logfile( "normal", "info", "Global Allow: retrieved and allowing IP address ranges" );
 
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGALLOWOUT");
                     if ($config{LF_IPSET}) {
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGALLOWIN -m set --match-set chain_GALLOW src -j $accept");
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGALLOWOUT -m set --match-set chain_GALLOW dst -j $accept");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGALLOWIN -m set --match-set chain_GALLOW src -j $accept");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGALLOWOUT -m set --match-set chain_GALLOW dst -j $accept");
                         &ipsetcreate("chain_NEWGALLOW");
                     }
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGALLOWOUT");
                         if ($config{LF_IPSET}) {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGALLOWIN -m set --match-set chain_6_GALLOW src -j $accept");
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGALLOWOUT -m set --match-set chain_6_GALLOW dst -j $accept");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGALLOWIN -m set --match-set chain_6_GALLOW src -j $accept");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGALLOWOUT -m set --match-set chain_6_GALLOW dst -j $accept");
                             &ipsetcreate("chain_6_NEWGALLOW");
                         }
                     }
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
                     if ($config{LF_IPSET}) {
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GALLOWIN -m set --match-set chain_GALLOW src -j $accept");
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GALLOWOUT -m set --match-set chain_GALLOW dst -j $accept");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GALLOWIN -m set --match-set chain_GALLOW src -j $accept");
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GALLOWOUT -m set --match-set chain_GALLOW dst -j $accept");
                         &ipsetflush("chain_GALLOW");
                     }
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
                         if ($config{LF_IPSET}) {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GALLOWIN -m set --match-set chain_6_GALLOW src -j $accept");
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GALLOWOUT -m set --match-set chain_6_GALLOW dst -j $accept");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GALLOWIN -m set --match-set chain_6_GALLOW src -j $accept");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GALLOWOUT -m set --match-set chain_6_GALLOW dst -j $accept");
                             &ipsetflush("chain_6_GALLOW");
                         }
                     }
                 }
 
                 ConfigServer::Logger::logfile( "normal", "info", "Global Allow: checking file [ csf.gallow ]" );
-                sysopen (my $GALLOW, "/var/lib/csf/csf.gallow", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                sysopen (my $GALLOW, "/var/lib/csf/csf.gallow", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                 flock ($GALLOW, Fcntl::LOCK_EX( ) );
                 seek ($GALLOW, 0, 0);
                 truncate ($GALLOW, 0);
-                if ($config{FASTSTART}) {$faststart = 1}
+
+                if ( $config{FASTSTART} )
+                {
+                    $faststart = 1;
+                }
+
                 foreach my $line (split (/\n/,$text) ) {
                     if ($line =~ /^\s*(?:\#|$)/) { next }
                     ConfigServer::Logger::logfile( "debug:1", "info", "Global Allow: Process csf.gallow line [ $line ]" );
@@ -9253,30 +9560,35 @@ sub global {
                         &linefilter($ip, "allow","GALLOW");
                     }
                 }
-                if ($config{FASTSTART}) {&faststart("GLOBAL_ALLOW")}
+
+                if ( $config{FASTSTART} )
+                {
+                    faststart( "GLOBAL_ALLOW" );
+                }
+
                 close ($GALLOW);
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGALLOWOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GALLOWOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GALLOWOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGALLOWIN GALLOWIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGALLOWOUT GALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GALLOWOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGALLOWIN GALLOWIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGALLOWOUT GALLOWOUT");
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $eth6devin -j NEWGALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $eth6devout -j NEWGALLOWOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $eth6devin -j GALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $eth6devout -j GALLOWOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GALLOWOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGALLOWIN GALLOWIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGALLOWOUT GALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $eth6devin -j NEWGALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $eth6devout -j NEWGALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $eth6devin -j GALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $eth6devout -j GALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GALLOWOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGALLOWIN GALLOWIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGALLOWOUT GALLOWOUT");
                     }
                     if ($config{LF_IPSET}) {
                         &ipsetswap("chain_NEWGALLOW","chain_GALLOW");
@@ -9302,69 +9614,80 @@ sub global {
             my ($status, $text) = $urlget->urlget($config{GLOBAL_DENY});
             if ($status) {
                 ConfigServer::Logger::logfile("Unable to retrieve global deny list - $text");
-            } else {
-                if (&csflock) {&lockfail("GLOBAL_DENY")}
+            }
+            else
+            {
+                if ( csflock( ) )
+                {
+                    lockfail( "GLOBAL_DENY" );
+                }
+
                 ConfigServer::Logger::logfile("Global Deny - retrieved and blocking IP address ranges");
                 my $drop = $config{DROP};
                 if ($config{DROP_IP_LOGGING}) {$drop = "BLOCKDROP"}
 
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDENYOUT");
                     if ($config{LF_IPSET}) {
                         my $pktin = $config{DROP};
                         my $pktout = $config{DROP_OUT};
                         if ($config{DROP_IP_LOGGING}) {$pktin = "LOGDROPIN"}
                         if ($config{DROP_OUT_LOGGING}) {$pktout = "LOGDROPOUT"}
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDENYIN -m set --match-set chain_GDENY src -j $pktin");
-                        unless ($config{LF_BLOCKINONLY}) {&iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDENYOUT -m set --match-set chain_GDENY dst -j $pktout")}
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDENYIN -m set --match-set chain_GDENY src -j $pktin");
+                        unless ($config{LF_BLOCKINONLY}) {iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDENYOUT -m set --match-set chain_GDENY dst -j $pktout")}
                         &ipsetcreate("chain_NEWGDENY");
                     }
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDENYOUT");
                         if ($config{LF_IPSET}) {
                             my $pktin = $config{DROP};
                             my $pktout = $config{DROP_OUT};
                             if ($config{DROP_IP_LOGGING}) {$pktin = "LOGDROPIN"}
                             if ($config{DROP_OUT_LOGGING}) {$pktout = "LOGDROPOUT"}
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDENYIN -m set --match-set chain_6_GDENY src -j $pktin");
-                            unless ($config{LF_BLOCKINONLY}) {&iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDENYOUT -m set --match-set chain_6_GDENY dst -j $pktout")}
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDENYIN -m set --match-set chain_6_GDENY src -j $pktin");
+                            unless ($config{LF_BLOCKINONLY}) {iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDENYOUT -m set --match-set chain_6_GDENY dst -j $pktout")}
                             &ipsetcreate("chain_6_NEWGDENY");
                         }
                     }
                 } else {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYOUT");
                     if ($config{LF_IPSET}) {
                         my $pktin = $config{DROP};
                         my $pktout = $config{DROP_OUT};
                         if ($config{DROP_IP_LOGGING}) {$pktin = "LOGDROPIN"}
                         if ($config{DROP_OUT_LOGGING}) {$pktout = "LOGDROPOUT"}
-                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDENYIN -m set --match-set chain_GDENY src -j $pktin");
-                        unless ($config{LF_BLOCKINONLY}) {&iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDENYOUT -m set --match-set chain_GDENY dst -j $pktout")}
+                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDENYIN -m set --match-set chain_GDENY src -j $pktin");
+                        unless ($config{LF_BLOCKINONLY}) {iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDENYOUT -m set --match-set chain_GDENY dst -j $pktout")}
                         &ipsetflush("chain_GDENY");
                     }
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYOUT");
                         if ($config{LF_IPSET}) {
                             my $pktin = $config{DROP};
                             my $pktout = $config{DROP_OUT};
                             if ($config{DROP_IP_LOGGING}) {$pktin = "LOGDROPIN"}
                             if ($config{DROP_OUT_LOGGING}) {$pktout = "LOGDROPOUT"}
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDENYIN -m set --match-set chain_6_GDENY src -j $pktin");
-                            unless ($config{LF_BLOCKINONLY}) {&iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDENYOUT -m set --match-set chain_6_GDENY dst -j $pktout")}
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDENYIN -m set --match-set chain_6_GDENY src -j $pktin");
+                            unless ($config{LF_BLOCKINONLY}) {iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDENYOUT -m set --match-set chain_6_GDENY dst -j $pktout")}
                             &ipsetflush("chain_6_GDENY");
                         }
                     }
                 }
                 ConfigServer::Logger::logfile( "normal", "info", "Global Deny: checking file [ csf.gdeny ]" );
-                sysopen (my $GDENY, "/var/lib/csf/csf.gdeny", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                sysopen (my $GDENY, "/var/lib/csf/csf.gdeny", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                 flock ($GDENY, Fcntl::LOCK_EX( ) );
                 seek ($GDENY, 0, 0);
                 truncate ($GDENY, 0);
-                if ($config{FASTSTART}) {$faststart = 1}
+
+                if ( $config{FASTSTART} )
+                {
+                    $faststart = 1;
+                }
+
                 foreach my $line (split (/\n/,$text) ) {
                     if ($line =~ /^\s*(?:\#|$)/) { next }
                     ConfigServer::Logger::logfile( "debug:1", "info", "Global Deny: Process csf.gdeny line [ $line ]" );
@@ -9376,30 +9699,35 @@ sub global {
                         &linefilter($ip, "deny","GDENY");
                     }
                 }
-                if ($config{FASTSTART}) {&faststart("GLOBAL_DENY")}
+
+                if ( $config{FASTSTART} )
+                {
+                    faststart( "GLOBAL_DENY" );
+                }
+
                 close ($GDENY);
                 if ($config{SAFECHAINUPDATE}) {
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWGDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALOUTPUT $ethdevout -j NEWGDENYOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDENYOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDENYOUT");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDENYIN GDENYIN");
-                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDENYOUT GDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALINPUT $ethdevin -j NEWGDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A LOCALOUTPUT $ethdevout -j NEWGDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDENYOUT");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDENYIN GDENYIN");
+                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDENYOUT GDENYOUT");
                     if ($config{IPV6}) {
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $eth6devin -j NEWGDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALOUTPUT $eth6devout -j NEWGDENYOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $eth6devin -j GDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $eth6devout -j GDENYOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDENYOUT");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDENYIN GDENYIN");
-                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDENYOUT GDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALINPUT $eth6devin -j NEWGDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A LOCALOUTPUT $eth6devout -j NEWGDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $eth6devin -j GDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $eth6devout -j GDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDENYOUT");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDENYIN GDENYIN");
+                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDENYOUT GDENYOUT");
                     }
                     if ($config{LF_IPSET}) {
                         &ipsetswap("chain_NEWGDENY","chain_GDENY");
@@ -9425,7 +9753,7 @@ sub global {
                 ConfigServer::Logger::logfile("Unable to retrieve global ignore list - $text");
             } else {
                 ConfigServer::Logger::logfile( "normal", "info", "Global Ignore: checking file [ csf.gignore ]" );
-                sysopen (my $GIGNORE, "/var/lib/csf/csf.gignore", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                sysopen (my $GIGNORE, "/var/lib/csf/csf.gignore", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                 flock ($GIGNORE, Fcntl::LOCK_EX( ) );
                 seek ($GIGNORE, 0, 0);
                 truncate ($GIGNORE, 0);
@@ -9476,7 +9804,7 @@ sub global {
                 ConfigServer::Logger::logfile("Unable to retrieve global dyndns list - $text");
             } else {
                 ConfigServer::Logger::logfile( "normal", "info", "Global DynDNS: checking file [ csf.gdyndns ]" );
-                sysopen (my $GDYNDNS, "/var/lib/csf/csf.gdyndns", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+                sysopen (my $GDYNDNS, "/var/lib/csf/csf.gdyndns", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
                 flock ($GDYNDNS, Fcntl::LOCK_EX( ) );
                 seek ($GDYNDNS, 0, 0);
                 truncate ($GDYNDNS, 0);
@@ -9499,23 +9827,24 @@ sub global {
     }
     return;
 }
-# end global
-###############################################################################
-# start dyndns
-sub dyndns {
+
+sub dyndns
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","dyndns",$timer)}
         $0 = "lfd - resolving dyndns IP addresses";
 
         my $lockstr = "DYNDNS";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - resolving dyndns IP addresses (waiting for list lock)";
@@ -9537,30 +9866,34 @@ sub dyndns {
             push @dyndns, $line;
         }
 
-        if (&csflock) {&lockfail("DYNDNS")}
+        if ( csflock( ) )
+        {
+            lockfail( "DYNDNS" );
+        }
+
         if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("DynDNS - update IP addresses")}
         if ($config{SAFECHAINUPDATE}) {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNOUT");
             if ($config{LF_IPSET}) {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWALLOWDYNIN -m set --match-set chain_ALLOWDYN src -j $accept");
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWALLOWDYNOUT -m set --match-set chain_ALLOWDYN dst -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWALLOWDYNIN -m set --match-set chain_ALLOWDYN src -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWALLOWDYNOUT -m set --match-set chain_ALLOWDYN dst -j $accept");
             }
         } else {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
             if ($config{LF_IPSET}) {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A ALLOWDYNIN -m set --match-set chain_ALLOWDYN src -j $accept");
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A ALLOWDYNOUT -m set --match-set chain_ALLOWDYN dst -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A ALLOWDYNIN -m set --match-set chain_ALLOWDYN src -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A ALLOWDYNOUT -m set --match-set chain_ALLOWDYN dst -j $accept");
             }
         }
         if ($config{IPV6}) {
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWALLOWDYNOUT");
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
             }
         }
 
@@ -9593,7 +9926,7 @@ sub dyndns {
         #           /var/log/lfd.log
         # #
 
-        sysopen (my $TEMPDYN, "/var/lib/csf/csf.tempdyn", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+        sysopen (my $TEMPDYN, "/var/lib/csf/csf.tempdyn", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
         flock ($TEMPDYN, Fcntl::LOCK_EX( ) );
         seek ($TEMPDYN, 0, 0);
         truncate ($TEMPDYN, 0);
@@ -9622,29 +9955,29 @@ sub dyndns {
         }
         close ($TEMPDYN);
         if ($config{SAFECHAINUPDATE}) {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWALLOWDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j ALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j ALLOWDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X ALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X ALLOWDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNIN ALLOWDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNOUT ALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j ALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j ALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X ALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X ALLOWDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNIN ALLOWDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNOUT ALLOWDYNOUT");
         }
         if ($config{IPV6}) {
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWALLOWDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j ALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j ALLOWDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X ALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X ALLOWDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNIN ALLOWDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNOUT ALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j ALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j ALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F ALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X ALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X ALLOWDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNIN ALLOWDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWALLOWDYNOUT ALLOWDYNOUT");
             }
         }
 
@@ -9656,23 +9989,24 @@ sub dyndns {
     }
     return;
 }
-# end dyndns
-###############################################################################
-# start globaldyndns
-sub globaldyndns {
+
+sub globaldyndns
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","globaldyndns",$timer)}
         $0 = "lfd - resolving global dyndns IP addresses";
 
         my $lockstr = "GLOBAL_DYNDNS_INTERVAL";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - resolving global dyndns IP addresses (waiting for list lock)";
@@ -9685,41 +10019,45 @@ sub globaldyndns {
         close ( $IN );
         chomp @dyndns;
 
-        if (&csflock) {&lockfail("GLOBAL_DYNDNS_INTERVAL")}
+        if ( csflock( ) )
+        {
+            lockfail( "GLOBAL_DYNDNS_INTERVAL" );
+        }
+
         ConfigServer::Logger::logfile("Global DynDNS - update IP addresses");
         if ($config{SAFECHAINUPDATE}) {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -N NEWGDYNOUT");
             if ($config{LF_IPSET}) {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDYNIN -m set --match-set chain_GDYN src -j $accept");
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDYNOUT -m set --match-set chain_GDYN dst -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDYNIN -m set --match-set chain_GDYN src -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A NEWGDYNOUT -m set --match-set chain_GDYN dst -j $accept");
             }
         } else {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNOUT");
             if ($config{LF_IPSET}) {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDYNIN -m set --match-set chain_GDYN src -j $accept");
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDYNOUT -m set --match-set chain_GDYN dst -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDYNIN -m set --match-set chain_GDYN src -j $accept");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A GDYNOUT -m set --match-set chain_GDYN dst -j $accept");
             }
         }
         if ($config{IPV6}) {
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -N NEWGDYNOUT");
                 if ($config{LF_IPSET}) {
-                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDYNIN -m set --match-set chain_6_GDYN src -j $accept");
-                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDYNOUT -m set --match-set chain_6_GDYN dst -j $accept");
+                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDYNIN -m set --match-set chain_6_GDYN src -j $accept");
+                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A NEWGDYNOUT -m set --match-set chain_6_GDYN dst -j $accept");
                 }
             } else {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNOUT");
                 if ($config{LF_IPSET}) {
-                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDYNIN -m set --match-set chain_6_GDYN src -j $accept");
-                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDYNOUT -m set --match-set chain_6_GDYN dst -j $accept");
+                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDYNIN -m set --match-set chain_6_GDYN src -j $accept");
+                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A GDYNOUT -m set --match-set chain_6_GDYN dst -j $accept");
                 }
             }
         }
-        sysopen (my $TEMPDYN, "/var/lib/csf/csf.tempgdyn", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+        sysopen (my $TEMPDYN, "/var/lib/csf/csf.tempgdyn", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
         flock ($TEMPDYN, Fcntl::LOCK_EX( ) );
         seek ($TEMPDYN, 0, 0);
         truncate ($TEMPDYN, 0);
@@ -9754,29 +10092,29 @@ sub globaldyndns {
         }
         close ($TEMPDYN);
         if ($config{SAFECHAINUPDATE}) {
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDYNOUT");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDYNIN GDYNIN");
-            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDYNOUT GDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -F GDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -X GDYNOUT");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDYNIN GDYNIN");
+            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -E NEWGDYNOUT GDYNOUT");
         }
         if ($config{IPV6}) {
             if ($config{SAFECHAINUPDATE}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDYNOUT");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDYNIN GDYNIN");
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDYNOUT GDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALINPUT $ethdevin -j NEWGDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -I LOCALOUTPUT $ethdevout -j NEWGDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALINPUT $ethdevin -j GDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D LOCALOUTPUT $ethdevout -j GDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -F GDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -X GDYNOUT");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDYNIN GDYNIN");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -E NEWGDYNOUT GDYNOUT");
             }
         }
 
@@ -9794,31 +10132,32 @@ sub globaldyndns {
 sub listlock {
     my $state = shift;
     if ($state eq "lock") {
-        sysopen ($LISTLOCK, "/var/lib/csf/lock/list.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/list.lock");
-        flock ($LISTLOCK, Fcntl::LOCK_EX( ) ) or &shutdown_child("*Lock Error* [listlock] unable to lock");
+        sysopen ($LISTLOCK, "/var/lib/csf/lock/list.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/list.lock");
+        flock ($LISTLOCK, Fcntl::LOCK_EX( ) ) or shutdown_child("*Lock Error* [listlock] unable to lock");
         print $LISTLOCK time;
     } else {
         close ($LISTLOCK);
     }
     return;
 }
-# end listlock
-###############################################################################
-# start dirwatch
-sub dirwatch {
+
+sub dirwatch
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","dirwatch",$timer)}
         $0 = "lfd - checking directories";
 
         my $lockstr = "LF_DIRWATCH";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         my $alarm = int($config{LF_DIRWATCH}/10) + 10;
@@ -9841,30 +10180,41 @@ sub dirwatch {
         }
 
         undef @suspicious;
-        my @dirs = ('/tmp','/dev/shm','/usr/local/apache/proxy','/etc/cron.d','/etc/cron.daily','/etc/cron.hourly','/etc/cron.weekly');
-        my $tmpino = (stat("/tmp") )[ 1 ];
-        my $ino = (lstat("/var/tmp") )[ 1 ];
+
+        my @dirs    = ('/tmp','/dev/shm','/usr/local/apache/proxy','/etc/cron.d','/etc/cron.daily','/etc/cron.hourly','/etc/cron.weekly');
+        my $tmpino  = (stat("/tmp") )[ 1 ];
+        my $ino     = (lstat("/var/tmp") )[ 1 ];
+
         if ($ino ne $tmpino) {push @dirs, '/var/tmp'}
         $ino = (lstat("/usr/tmp") )[ 1 ];
         if ($ino ne $tmpino) {push @dirs, '/usr/tmp'}
-        eval {
+
+        eval
+        {
             local $SIG{__DIE__} = undef;
             local $SIG{'ALRM'} = sub {die};
-            alarm($alarm);
+            alarm( $alarm );
             File::Find::find( \&dirfiles, @dirs );
             alarm( 0 );
         };
+
         alarm( 0 );
-        if ( $@ ) {
+
+        if ( $@ )
+        {
             ConfigServer::Logger::logfile("Directory Watching terminated after $alarm seconds");
             $tfail = 1;
-        } else {
-            if (@suspicious) {
+        }
+        else
+        {
+            if ( @suspicious )
+            {
                 $0 = "lfd - reporting directory watch results";
 
                 my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/filealert.txt");
                 my $matches = 0;
-                foreach my $file (@suspicious) {
+                foreach my $file (@suspicious)
+                {
                     if ($nofiles{$file}) { next }
                     unless (-e $file) { next }
                     $nofiles{$file} = 1;
@@ -9886,7 +10236,7 @@ sub dirwatch {
                     $matches++;
                     if ($matches > 10) {
                         ConfigServer::Logger::logfile("Too many hits for *LF_DIRWATCH* - Directory Watching disabled");
-                        sysopen (my $DWDISABLE, "/var/lib/csf/csf.dwdisable", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                        sysopen (my $DWDISABLE, "/var/lib/csf/csf.dwdisable", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                         flock ($DWDISABLE, Fcntl::LOCK_EX( ) );
                         print $DWDISABLE "disabled\n";
                         close ($DWDISABLE);
@@ -9939,7 +10289,7 @@ sub dirwatch {
                     ConfigServer::Sendmail::relay("", "", @message);
 
                     if (! $config{LF_DIRWATCH_DISABLE}) {
-                        sysopen (my $TEMPFILES, "/var/lib/csf/csf.tempfiles", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                        sysopen (my $TEMPFILES, "/var/lib/csf/csf.tempfiles", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                         flock ($TEMPFILES, Fcntl::LOCK_EX( ) );
                         print $TEMPFILES time.":$file\n";
                         close ($TEMPFILES);
@@ -9950,7 +10300,7 @@ sub dirwatch {
 
         if ($tfail) {
             $config{LF_DIRWATCH} = $config{LF_DIRWATCH} * 3;
-            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
             flock ($TEMPCONF, Fcntl::LOCK_EX( ) );
             print $TEMPCONF "LF_DIRWATCH = \"$config{LF_DIRWATCH}\"\n";
             close ( $TEMPCONF );
@@ -9964,10 +10314,9 @@ sub dirwatch {
     }
     return;
 }
-# end dirwatch
-###############################################################################
-# start dirfiles
-sub dirfiles {
+
+sub dirfiles
+{
     if ($skipfile{$File::Find::name}) {return}
     if ($nofiles{$File::Find::name}) {return}
     if ( (-d $File::Find::name) and ($_ =~ /^(\.|\.\.)$/) ) {return}
@@ -10037,22 +10386,23 @@ sub dirfiles {
     }
     return;
 }
-# end dirfiles
-###############################################################################
-# start dirwatchfile
-sub dirwatchfile {
+
+sub dirwatchfile
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","dirwatchfile",$timer)}
 
         my $lockstr = "LF_DIRWATCH_FILE";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - checking files and directories";
@@ -10082,7 +10432,7 @@ sub dirwatchfile {
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
                 alarm(10);
-                @data = &syscommand(__LINE__,$config{LS},"--full-time","-lARt",$file);
+                @data = syscommand( __LINE__,$config{LS},"--full-time","-lARt",$file);
                 alarm( 0 );
             };
             alarm( 0 );
@@ -10119,7 +10469,7 @@ sub dirwatchfile {
             }
         }
         
-        sysopen (my $TEMPWATCH, "/var/lib/csf/csf.tempwatch", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot write out file: $!");
+        sysopen (my $TEMPWATCH, "/var/lib/csf/csf.tempwatch", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot write out file: $!");
         flock ($TEMPWATCH, Fcntl::LOCK_EX( ) );
         seek ($TEMPWATCH, 0, 0);
         truncate ($TEMPWATCH, 0);
@@ -10135,40 +10485,42 @@ sub dirwatchfile {
     }
     return;
 }
-# end dirwatchfile
-###############################################################################
-# start integrity
-sub integrity {
+
+sub integrity
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","integrity",$timer)}
 
         my $lockstr = "LF_INTEGRITY";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - checking system integrity";
 
-        my $integrity = '/usr/bin/* /usr/sbin/* /bin/* /sbin/* /usr/local/bin/* /usr/local/sbin/* /etc/init.d/* /etc/xinetd.d/* /etc/rc.local';
-        my $alarm = int($config{LF_INTEGRITY}/10) + 10;
-        my $start = time;
-        my $tfail = 0;
+        my $integrity   = '/usr/bin/* /usr/sbin/* /bin/* /sbin/* /usr/local/bin/* /usr/local/sbin/* /etc/init.d/* /etc/xinetd.d/* /etc/rc.local';
+        my $alarm       = int($config{LF_INTEGRITY}/10) + 10;
+        my $start       = time;
+        my $tfail       = 0;
 
         my $action;
         if (-z "/var/lib/csf/csf.tempint") {$action = "start"}
         unless (-e "/var/lib/csf/csf.tempint") {$action = "start"}
-        if ($action eq "start") {
+        if ( $action eq "start" )
+        {
             eval {
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
-                alarm($alarm);
-                &syscommand(__LINE__,"$config{MD5SUM} $integrity > /var/lib/csf/csf.tempint");
+                alarm( $alarm );
+                syscommand( __LINE__,"$config{MD5SUM} $integrity > /var/lib/csf/csf.tempint");
                 alarm( 0 );
             };
             alarm( 0 );
@@ -10181,8 +10533,8 @@ sub integrity {
             eval {
                 local $SIG{__DIE__} = undef;
                 local $SIG{'ALRM'} = sub {die};
-                alarm($alarm);
-                @data = &syscommand(__LINE__,"$config{MD5SUM} --check /var/lib/csf/csf.tempint");
+                alarm( $alarm );
+                @data = syscommand( __LINE__,"$config{MD5SUM} --check /var/lib/csf/csf.tempint");
                 alarm( 0 );
             };
             alarm( 0 );
@@ -10201,13 +10553,13 @@ sub integrity {
                     }
                 }
 
-                if ($report) {
+                if ( $report ) {
                     ConfigServer::Logger::logfile("*System Integrity* has detected modified file(s):$files");
                     $0 = "lfd - (child) system integrity alert";
 
                     my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/integrityalert.txt");
                     my @message;
-                    foreach my $line (@alert) {
+                    foreach my $line ( @alert ) {
                         $line =~ s/\r//;
                         $line =~ s/\[text\]/$report/ig;
                         push @message, $line;
@@ -10215,15 +10567,23 @@ sub integrity {
                     ConfigServer::Sendmail::relay("", "", @message);
                     unlink "/var/lib/csf/csf.tempint";
 
-                    eval {
+                    eval
+                    {
                         local $SIG{__DIE__} = undef;
-                        local $SIG{'ALRM'} = sub {die};
-                        alarm($alarm);
-                        &syscommand(__LINE__,"$config{MD5SUM} $integrity > /var/lib/csf/csf.tempint");
+                        local $SIG{'ALRM'} = sub
+                        {
+                            die;
+                        };
+
+                        alarm( $alarm );
+                        syscommand( __LINE__,"$config{MD5SUM} $integrity > /var/lib/csf/csf.tempint");
                         alarm( 0 );
                     };
+
                     alarm( 0 );
-                    if ( $@ ) {
+                
+                    if ( $@ )
+                    {
                         ConfigServer::Logger::logfile("System Integrity start terminated after $alarm seconds");
                         $tfail = 1;
                     }
@@ -10233,7 +10593,7 @@ sub integrity {
 
         if ($tfail) {
             $config{LF_INTEGRITY} = $config{LF_INTEGRITY} * 1.5;
-            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+            sysopen (my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
             flock ($TEMPCONF, Fcntl::LOCK_EX( ) );
             print $TEMPCONF "LF_INTEGRITY = \"$config{LF_INTEGRITY}\"\n";
             close ( $TEMPCONF );
@@ -10247,24 +10607,34 @@ sub integrity {
     }
     return;
 }
-# end integrity
-###############################################################################
-# start logscanner
-sub logscanner {
+
+sub logscanner
+{
     my $hour = shift;
-    if (length $hour == 1) {$hour = "0$hour:00"} else {$hour = "$hour:00"}
+
+    if ( length $hour == 1 )
+    {
+        $hour = "0$hour:00";
+    }
+    else
+    {
+        $hour = "$hour:00";
+    }
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","logscanner",$timer)}
 
         my $lockstr = "LOGSCANNER";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - log scanner";
@@ -10310,7 +10680,7 @@ sub logscanner {
 
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/logalert.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\r//;
                 $line =~ s/\[text\]/$text/ig;
                 $line =~ s/\[lines\]/$total/ig;
@@ -10329,22 +10699,23 @@ sub logscanner {
     }
     return;
 }
-# end logscanner
-###############################################################################
-# start exploit
-sub exploit {
+
+sub exploit
+{
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","exploit",$timer)}
 
         my $lockstr = "LF_EXPLOIT";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
 
         $0 = "lfd - checking system exploit";
@@ -10363,16 +10734,16 @@ sub exploit {
             endpwent( );
         }
 
-        if ($report) {
+        if ( $report ) {
             $0 = "lfd - (child) system exploit alert";
-            sysopen (my $TEMPEXPLOIT, "/var/lib/csf/csf.tempexploit", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot open out file: $!");
+            sysopen (my $TEMPEXPLOIT, "/var/lib/csf/csf.tempexploit", Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot open out file: $!");
             flock ($TEMPEXPLOIT, Fcntl::LOCK_EX( ) );
             print $TEMPEXPLOIT time;
             close ($TEMPEXPLOIT);
 
             my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/exploitalert.txt");
             my @message;
-            foreach my $line (@alert) {
+            foreach my $line ( @alert ) {
                 $line =~ s/\[text\]/$report/ig;
                 push @message, $line;
             }
@@ -10389,8 +10760,29 @@ sub exploit {
 }
 
 # #
-#	Detect network interfaces and IP addresses. Build the
-#	interface settings used by firewall rules and network checks.
+#   Network › Get Interfaces
+#   
+#   Find every network interface and IP on this server, set which
+#   interface the firewall rules apply toward.
+#   
+#   Saves:
+#       %ifaces         All network interfaces
+#       %ips            All ip4 on this server
+#       $ipscidr6       All ip6 on this server; only if ip6 enabled.
+#                           Skip addresses that can't be added.
+#   
+#   Sets interface used by iptables rules:
+#       ETH_DEVICE      Blank       All ip4 interfaces except lo
+#                       Set         Only interface specified
+#       ETH6_DEVICE     Blank       Same as ETH_DEVICE
+#                       Set         Only interface specified
+#   
+#   An alias in ETH_DEVICE is removed, since iptables can't use them:
+#       eth0:1  =>  eth0
+#   
+#   @sets       $ethdevin       $ethdevout          Ip4 in / out
+#               $eth6devin      $eth6devout         Ip6 in / out
+#   @return     none
 # #
 
 sub getethdev
@@ -10414,7 +10806,8 @@ sub getethdev
     {
         foreach my $key ( keys %g_ipv6 )
         {
-            eval {
+            eval
+            {
                 local $SIG{__DIE__} = undef;
                 $ipscidr6->add( $key );
             };
@@ -10425,22 +10818,24 @@ sub getethdev
 
     if ( $config{ETH_DEVICE} eq "" )
     {
-        $ethdevin 		= "! -i lo";
-        $ethdevout 		= "! -o lo";
+        $ethdevin       = "! -i lo";
+        $ethdevout      = "! -o lo";
     }
     else
     {
-        $ethdevin 		= "-i $config{ETH_DEVICE}";
-        $ethdevout 		= "-o $config{ETH_DEVICE}";
+        $ethdevin       = "-i $config{ETH_DEVICE}";
+        $ethdevout      = "-o $config{ETH_DEVICE}";
     }
 
     if ( $config{ETH6_DEVICE} eq "" )
     {
-        $eth6devin 		= $ethdevin;
-        $eth6devout 	= $ethdevout;
-    } else {
-        $eth6devin 		= "-i $config{ETH6_DEVICE}";
-        $eth6devout 	= "-o $config{ETH6_DEVICE}";
+        $eth6devin      = $ethdevin;
+        $eth6devout     = $ethdevout;
+    }
+    else
+    {
+        $eth6devin      = "-i $config{ETH6_DEVICE}";
+        $eth6devout     = "-o $config{ETH6_DEVICE}";
     }
     return;
 }
@@ -10818,8 +11213,8 @@ sub linefilter
                 if ($ipv4) {&ipsetadd("chain_$chainin",$line)}
                 else {&ipsetadd("chain_6_${chainin}",$line)}
             } else {
-                &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainin $linein -s $line -j $pktin");
-                if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {&iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainout $lineout -d $line -j $pktout")}
+                iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainin $linein -s $line -j $pktin");
+                if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainout $lineout -d $line -j $pktout")}
             }
         } else {
             if ($delete) {
@@ -10827,21 +11222,37 @@ sub linefilter
                     if ($ipv4) {&ipsetdel("chain_$localin",$line)}
                     else {&ipsetdel("chain_6_${localin}",$line)}
                 } else {
-                    &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localin $linein -s $line -j $pktin");
-                    if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {&syscommand(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localout $lineout -d $line -j $pktout")}
+                    iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localin $linein -s $line -j $pktin");
+                    if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {syscommand( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localout $lineout -d $line -j $pktout")}
                 }
-                if ( ($ad eq "deny") and ($ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM}) ) {&domessenger($line,"D")}
-                if ( ($ad eq "deny") and ($ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM}) ) {&domessenger($line,"D")}
+
+                if ( ( $ad eq "deny" ) and ( $ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM} ) )
+                {
+                    domessenger( $line, "D" );
+                }
+
+                if ( ( $ad eq "deny" ) and ( $ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM} ) )
+                {
+                    domessenger( $line, "D" );
+                }
             } else {
                 if ($config{LF_IPSET}) {
                     if ($ipv4) {&ipsetadd("chain_$localin",$line)}
                     else {&ipsetadd("chain_6_${localin}",$line)}
                 } else {
-                    &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localin $linein -s $line -j $pktin");
-                    if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {&iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localout $lineout -d $line -j $pktout")}
+                    iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localin $linein -s $line -j $pktin");
+                    if ( ($ad eq "deny" and !$config{LF_BLOCKINONLY}) or ($ad ne "deny") ) {iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localout $lineout -d $line -j $pktout")}
                 }
-                if ( ($ad eq "deny") and ($ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM}) ) {&domessenger($line,"A")}
-                if ( ($ad eq "deny") and ($ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM}) ) {&domessenger($line,"A")}
+
+                if ( ( $ad eq "deny" ) and ( $ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM} ) )
+                {
+                    domessenger( $line, "A" );
+                }
+
+                if ( ( $ad eq "deny" ) and ( $ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM} ) )
+                {
+                    domessenger( $line, "A" );
+                }
             }
         }
     }
@@ -10902,27 +11313,43 @@ sub linefilter
                 my $bip = $sip;
                 $bip =~ s/-s //o;
                 if ($chain) {
-                    &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainin $linein $protocol $dip $sip $dport $sport -j $pktin");
+                    iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainin $linein $protocol $dip $sip $dport $sport -j $pktin");
                 } else {
                     if ($delete) {
-                        &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localin $linein $protocol $dip $sip $dport $sport -j $pktin");
-                        if ($messengerports{$bport} and ($ad eq "deny") and ($ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM}) ) {&domessenger($bip,"D","$bport")}
-                        if ($messengerports{$bport} and ($ad eq "deny") and ($ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM}) ) {&domessenger($bip,"D","$bport")}
+                        iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localin $linein $protocol $dip $sip $dport $sport -j $pktin");
+
+                        if ( $messengerports{$bport} and ( $ad eq "deny" ) and ( $ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM} ) )
+                        {
+                            domessenger( $bip, "D", "$bport" );
+                        }
+
+                        if ( $messengerports{$bport} and ( $ad eq "deny" ) and ( $ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM} ) )
+                        {
+                            domessenger( $bip, "D", "$bport" );
+                        }
                     } else {
-                        &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localin $linein $protocol $dip $sip $dport $sport -j $pktin");
-                        if ($messengerports{$bport} and ($ad eq "deny") and ($ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM}) ) {&domessenger($bip,"A","$bport")}
-                        if ($messengerports{$bport} and ($ad eq "deny") and ($ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM}) ) {&domessenger($bip,"A","$bport")}
+                        iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localin $linein $protocol $dip $sip $dport $sport -j $pktin");
+
+                        if ( $messengerports{$bport} and ( $ad eq "deny" ) and ( $ipv4 and $config{MESSENGER} and $config{MESSENGER_PERM} ) )
+                        {
+                            domessenger( $bip, "A", "$bport" );
+                        }
+
+                        if ( $messengerports{$bport} and ( $ad eq "deny" ) and ( $ipv6 and $config{MESSENGER6} and $config{MESSENGER_PERM} ) )
+                        {
+                            domessenger( $bip, "A", "$bport" );
+                        }
                     }
                 }
             }
             if ($inout eq "out") {
                 if ($chain) {
-                    &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainout $lineout $protocol $dip $sip $dport $sport -j $pktout");
+                    iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -A $chainout $lineout $protocol $dip $sip $dport $sport -j $pktout");
                 } else {
                     if ($delete) {
-                        &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localout $lineout $protocol $dip $sip $dport $sport -j $pktout");
+                        iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose -D $localout $lineout $protocol $dip $sip $dport $sport -j $pktout");
                     } else {
-                        &iptablescmd(__LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localout $lineout $protocol $dip $sip $dport $sport -j $pktout");
+                        iptablescmd( __LINE__,"$iptables $config{IPTABLESWAIT} $verbose $inadd $localout $lineout $protocol $dip $sip $dport $sport -j $pktout");
                     }
                 }
             }
@@ -10939,8 +11366,8 @@ sub linefilter
 #       2. Arg Vector (argv) (prevent shell parsing)
 #           Supports max of 128 args (IPTABLES_ARGS_MAX)
 #   
-#   Legacy:      &iptablescmd( __LINE__, "$iptables --wait -A GALLOWOUT -o eth0 -p tcp -d 192.0.2.3 -m multiport --dport 80,443 -j ACCEPT" );
-#   Array ref:   &iptablescmd( __LINE__, [ $iptables, "--wait", "-A", "GALLOWOUT", "-o", "eth0", "-p", "tcp", "-d", "192.0.2.3", "-m", "multiport", "--dport", "80,443", "-j", "ACCEPT" ] );
+#   Legacy:      iptablescmd( __LINE__, "$iptables --wait -A GALLOWOUT -o eth0 -p tcp -d 192.0.2.3 -m multiport --dport 80,443 -j ACCEPT" );
+#   Array ref:   iptablescmd( __LINE__, [ $iptables, "--wait", "-A", "GALLOWOUT", "-o", "eth0", "-p", "tcp", "-d", "192.0.2.3", "-m", "multiport", "--dport", "80,443", "-j", "ACCEPT" ] );
 #   
 #   @todo       Deprecate legacy string commands
 #   
@@ -11038,14 +11465,24 @@ sub iptablescmd
         ConfigServer::Logger::logfile( "normal", "error", "iptables: Invalid command on line [ $line ]" );
         return;
     }
-    my $status = 0;
-    my $iptableslock = 0;
-    if ($argv)
+
+    my $status          = 0;
+    my $iptableslock    = 0;
+
+    if ( $argv )
     {
-        if ($argv->[ 0 ] eq $config{IPTABLES} or $argv->[ 0 ] eq $config{IP6TABLES}) {$iptableslock = 1}
+        if ( $argv->[ 0 ] eq $config{IPTABLES} or $argv->[ 0 ] eq $config{IP6TABLES} )
+        {
+            $iptableslock = 1;
+        }
     }
-    elsif ($command =~ /^($config{IPTABLES}|$config{IP6TABLES})/) {$iptableslock = 1}
-    if ($faststart) {
+    elsif ( $command =~ /^($config{IPTABLES}|$config{IP6TABLES})/ )
+    {
+        $iptableslock = 1;
+    }
+
+    if ( $faststart )
+    {
         ConfigServer::Logger::logfile( "debug:1", "info", "iptables: FASTSTART queue [ $command ] from line [ $line ]" );
         if ($command =~ /^$config{IPTABLES}\s+(.*)$/) {
             my $fastcmd = $1;
@@ -11073,7 +11510,7 @@ sub iptablescmd
     }
 
     if (-e "/etc/csf/csf.error") {
-        &shutdown(__LINE__,"*Error* csf reported an error (see /etc/csf/csf.error). *lfd stopped*");
+        main::shutdown( __LINE__,"*Error* csf reported an error (see /etc/csf/csf.error). *lfd stopped*");
         exit 1;
     }
 
@@ -11082,7 +11519,7 @@ sub iptablescmd
         ConfigServer::Logger::logfile($status);
     } else {
         if ($config{DEBUG} >= 2) {ConfigServer::Logger::logfile("debug[$line]: Command:$command")}
-        if (&csflock) {
+        if (csflock( )) {
             ConfigServer::Logger::logfile( "normal", "info", "iptables: csf currently restarting - command [ $command ] skipped on line [ $line ]" );
             unless ($masterpid == $$) {exit}
         }
@@ -11107,7 +11544,7 @@ sub iptablescmd
             };
             alarm( 0 );
             if ($@ eq "alarm\n") {
-                &shutdown(__LINE__,"*Error* timeout after iptables --wait for $config{WAITLOCK_TIMEOUT} seconds - WAITLOCK");
+                main::shutdown( __LINE__,"*Error* timeout after iptables --wait for $config{WAITLOCK_TIMEOUT} seconds - WAITLOCK");
             }
         } else {
             my ($childin, $childout);
@@ -11185,7 +11622,7 @@ sub syscommand
     my @output;
 
     if (-e "/etc/csf/csf.error") {
-        &shutdown(__LINE__,"*Error* csf reported an error (see /etc/csf/csf.error). *lfd stopped*");
+        main::shutdown( __LINE__,"*Error* csf reported an error (see /etc/csf/csf.error). *lfd stopped*");
         exit 1;
     }
 
@@ -11194,7 +11631,7 @@ sub syscommand
         ConfigServer::Logger::logfile($status);
     } else {
         if ($config{DEBUG} >= 2) {ConfigServer::Logger::logfile("debug[$line]: Command:$cmdline")}
-        if (&csflock) {
+        if (csflock( )) {
             ConfigServer::Logger::logfile("csf is currently restarting - command [$cmdline] skipped on line $line");
             unless ($masterpid == $$) {exit}
         }
@@ -11249,24 +11686,22 @@ sub timer {
 # start csflock
 sub csflock {
     my $ret = 0;
-    sysopen (my $CSFLOCKFILE, "/var/lib/csf/csf.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open csf lock file");
+    sysopen (my $CSFLOCKFILE, "/var/lib/csf/csf.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open csf lock file");
     flock ($CSFLOCKFILE, Fcntl::LOCK_SH( ) | Fcntl::LOCK_NB( ) ) or $ret = 1;
     close ($CSFLOCKFILE);
 
     return $ret;
 }
-# end csflock
-###############################################################################
-# start lockfail
-sub lockfail {
+
+sub lockfail
+{
     my $section = shift;
     ConfigServer::Logger::logfile("csf is currently restarting - section [$section] skipped");
     exit;
 }
-# end lockfail
-###############################################################################
-# start ipblock
-sub ipblock {
+
+sub ipblock
+{
     my $perm    = shift;
     my $message = shift;
     my $ip      = shift;
@@ -11451,7 +11886,7 @@ sub ipblock {
                 } else {
                     my $tip = ConfigServer::LookUpIP::iplookup($ipblock);
                     $message = "(NETBLOCK) $tip has had more than $config{LF_NETBLOCK_COUNT} blocks in the last $config{LF_NETBLOCK_INTERVAL} secs";
-                    &syscommand(__LINE__,"/usr/sbin/csf","-d",$ipblock,"lfd: $message");
+                    syscommand( __LINE__,"/usr/sbin/csf","-d",$ipblock,"lfd: $message");
                     ConfigServer::Logger::logfile("$message - *Blocked in csf* [$active]");
                     if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient(1,$message,$ipblock,"","inout","0")}
                     if ($config{BLOCK_REPORT}) {&block_report($ipblock,"*","1","inout","0",$message,"","LF_NETBLOCK_COUNT")}
@@ -11465,7 +11900,7 @@ sub ipblock {
                     my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/netblock.txt");
                     my @message;
                     my $tip = ConfigServer::LookUpIP::iplookup($ipblock);
-                    foreach my $line (@alert) {
+                    foreach my $line ( @alert ) {
                         $line =~ s/\[block\]/$tip/ig;
                         $line =~ s/\[count\]/$nips/ig;
                         if (ConfigServer::CheckIP::checkip(\$ipblock) == 4) {
@@ -11491,8 +11926,8 @@ sub ipblock {
                 } else {
                     my $tip = ConfigServer::LookUpIP::iplookup($ip);
                     $message = "(PERMBLOCK) $tip has had more than $config{LF_PERMBLOCK_COUNT} temp blocks in the last $config{LF_PERMBLOCK_INTERVAL} secs";
-                    &syscommand(__LINE__,"/usr/sbin/csf","-tr",$ip);
-                    &syscommand(__LINE__,"/usr/sbin/csf","-d",$ip,"lfd: $message");
+                    syscommand( __LINE__,"/usr/sbin/csf","-tr",$ip);
+                    syscommand( __LINE__,"/usr/sbin/csf","-d",$ip,"lfd: $message");
                     ConfigServer::Logger::logfile("$message - *Blocked in csf* [$active]");
                     if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient(1,$message,$ip,"","inout","0")}
                     if ($config{BLOCK_REPORT}) {&block_report($ip,"*","1","inout","0",$message,"","LF_PERMBLOCK_COUNT")}
@@ -11505,7 +11940,7 @@ sub ipblock {
                     my @alert = ConfigServer::Slurp::slurp("/usr/local/csf/tpl/permblock.txt");
                     my $tip = ConfigServer::LookUpIP::iplookup($ip);
                     my @message;
-                    foreach my $line (@alert) {
+                    foreach my $line ( @alert ) {
                         $line =~ s/\[ip\]/$tip/ig;
                         $line =~ s/\[count\]/$ips/ig;
                         $line =~ s/\[blocks\]/$ptext/ig;
@@ -11542,7 +11977,7 @@ sub ipblock {
                             my ($tport,$proto) = split(/\;/,$dport);
                             $dport = $tport;
                             if ($proto eq "") {$proto = "tcp"}
-                            &syscommand(__LINE__,"/usr/sbin/csf","-d","$proto|in|d=$dport|s=$ip","lfd: $message");
+                            syscommand( __LINE__,"/usr/sbin/csf","-d","$proto|in|d=$dport|s=$ip","lfd: $message");
                             ConfigServer::Logger::logfile("$message - *Blocked in csf* port=$dport [$active]");
                             $blocked = 1;
                         }
@@ -11560,7 +11995,7 @@ sub ipblock {
                         $return = 2;
                     } else {
                         $blocked = 1;
-                        &syscommand(__LINE__,"/usr/sbin/csf","-d",$ip,"lfd: $message");
+                        syscommand( __LINE__,"/usr/sbin/csf","-d",$ip,"lfd: $message");
                         ConfigServer::Logger::logfile("$message - *Blocked in csf* [$active]");
                     }
                 }
@@ -11588,20 +12023,36 @@ sub ipblock {
                             $dport = $tport;
                             if ($proto eq "") {$proto = "tcp"}
                             if ($iptype == 6) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYIN $eth6devin -p $proto --dport $dport -s $ip -j $dropin");
-                                if ($messengerports{$dport} and $config{MESSENGER6} and $config{MESSENGER_TEMP}) {&domessenger($ip,"A",$dport)}
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYIN $eth6devin -p $proto --dport $dport -s $ip -j $dropin");
+
+                                if ( $messengerports{$dport} and $config{MESSENGER6} and $config{MESSENGER_TEMP} )
+                                {
+                                    domessenger( $ip, "A", $dport );
+                                }
                             } else {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYIN $ethdevin -p $proto --dport $dport -s $ip -j $dropin");
-                                if ($messengerports{$dport} and $config{MESSENGER} and $config{MESSENGER_TEMP}) {&domessenger($ip,"A",$dport)}
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYIN $ethdevin -p $proto --dport $dport -s $ip -j $dropin");
+
+                                if ( $messengerports{$dport} and $config{MESSENGER} and $config{MESSENGER_TEMP} )
+                                {
+                                    domessenger( $ip, "A", $dport );
+                                }
                             }
                         }
                     } else {
                         if ($iptype == 6) {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYIN $eth6devin -s $ip -j $dropin");
-                            if ($config{MESSENGER6} and $config{MESSENGER_TEMP}) {&domessenger($ip,"A")}
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYIN $eth6devin -s $ip -j $dropin");
+
+                            if ( $config{MESSENGER6} and $config{MESSENGER_TEMP} )
+                            {
+                                domessenger( $ip, "A" );
+                            }
                         } else {
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYIN $ethdevin -s $ip -j $dropin");
-                            if ($config{MESSENGER} and $config{MESSENGER_TEMP}) {&domessenger($ip,"A")}
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYIN $ethdevin -s $ip -j $dropin");
+
+                            if ( $config{MESSENGER} and $config{MESSENGER_TEMP} )
+                            {
+                                domessenger( $ip, "A" );
+                            }
                         }
                     }
                 }
@@ -11612,20 +12063,20 @@ sub ipblock {
                             $dport = $tport;
                             if ($proto eq "") {$proto = "tcp"}
                             if ($iptype == 6) {
-                                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYOUT $eth6devout -p $proto --dport $dport -d $ip -j $dropout");
+                                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYOUT $eth6devout -p $proto --dport $dport -d $ip -j $dropout");
                             } else {
-                                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYOUT $ethdevout -p $proto --dport $dport -d $ip -j $dropout");
+                                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYOUT $ethdevout -p $proto --dport $dport -d $ip -j $dropout");
                             }
                         }
                     } else {
                         if ($iptype == 6) {
-                            &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYOUT $eth6devout -d $ip -j $dropout");
+                            iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -A DENYOUT $eth6devout -d $ip -j $dropout");
                         } else {
-                            &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYOUT $ethdevout -d $ip -j $dropout");
+                            iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -A DENYOUT $ethdevout -d $ip -j $dropout");
                         }
                     }
                 }
-                sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!");
+                sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!");
                 flock ($TEMPBAN, Fcntl::LOCK_EX( ) );
                 print $TEMPBAN time."|$ip|$port|$inout|$timeout|lfd - $message\n";
                 close ($TEMPBAN);
@@ -11639,21 +12090,23 @@ sub ipblock {
     }
     return $return;
 }
-# end ipblock
-###############################################################################
-# start ipunblock
-sub ipunblock {
-    if (! -z "/var/lib/csf/csf.tempban") {
+
+sub ipunblock
+{
+    if ( ! -z "/var/lib/csf/csf.tempban" )
+    {
         $SIG{CHLD} = 'IGNORE';
-        unless (defined ($childpid = fork) ) {
-            &shutdown(__LINE__,"*Error* cannot fork: $!");
-        } 
+        if ( !defined( $childpid = fork ) )
+        {
+            main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+        }
+
         $forks{$childpid} = 1;
-        unless ($childpid) {
+        unless ( $childpid ) {
             $0 = "lfd - processing temporary bans";
             my $timer = time;
             if ($config{DEBUG} >= 3) {$timer = &timer("start","ipunblock",$timer)}
-            sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"Unable to open /var/lib/csf/csf.tempban: $!");
+            sysopen (my $TEMPBAN, "/var/lib/csf/csf.tempban", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"Unable to open /var/lib/csf/csf.tempban: $!");
             unless (flock ($TEMPBAN, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) ) {
                 if ($config{DEBUG} >= 3) {ConfigServer::Logger::logfile("debug: Unable to lock csf.tempban in ipunblock")}
             } else {
@@ -11684,22 +12137,38 @@ sub ipunblock {
                                     $dport = $tport;
                                     if ($proto eq "") {$proto = "tcp"}
                                     if ($iptype == 6) {
-                                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYIN $eth6devin -p $proto --dport $dport -s $ip -j $dropin");
-                                        if ($messengerports{$dport} and $config{MESSENGER6} and $config{MESSENGER_TEMP}) {&domessenger($ip,"D",$dport)}
+                                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYIN $eth6devin -p $proto --dport $dport -s $ip -j $dropin");
+
+                                        if ( $messengerports{$dport} and $config{MESSENGER6} and $config{MESSENGER_TEMP} )
+                                        {
+                                            domessenger( $ip, "D", $dport );
+                                        }
                                     } else {
-                                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYIN $ethdevin -p $proto --dport $dport -s $ip -j $dropin");
-                                        if ($messengerports{$dport} and $config{MESSENGER} and $config{MESSENGER_TEMP}) {&domessenger($ip,"D",$dport)}
+                                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYIN $ethdevin -p $proto --dport $dport -s $ip -j $dropin");
+
+                                        if ( $messengerports{$dport} and $config{MESSENGER} and $config{MESSENGER_TEMP} )
+                                        {
+                                            domessenger( $ip, "D", $dport );
+                                        }
                                     }
                                     ConfigServer::Logger::logfile("Incoming IP $ip:$dport temporary block removed");
                                     if ($config{UNBLOCK_REPORT}) {&unblock_report($ip,$dport)};
                                 }
                             } else {
                                 if ($iptype == 6) {
-                                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYIN $eth6devin -s $ip -j $dropin");
-                                    if ($config{MESSENGER6} and $config{MESSENGER_TEMP}) {&domessenger($ip,"D")}
+                                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYIN $eth6devin -s $ip -j $dropin");
+
+                                    if ( $config{MESSENGER6} and $config{MESSENGER_TEMP} )
+                                    {
+                                        domessenger( $ip, "D" );
+                                    }
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYIN $ethdevin -s $ip -j $dropin");
-                                    if ($config{MESSENGER} and $config{MESSENGER_TEMP}) {&domessenger($ip,"D")}
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYIN $ethdevin -s $ip -j $dropin");
+
+                                    if ( $config{MESSENGER} and $config{MESSENGER_TEMP} )
+                                    {
+                                        domessenger( $ip, "D" );
+                                    }
                                 }
                                 ConfigServer::Logger::logfile("Incoming IP $ip temporary block removed");
                                 if ($config{UNBLOCK_REPORT}) {&unblock_report($ip)};
@@ -11712,18 +12181,18 @@ sub ipunblock {
                                     $dport = $tport;
                                     if ($proto eq "") {$proto = "tcp"}
                                     if ($iptype == 6) {
-                                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYOUT $eth6devout -p $proto --dport $dport -d $ip -j $dropout");
+                                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYOUT $eth6devout -p $proto --dport $dport -d $ip -j $dropout");
                                     } else {
-                                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYOUT $ethdevout -p $proto --dport $dport -d $ip -j $dropout");
+                                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYOUT $ethdevout -p $proto --dport $dport -d $ip -j $dropout");
                                     }
                                     ConfigServer::Logger::logfile("Outgoing IP $ip:$dport temporary block removed");
                                     if ($config{UNBLOCK_REPORT}) {&unblock_report($ip,$dport)};
                                 }
                             } else {
                                 if ($iptype == 6) {
-                                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYOUT $eth6devout -d $ip -j $dropout");
+                                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D DENYOUT $eth6devout -d $ip -j $dropout");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYOUT $ethdevout -d $ip -j $dropout");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D DENYOUT $ethdevout -d $ip -j $dropout");
                                 }
                                 ConfigServer::Logger::logfile("Outgoing IP $ip temporary block removed");
                             }
@@ -11754,17 +12223,21 @@ sub ipunblock {
             exit;
         }
     }
-    if (! -z "/var/lib/csf/csf.tempallow") {
+
+    if (! -z "/var/lib/csf/csf.tempallow")
+    {
         $SIG{CHLD} = 'IGNORE';
-        unless (defined ($childpid = fork) ) {
-            &shutdown(__LINE__,"*Error* cannot fork: $!");
-        } 
+        if ( !defined( $childpid = fork ) )
+        {
+            main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+        }
+
         $forks{$childpid} = 1;
-        unless ($childpid) {
+        unless ( $childpid ) {
             $0 = "lfd - processing temporary allows";
             my $timer = time;
             if ($config{DEBUG} >= 3) {$timer = &timer("start","ipunblock",$timer)}
-            sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"Enable to open /var/lib/csf/csf.tempallow: $!");
+            sysopen (my $TEMPALLOW, "/var/lib/csf/csf.tempallow", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"Enable to open /var/lib/csf/csf.tempallow: $!");
             unless (flock ($TEMPALLOW, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) ) {
                 if ($config{DEBUG} >= 3) {ConfigServer::Logger::logfile("debug: Unable to lock csf.tempallow in ipunblock")}
             } else {
@@ -11784,17 +12257,17 @@ sub ipunblock {
                                     $dport = $tport;
                                     if ($proto eq "") {$proto = "tcp"}
                                     if ($iptype == 6) {
-                                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWIN $eth6devin -p $proto --dport $dport -s $ip -j $accept");
+                                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWIN $eth6devin -p $proto --dport $dport -s $ip -j $accept");
                                     } else {
-                                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWIN $ethdevin -p $proto --dport $dport -s $ip -j $accept");
+                                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWIN $ethdevin -p $proto --dport $dport -s $ip -j $accept");
                                     }
                                     ConfigServer::Logger::logfile("Incoming IP $ip:$dport temporary allow removed");
                                 }
                             } else {
                                 if ($iptype == 6) {
-                                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWIN $eth6devin -s $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWIN $eth6devin -s $ip -j $accept");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWIN $ethdevin -s $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWIN $ethdevin -s $ip -j $accept");
                                 }
                                 ConfigServer::Logger::logfile("Incoming IP $ip temporary allow removed");
                             }
@@ -11806,17 +12279,17 @@ sub ipunblock {
                                     $dport = $tport;
                                     if ($proto eq "") {$proto = "tcp"}
                                     if ($iptype == 6) {
-                                        &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWOUT $eth6devout -p $proto --dport $dport -d $ip -j $accept");
+                                        iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWOUT $eth6devout -p $proto --dport $dport -d $ip -j $accept");
                                     } else {
-                                        &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWOUT $ethdevout -p $proto --dport $dport -d $ip -j $accept");
+                                        iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWOUT $ethdevout -p $proto --dport $dport -d $ip -j $accept");
                                     }
                                     ConfigServer::Logger::logfile("Outgoing IP $ip:$dport temporary allow removed");
                                 }
                             } else {
                                 if ($iptype == 6) {
-                                    &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWOUT $eth6devout -d $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -D ALLOWOUT $eth6devout -d $ip -j $accept");
                                 } else {
-                                    &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWOUT $ethdevout -d $ip -j $accept");
+                                    iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -D ALLOWOUT $ethdevout -d $ip -j $accept");
                                 }
                                 ConfigServer::Logger::logfile("Outgoing IP $ip temporary allow removed");
                             }
@@ -11848,21 +12321,22 @@ sub ipunblock {
     }
     return;
 }
-# end ipunblock
-###############################################################################
-# start cloudflare
-sub cloudflare {
-    my $action = shift;
-    my $ip = shift;
-    my $mode = shift;
+
+sub cloudflare
+{
+    my $action  = shift;
+    my $ip      = shift;
+    my $mode    = shift;
     my $domains = shift;;
 
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","cloudflare",$timer)}
         $0 = "lfd - (child) CloudFlare $action...";
@@ -11880,17 +12354,19 @@ sub cloudflare {
     }
     return;
 }
-# end cloudflare
-###############################################################################
-# start block_report
-sub block_report {
+
+sub block_report
+{
     my @report = @_;
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","block_report",$timer)}
         $0 = "lfd - (child) Block Report...";
@@ -11916,18 +12392,20 @@ sub block_report {
     }
     return;
 }
-# end block_report
-###############################################################################
-# start unblock_report
-sub unblock_report {
-    my $ip = shift;
-    my $port = shift;
+
+sub unblock_report
+{
+    my $ip      = shift;
+    my $port    = shift;
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","unblock_report",$timer)}
         $0 = "lfd - (child) Block Report...";
@@ -11952,48 +12430,63 @@ sub unblock_report {
     }
     return;
 }
-# end unblock_report
-###############################################################################
-# start stats_report
-sub stats_report {
+
+sub stats_report
+{
     my @report = @_;
+
     $SIG{CHLD} = 'IGNORE';
-    unless (defined ($childpid = fork) ) {
-        &shutdown(__LINE__,"*Error* cannot fork: $!");
-    } 
+    if ( !defined( $childpid = fork ) )
+    {
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
+
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid )
+    {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","stats_report",$timer)}
+    
         $0 = "lfd - (child) Stats Report...";
 
         my $lockstr = "ST_ENABLE_report";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        unless (flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) ) {
-            if ($config{DEBUG} >= 1) {
-                &shutdown_child("debug: *Lock Error* [$lockstr] still active - section skipped");
-            } else {
-                &shutdown_child;
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        unless (flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) )
+        {
+            if ( $config{DEBUG} >= 1 )
+            {
+                shutdown_child( "debug: *Lock Error* [$lockstr] still active - section skipped" );
+            }
+            else
+            {
+                shutdown_child( );
             }
         }
+
         print $THISLOCK time;
 
         #[0-23] hour, [24-54] day, [55-57] month
         my $STATS;
-        if (-e "/var/lib/csf/stats/lfdstats") {
-            sysopen ($STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+        if ( -e "/var/lib/csf/stats/lfdstats" )
+        {
+            sysopen ( $STATS, "/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
         }
-        elsif (-e "/var/lib/csf/stats/lfdmain") {
-            sysopen (my $OLDSTATS,"/var/lib/csf/stats/lfdmain", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
-            flock ($OLDSTATS, Fcntl::LOCK_EX( ) );
+        elsif ( -e "/var/lib/csf/stats/lfdmain" )
+        {
+            sysopen ( my $OLDSTATS,"/var/lib/csf/stats/lfdmain", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
+            flock ( $OLDSTATS, Fcntl::LOCK_EX( ) );
             my @stats = <$OLDSTATS>;
             chomp @stats;
 
             my @newstats;
             my $cnt = 0;
-            foreach my $line (@stats) {
-                if ($cnt == 55) {push @newstats,""}
-                push @newstats,$line;
+            foreach my $line ( @stats )
+            {
+                if ($cnt == 55)
+                {
+                    push @newstats, "";
+                }
+                push @newstats, $line;
                 $cnt++;
             }
             sysopen (my $STATS,"/var/lib/csf/stats/lfdstats", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) );
@@ -12099,7 +12592,7 @@ sub stats_report {
 
         seek ($STATS, 0, 0);
         truncate ($STATS, 0);
-        foreach my $line (@stats) {
+        foreach my $line ( @stats ) {
             print $STATS "$line\n";
         }
         close ($STATS);
@@ -12112,20 +12605,25 @@ sub stats_report {
     }
     return;
 }
-# end stats_report
-###############################################################################
-# start checkvps
-sub checkvps {
-    if (-e "/proc/user_beancounters" and !(-e "/proc/vz/version") ) {
-        open (my $INVPS, "<", "/proc/user_beancounters");
-        flock ($INVPS, Fcntl::LOCK_SH( ) );
+
+sub checkvps
+{
+    if ( -e "/proc/user_beancounters" and !( -e "/proc/vz/version" ) )
+    {
+        open ( my $INVPS, "<", "/proc/user_beancounters" );
+        flock ( $INVPS, Fcntl::LOCK_SH( ) );
         my @data = <$INVPS>;
-        close ($INVPS);
+        close ( $INVPS );
         chomp @data;
 
-        foreach my $line ( @data ) {
-            if ($line =~ /^\s*numiptent\s+(\d*)\s+(\d*)\s+(\d*)\s+(\d*)/) {
-                if ($1 > $4 - 10) {return "The VPS iptables rule limit (numiptent) is too low ($1/$4) - *IP not blocked*"}
+        foreach my $line ( @data )
+        {
+            if ( $line =~ /^\s*numiptent\s+(\d*)\s+(\d*)\s+(\d*)\s+(\d*)/ )
+            {
+                if ( $1 > $4 - 10 )
+                {
+                    return "The VPS iptables rule limit (numiptent) is too low ($1/$4) - *IP not blocked*";
+                }
             }
         }
     }
@@ -12211,13 +12709,13 @@ sub messengerrecaptcha
     # #
 
     $SIG{CHLD} = 'IGNORE';
-    unless ( defined ( $childpid = fork ) )
+    if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__,"*Error* cannot fork: $!" );
-    } 
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
 
     $forks{$childpid} = 1;
-    unless ($childpid)
+    unless ( $childpid )
     {
         if ( $config{DEBUG} >= 3 )
         {
@@ -12225,11 +12723,15 @@ sub messengerrecaptcha
         }
     
         $0 = "lfd - reCAPTCHA csf...";
+
         $childproc      = "Messenger (Recaptcha)";
         $SIG{INT}       = \&shutdown_child;
         $SIG{TERM}      = \&shutdown_child;
         $SIG{HUP}       = \&shutdown_child;
-        $SIG{__DIE__}   = sub {&shutdown_child(@_);};
+        $SIG{__DIE__}   = sub
+        {
+            shutdown_child( @_ );
+        };
 
         if ( -f "$homedir/unblock.txt" )
         {
@@ -12263,7 +12765,7 @@ sub messengerrecaptcha
                 #   @ranges         ipv4        /1 - /32
                 #                   ipv6        /1 - /128
                 #   
-                #   @examples       127.0.0.1           0               (reject)
+                #   @eg             127.0.0.1           0               (reject)
                 #                   ::1                 0               (reject)
                 #                   192.168.1.1/33      0               (reject)
                 #                   127.0.0.2           4               (accept)
@@ -12283,8 +12785,8 @@ sub messengerrecaptcha
                     ConfigServer::Logger::logfile( "DEBUG:1", "ok", "$homedir/unblock.txt - Entry passed checkip(): [$unblockip ($host:$hostip)] is a valid IP address." );
 
                     &ConfigServer::Logger::logfile( "reCAPTCHA: Unblocking client [$unblockip] on domain [$host ($hostip)]" );
-                    &syscommand(__LINE__,"/usr/sbin/csf","-dr",$unblockip);
-                    &syscommand(__LINE__,"/usr/sbin/csf","-tr",$unblockip);
+                    syscommand( __LINE__,"/usr/sbin/csf","-dr",$unblockip);
+                    syscommand( __LINE__,"/usr/sbin/csf","-tr",$unblockip);
 
                     if ( $config{RECAPTCHA_ALERT} )
                     {
@@ -12348,7 +12850,7 @@ sub _msngr_service_disable
     );
 
     # #
-    #   Terminate all tracked Messenger child processes
+    #   Terminate all tracked Messenger child procs
     # #
 
     for my $mpid ( values %messengerips )
@@ -12384,7 +12886,7 @@ sub _msngr_service_disable
     } = ( 0 ) x 4;
 
     # #
-    #   Remove the Messenger V2 and V3 webserver configs
+    #   Remove Messenger V2 and V3 webserver configs
     # #
 
     for my $messenger_version ( 2, 3 )
@@ -12521,11 +13023,12 @@ sub _msngr_service_restart_failed
 sub messengerstop
 {
     my $version = shift;
+
     if ( $version == 1 )
     {
         return;
     }
-    elsif ($version == 2)
+    elsif ( $version == 2 )
     {
         if ( -e "/etc/apache2/conf.d/csf.messenger.conf" )
         {
@@ -12544,24 +13047,25 @@ sub messengerstop
                 system( $config{MESSENGERV3RESTART} );
 
                 ConfigServer::Logger::logfile( "DEBUG:1", "info", "[MessengerV3] Found configuration file [" . $config{MESSENGERV3LOCATION} . "/csf.messenger.conf]; removing" );
-
             }
         }
-        elsif (-f $config{MESSENGERV3LOCATION}) {
-            my @conf = ConfigServer::Slurp::slurp($config{MESSENGERV3LOCATION});
-            if (grep {$_ =~ m[^Include /var/lib/csf/csf.conf]i} @conf) {
-                sysopen (my $FILE, $config{MESSENGERV3LOCATION}, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ) );
-                flock ($FILE, Fcntl::LOCK_EX( ) );
+        elsif ( -f $config{MESSENGERV3LOCATION} )
+        {
+            my @conf = ConfigServer::Slurp::slurp( $config{MESSENGERV3LOCATION} );
+            if ( grep {$_ =~ m[^Include /var/lib/csf/csf.conf]i} @conf )
+            {
+                sysopen ( my $FILE, $config{MESSENGERV3LOCATION}, Fcntl::O_WRONLY( ) | Fcntl::O_CREAT( ) | Fcntl::O_TRUNC( ) );
+                flock ( $FILE, Fcntl::LOCK_EX( ) );
     
-                foreach my $line (@conf)
+                foreach my $line ( @conf )
                 {
                     $line =~ s/$cleanreg//g;
                     if ($line =~ m[^Include /var/lib/csf/csf.conf]i) { next }
                     print $FILE $line."\n";
                 }
 
-                close ($FILE);
-                system($config{MESSENGERV3RESTART});
+                close ( $FILE );
+                system( $config{MESSENGERV3RESTART} );
 
                 ConfigServer::Logger::logfile( "DEBUG:1", "info", "[MessengerV3] Found Include directive in [" . $config{MESSENGERV3LOCATION} . "]; removing" );
             }
@@ -12620,10 +13124,9 @@ sub messenger
     my $timer       = time;
 
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid}           = 1;
@@ -12641,7 +13144,11 @@ sub messenger
         $SIG{INT}       = \&shutdown_child;
         $SIG{TERM}      = \&shutdown_child;
         $SIG{HUP}       = \&shutdown_child;
-        $SIG{__DIE__}   = sub {&shutdown_child(@_);};
+        $SIG{__DIE__}   = sub
+        {
+            shutdown_child( @_ );
+        };
+
         $childproc      = "Messenger ($type)";
 
         my ( $status, $reason ) = $messenger1->start( $port, $user, $type );
@@ -12649,7 +13156,7 @@ sub messenger
         {
             ConfigServer::Logger::logfile( "all", "error", "[MessengerV1] Failed to start $type service: $reason" );
 
-            sysopen     ( my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"*Error* Cannot append out file: $!" );
+            sysopen     ( my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"*Error* Cannot append out file: $!" );
             flock       ( $TEMPCONF, Fcntl::LOCK_EX( ) );
             print       $TEMPCONF "MESSENGER_${type}_IN = \"\"\n";
             close       ( $TEMPCONF );
@@ -12702,11 +13209,11 @@ sub messenger
 sub messengerv2
 {
     my $timer       = time;
-    $SIG{CHLD}      = 'IGNORE';
 
+    $SIG{CHLD}      = 'IGNORE';
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -12771,11 +13278,11 @@ sub messengerv2
 sub messengerv3
 {
     my $timer       = time;
-    $SIG{CHLD}      = 'IGNORE';
 
+    $SIG{CHLD}      = 'IGNORE';
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -12799,6 +13306,7 @@ sub messengerv3
         {
             $timer = &timer( "stop", "messengerv3", $timer )
         }
+    
         exit;
     }
 
@@ -12810,9 +13318,10 @@ sub domessenger
     my $ip      = shift;
     my $delete  = shift;
     my $ports   = shift;
+
     if ( $ports eq "" )
     {
-        $ports = "$config{MESSENGER_HTTPS_IN}, $config{MESSENGER_HTML_IN}, $config{MESSENGER_TEXT_IN}"
+        $ports = "$config{MESSENGER_HTTPS_IN},$config{MESSENGER_HTML_IN},$config{MESSENGER_TEXT_IN}"
     }
 
     my $iptype = ConfigServer::CheckIP::checkip( \$ip );
@@ -12956,11 +13465,11 @@ sub domessenger
         {
             if ( $iptype == 4 )
             {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $httpsports -j REDIRECT --to-ports $config{MESSENGER_HTTPS}");
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $httpsports -j REDIRECT --to-ports $config{MESSENGER_HTTPS}");
             }
 
             if ($iptype == 6 and $config{MESSENGER6}) {
-                &iptablescmd(__LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $httpsports -j REDIRECT --to-ports $config{MESSENGER_HTTPS}");
+                iptablescmd( __LINE__,"$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $httpsports -j REDIRECT --to-ports $config{MESSENGER_HTTPS}");
             }
         }
 
@@ -12968,12 +13477,12 @@ sub domessenger
         {
             if ( $iptype == 4 )
             {
-                &iptablescmd( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $htmlports -j REDIRECT --to-ports $config{MESSENGER_HTML}" );
+                iptablescmd( __LINE__, "$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $htmlports -j REDIRECT --to-ports $config{MESSENGER_HTML}" );
             }
 
             if ( $iptype == 6 and $config{MESSENGER6} )
             {
-                &iptablescmd( __LINE__, "$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $htmlports -j REDIRECT --to-ports $config{MESSENGER_HTML}" );
+                iptablescmd( __LINE__, "$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $htmlports -j REDIRECT --to-ports $config{MESSENGER_HTML}" );
             }
         }
 
@@ -12981,12 +13490,12 @@ sub domessenger
         {
             if ( $iptype == 4 )
             {
-                &iptablescmd(__LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $textports -j REDIRECT --to-ports $config{MESSENGER_TEXT}" );
+                iptablescmd( __LINE__,"$config{IPTABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $textports -j REDIRECT --to-ports $config{MESSENGER_TEXT}" );
             }
 
             if ( $iptype == 6 and $config{MESSENGER6} )
             {
-                &iptablescmd( __LINE__, "$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $textports -j REDIRECT --to-ports $config{MESSENGER_TEXT}" );
+                iptablescmd( __LINE__, "$config{IP6TABLES} $config{IPTABLESWAIT} -t nat $del PREROUTING $ethdevin -p tcp -s $ip -m multiport --dports $textports -j REDIRECT --to-ports $config{MESSENGER_TEXT}" );
             }
         }
     }
@@ -13000,10 +13509,9 @@ sub domessenger
 sub ui
 {
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid}   = 1;
@@ -13017,7 +13525,7 @@ sub ui
         $SIG{HUP}       = \&shutdown_child;
         $SIG{__DIE__}   = sub
                         {
-                            &shutdown_child( @_ );
+                            shutdown_child( @_ );
                         };
         $childproc      = "UI";
 
@@ -13040,7 +13548,7 @@ sub ui
                         SSL_version             => $config{UI_SSL_VERSION},
                         SSL_key_file            => '/etc/csf/ui/server.key',
                         SSL_cert_file           => '/etc/csf/ui/server.crt',
-            ) or &shutdown_child( __LINE__, "UI: *Error* cannot open server on port $config{UI_PORT}: " . IO::Socket::SSL->errstr );
+            ) or shutdown_child( __LINE__, "UI: *Error* cannot open server on port $config{UI_PORT}: " . IO::Socket::SSL->errstr );
         }
         else
         {
@@ -13058,7 +13566,7 @@ sub ui
                         SSL_version             => $config{UI_SSL_VERSION},
                         SSL_key_file            => '/etc/csf/ui/server.key',
                         SSL_cert_file           => '/etc/csf/ui/server.crt',
-            ) or &shutdown_child(__LINE__, "UI: *Error* cannot open server on port $config{UI_PORT}: " . IO::Socket::SSL->errstr );
+            ) or shutdown_child( __LINE__, "UI: *Error* cannot open server on port $config{UI_PORT}: " . IO::Socket::SSL->errstr );
         }
 
         my $looperrors;
@@ -13480,7 +13988,7 @@ sub ui
                     if ($header{cookie} =~ /csfsession=(\w+)/) {$cookie = $1}
 
                     if ( ($session ne "" and $cookie ne "") or defined $FORM{csflogin}) {
-                        sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!");
+                        sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"UI: unable to open csf.session: $!");
                         flock ( $SESSION, Fcntl::LOCK_EX( ) );
                         my @records = <$SESSION>;
                         chomp @records;
@@ -13554,7 +14062,7 @@ sub ui
                         $fails{$peeraddress}++;
                         if ($fails{$peeraddress} > $config{UI_RETRY}) {
                             if ($config{UI_BAN}) {
-                                sysopen (my $SESSIONBAN,"/etc/csf/ui/ui.ban", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!");
+                                sysopen (my $SESSIONBAN,"/etc/csf/ui/ui.ban", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"UI: unable to open csf.session: $!");
                                 flock ( $SESSIONBAN, Fcntl::LOCK_EX( ) );
                                 print $SESSIONBAN "$peeraddress - Banned for too many login failures ".localtime( )."\n";
                                 close ($SESSIONBAN);
@@ -13562,7 +14070,7 @@ sub ui
                             } else {
                                 ConfigServer::Logger::logfile("UI: *Invalid login* attempts from $peeraddress [$fails{$peeraddress}/$config{UI_RETRY}] - Not Banned");
                             }
-                            sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!");
+                            sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"UI: unable to open csf.session: $!");
                             flock ( $SESSION, Fcntl::LOCK_EX( ) );
                             my @records = <$SESSION>;
                             chomp @records;
@@ -13589,7 +14097,7 @@ sub ui
                                     if ($text ne "") {$text .= ", "}
                                     $text .= "Blocked in csf";
                                 }
-                                foreach my $line (@alert) {
+                                foreach my $line ( @alert ) {
                                     $line =~ s/\[ip\]/$tip/ig;
                                     $line =~ s/\[alert\]/Login failure \[$fails{$peeraddress}\/$config{UI_RETRY}]/ig;
                                     $line =~ s/\[text\]/Login failure from IP address $tip \[$fails{$peeraddress}\/$config{UI_RETRY}] - $text/ig;
@@ -13605,7 +14113,7 @@ sub ui
                         else
                         {
                             my $time = time;
-                            sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!");
+                            sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"UI: unable to open csf.session: $!");
                             flock ( $SESSION, Fcntl::LOCK_EX( ) );
                             print $SESSION "fail|$time||||$peeraddress||\n";
                             close ( $SESSION );
@@ -13641,7 +14149,7 @@ sub ui
                         my $md5sum      = $md5current->b64digest;
                         my $time        = time;
 
-                        sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!");
+                        sysopen (my $SESSION,"/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__,"UI: unable to open csf.session: $!");
                         flock ( $SESSION, Fcntl::LOCK_EX( ) );
                         my @records = <$SESSION>;
                         chomp @records;
@@ -14267,7 +14775,7 @@ HTML_EOF
                             if ( $newapp ne $app_name )
                             {
                                 sysopen ( my $SESSION, "/var/lib/csf/ui/ui.session", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) )
-                                    or &shutdown_child(__LINE__,"UI: unable to open csf.session: $!" );
+                                    or shutdown_child( __LINE__,"UI: unable to open csf.session: $!" );
 
                                 flock ( $SESSION, Fcntl::LOCK_EX( ) );
                                 my @records = <$SESSION>;
@@ -14551,7 +15059,7 @@ EOF
                             }
                             elsif ( $app_name eq "cxs" and $config{UI_CXS} )
                             {
-                                my @data = &syscommand( __LINE__, "/usr/sbin/cxs", "--version" );
+                                my @data = syscommand( __LINE__, "/usr/sbin/cxs", "--version" );
                                 chomp @data;
                         
                                 if ($data[ 0 ] =~ /v(.*)$/)
@@ -14822,10 +15330,9 @@ sub ui_413
 sub lfdserver
 {
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid}   = 1;
@@ -14853,7 +15360,7 @@ sub lfdserver
         $SIG{HUP}       = \&shutdown_child;
         $SIG{__DIE__}   = sub
                         {
-                            &shutdown_child( @_ );
+                            shutdown_child( @_ );
                         };
 
         my $server = IO::Socket::INET->new(
@@ -14861,7 +15368,7 @@ sub lfdserver
             Type        => Socket::SOCK_STREAM( ),
             ReuseAddr   => 1,
             Listen      => $config{CLUSTER_CHILDREN},
-        ) or &shutdown_child( __LINE__, "*Error* cannot open server on port $config{CLUSTER_PORT}: $!" );
+        ) or shutdown_child( __LINE__, "*Error* cannot open server on port $config{CLUSTER_PORT}: $!" );
 
         while ( 1 )
         {
@@ -14940,24 +15447,24 @@ sub lfdserver
                             elsif ( $command eq "A" and ConfigServer::CheckIP::checkip( \$ip ) )
                             {
                                 ConfigServer::Logger::logfile("Cluster member $pip said, ALLOW $ip, [$message]");
-                                &syscommand(__LINE__,"/usr/sbin/csf","-a",$ip,"Cluster member $pip said, ALLOW $ip, Reason:[$message]");
+                                syscommand( __LINE__,"/usr/sbin/csf","-a",$ip,"Cluster member $pip said, ALLOW $ip, Reason:[$message]");
                             }
                             elsif ( $command eq "TA" )
                             {
                                 ConfigServer::Logger::logfile("Cluster member $pip said, TEMPALLOW $ip, Reason:[$message]");
-                                &syscommand(__LINE__,"/usr/sbin/csf","-ta",$ip,$timeout,"-p",$ports,"-d",$inout,"Cluster member $pip said, TEMPALLOW $ip, Reason:[$message]");
+                                syscommand( __LINE__,"/usr/sbin/csf","-ta",$ip,$timeout,"-p",$ports,"-d",$inout,"Cluster member $pip said, TEMPALLOW $ip, Reason:[$message]");
                             }
                             elsif ( $command eq "AR" and ConfigServer::CheckIP::checkip( \$ip ) )
                             {
                                 ConfigServer::Logger::logfile( "Cluster member $pip said, REMOVE ALLOW $tip" );
-                                &syscommand( __LINE__, "/usr/sbin/csf","-ar", $ip );
-                                &syscommand( __LINE__, "/usr/sbin/csf","-tr", $ip );
+                                syscommand( __LINE__, "/usr/sbin/csf","-ar", $ip );
+                                syscommand( __LINE__, "/usr/sbin/csf","-tr", $ip );
                             }
                             elsif ( $command eq "R" and ConfigServer::CheckIP::checkip( \$ip ) )
                             {
                                 ConfigServer::Logger::logfile( "Cluster member $pip said, REMOVE DENY $tip" );
-                                &syscommand( __LINE__, "/usr/sbin/csf","-dr", $ip );
-                                &syscommand( __LINE__, "/usr/sbin/csf","-tr", $ip );
+                                syscommand( __LINE__, "/usr/sbin/csf","-dr", $ip );
+                                syscommand( __LINE__, "/usr/sbin/csf","-tr", $ip );
                             }
                             elsif ( $command eq "I" and ConfigServer::CheckIP::checkip( \$ip ) )
                             {
@@ -15064,7 +15571,7 @@ sub lfdserver
                             elsif ( $command eq "G" )
                             {
                                 ConfigServer::Logger::logfile( "Cluster member $pip said GREP $tip" );
-                                my @output = &syscommand( __LINE__, "/usr/sbin/csf", "-g", $ip );
+                                my @output = syscommand( __LINE__, "/usr/sbin/csf", "-g", $ip );
                                 $grep = join( "", @output );
                             }
                             elsif ($command eq "C")
@@ -15124,7 +15631,7 @@ sub lfdserver
                                     if ($config{CLUSTER_CONFIG}) {
                                         ConfigServer::Logger::logfile("Cluster member $pip said restart csf and lfd");
                                         ConfigServer::Logger::logfile("Cluster - csf restarting...");
-                                        &syscommand(__LINE__,"/usr/sbin/csf","-sf");
+                                        syscommand( __LINE__,"/usr/sbin/csf","-sf");
                                         ConfigServer::Logger::logfile("Cluster - lfd restarting...");
                                         open (my $LFDOUT, ">", "/var/lib/csf/lfd.restart");
                                         close ($LFDOUT);
@@ -15180,10 +15687,9 @@ sub lfdclient
     }
 
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -15441,10 +15947,9 @@ sub stats
     my $type = shift;
 
     $SIG{CHLD}      = 'IGNORE';
-
     if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
     }
 
     $forks{$childpid} = 1;
@@ -15503,16 +16008,16 @@ sub stats
                 if ( $stats_file_size > ( $stats_entry_bytes * $config{ST_IPTABLES} ) )
                 {
                     my $lockstr = "ST_IPTABLES";
-                    sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+                    sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
                     if ( !flock ( $THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) )
                     {
                         if ( $config{DEBUG} >= 1 )
                         {
-                            &shutdown_child( "debug: *Lock Error* [$lockstr] still active - section skipped" );
+                            shutdown_child( "debug: *Lock Error* [$lockstr] still active - section skipped" );
                         }
                         else
                         {
-                            &shutdown_child;
+                            shutdown_child( );
                         }
                     }
 
@@ -15564,21 +16069,20 @@ sub stats
 sub systemstats
 {
     $SIG{CHLD} = 'IGNORE';
-
-    if ( !defined ( $childpid = fork ) )
+    if ( !defined( $childpid = fork ) )
     {
-        &shutdown( __LINE__, "*Error* cannot fork: $!" );
-    } 
+        main::shutdown( __LINE__, "*Error* cannot fork: $!" );
+    }
 
     $forks{$childpid} = 1;
-    unless ($childpid) {
+    unless ( $childpid ) {
         my $timer = time;
         if ($config{DEBUG} >= 3) {$timer = &timer("start","systemstats",$timer)}
         $0 = "lfd - (child) System Statistics...";
 
         my $lockstr = "ST_SYSTEM";
-        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or &shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
-        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or &shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
+        sysopen (my $THISLOCK, "/var/lib/csf/lock/$lockstr.lock", Fcntl::O_RDWR( ) | Fcntl::O_CREAT( ) ) or shutdown_child("*Error* Unable to open /var/lib/csf/lock/$lockstr.lock");
+        flock ($THISLOCK, Fcntl::LOCK_EX( ) | Fcntl::LOCK_NB( ) ) or shutdown_child("*Lock Error* [$lockstr] still active - section skipped");
         print $THISLOCK time;
         
         local $SIG{__DIE__} = undef;
@@ -15735,7 +16239,7 @@ sub systemstats
             eval( 'use DBI;' ); ##no critic
             if ( $@ )
             {
-                sysopen ( my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or &shutdown_child( __LINE__, "*Error* Cannot append out file: $!" );
+                sysopen ( my $TEMPCONF, "/var/lib/csf/csf.tempconf", Fcntl::O_WRONLY( ) | Fcntl::O_APPEND( ) | Fcntl::O_CREAT( ) ) or shutdown_child( __LINE__, "*Error* Cannot append out file: $!" );
                 flock ( $TEMPCONF, Fcntl::LOCK_EX( ) );
                 print $TEMPCONF "ST_MYSQL = \"0\"\n";
                 close ( $TEMPCONF );
@@ -15808,19 +16312,19 @@ sub systemstats
 
             eval
             {
-                local $SIG{ __DIE__ }	= undef;
-                local $SIG{'ALRM'} 		= sub { die };
+                local $SIG{ __DIE__ }   = undef;
+                local $SIG{'ALRM'}      = sub { die };
 
                 alarm( 15 );
 
                 # #
-                #	@ref			https://docs.cpanel.net/whm/server-status/apache-status/
-                #					https://docs.cpanel.net/knowledge-base/cpanel-product/the-cpanel-log-files/
-                #					http://127.0.0.1/whm-server-status?auto
+                #   @ref            https://docs.cpanel.net/whm/server-status/apache-status/
+                #                   https://docs.cpanel.net/knowledge-base/cpanel-product/the-cpanel-log-files/
+                #                   http://127.0.0.1/whm-server-status?auto
                 # #
 
-                my ( $url, $log_url ) 		= _apache_status_geturl( $config{PT_APACHESTATUS} . "?auto" );
-                my ( $status, $apache ) 	= $urlget->urlget( $url );
+                my ( $url, $log_url )       = _apache_status_geturl( $config{PT_APACHESTATUS} . "?auto" );
+                my ( $status, $apache )     = $urlget->urlget( $url );
         
                 if ( $status )
                 {
@@ -15830,11 +16334,11 @@ sub systemstats
                 {
                     foreach my $line ( split( /\n/,$apache ) )
                     {
-                        my ( $item, $val ) 				= split( /:\s*/, $line );
-                        if ( $item eq "CPULoad") 		{ $apachecpu = $val }
+                        my ( $item, $val )              = split( /:\s*/, $line );
+                        if ( $item eq "CPULoad")        { $apachecpu = $val }
                         if ( $item eq "Total Accesses") { $apacheacc = $val }
-                        if ( $item eq "BusyWorkers") 	{ $apachebwork = $val }
-                        if ( $item eq "IdleWorkers") 	{ $apacheiwork = $val }
+                        if ( $item eq "BusyWorkers")    { $apachebwork = $val }
+                        if ( $item eq "IdleWorkers")    { $apacheiwork = $val }
                     }
                 }
 
@@ -15884,16 +16388,19 @@ sub systemstats
 
                 if ( time - $time < ( 60 * $config{ST_DISKW_FREQ} ) )
                 {
-                    $skip 	= 1;
-                    $diskw 	= $rate;
+                    $skip   = 1;
+                    $diskw  = $rate;
                 }
             }
-            unless ($skip) {
-                eval {
+
+            unless ( $skip )
+            {
+                eval
+                {
                     local $SIG{__DIE__} = undef;
-                    local $SIG{'ALRM'} = sub {die};
+                    local $SIG{'ALRM'}  = sub {die};
                     alarm(15);
-                    my @dddata = &syscommand(__LINE__,"$config{DD} $config{ST_DISKW_DD}");
+                    my @dddata = syscommand( __LINE__,"$config{DD} $config{ST_DISKW_DD}");
                     chomp @dddata;
                     foreach my $line (@dddata) {
                         if ($line =~ / (\d+(\.\d*)?) MB\/s$/) {
@@ -16013,9 +16520,11 @@ sub testregex
     return 1;
 }
 
-sub faststart {
-    my $text = shift;
-    $faststart = 0;
+sub faststart
+{
+    my $text    = shift;
+
+    $faststart  = 0;
     my $verbose = 1;
     if ($text =~ /^Blocklist \[CXS_/) {$verbose = 0}
     if (@faststart4) {
@@ -16134,10 +16643,9 @@ sub faststart {
     undef @faststartipset;
     return;
 }
-# end faststart
-###############################################################################
-# start fastvps
-sub fastvps {
+
+sub fastvps
+{
     my $size = shift;
     if (-e "/proc/user_beancounters" and !(-e "/proc/vz/version") ) {
         open (my $INVPS, "<", "/proc/user_beancounters");
@@ -16247,11 +16755,18 @@ sub ipsetadd
         if ($set =~ /^bl(_6)?_NEW(\w+)$/) {$set = "bl".$1."_".$2}
         if ($set =~ /^(\w+)(IN|OUT)$/) {$set = $1}
     }
-    if ($set eq "" or $ip eq "") {return}
-    if ($faststart) {
+
+    if ( $set eq "" or $ip eq "" )
+    {
+        return;
+    }
+
+    if ( $faststart )
+    {
         push @faststartipset, "add -exist $set $ip";
         return;
     }
+
     if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("debug: IPSET adding [$ip] to set [$set]")}
     my ($childin, $childout);
     my $cmdpid = IPC::Open3::open3($childin, $childout, $childout, $config{IPSET},"add","-exist",$set,$ip);
