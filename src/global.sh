@@ -10,7 +10,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.16.2026
+#   @updated            01.01.2027
 #   @file               global.sh
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -3059,6 +3059,212 @@ installer_logs( )
 }
 
 # #
+#   Installer › Service › Running
+#   
+#   Check if csf/lfd are currently running.
+#   
+#       csf     firewall rules loaded; chain LOCALINPUT exists
+#       lfd     process in /var/run/lfd.pid is alive, and is lfd
+#   
+#   @usage      if installer_service_running "csf"; then
+#               if installer_service_running "lfd"; then
+#   
+#   @params     service         str     csf, lfd
+#   @return     status          int     Service status
+#                                           0           running
+#                                           1           not running
+# #
+
+installer_service_running( )
+{
+    case "${1:-}" in
+        csf)
+            _isr_iptables=$(sed -n 's/^[[:space:]]*IPTABLES[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CSF_CONF}" 2>/dev/null | head -n 1)
+            [ -x "${_isr_iptables}" ] || _isr_iptables=$(command -v iptables 2>/dev/null || :)
+            [ -n "${_isr_iptables}" ] || return 1
+
+            # #
+            #   Older versions of iptables don't support '-w'
+            #       iptables -w (--wait):
+            #           tells legacy iptables backend to wait for the
+            #           xtables lock if another process holds it.
+            # #
+
+            "${_isr_iptables}" -w -n -L LOCALINPUT >/dev/null 2>&1 ||
+                "${_isr_iptables}" -n -L LOCALINPUT >/dev/null 2>&1
+            ;;
+        lfd)
+            _isr_pid=$(head -n 1 /var/run/lfd.pid 2>/dev/null | tr -cd '0-9')
+            [ -n "${_isr_pid}" ] || return 1
+            tr '\000' ' ' < "/proc/${_isr_pid}/cmdline" 2>/dev/null | grep -q 'lfd'
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+# #
+#   Installer › Restart
+#   
+#   Restart csf/lfd after a re-install. This ensures any new changes,
+#   take affect immediately (such as lfd's web ui not updating).
+#   
+#   Only perform restart if csf/lfd was already running; don't start
+#   any service the end-user has stopped, or hasn't enabled yet.
+#   
+#   Results saved to INSTALL_RESTART:
+#       none        nothing was running, nothing restarted
+#       testing     csf or lfd running, but TESTING is enabled
+#       update      'csf -u' started the installer; it does the restart
+#       dryrun      dryrun; nothing restarted
+#       done        restarted, new version running
+#       failed      restart failed
+#   
+#   Save names of services to INSTALL_RESTART_NAME
+#   
+#   @params     testing         str     Value of TESTING in /etc/csf/csf.conf
+#   @return     status          int     Restart status
+#                                           0           restarted or skipped
+#                                           1           restart failed
+# #
+
+installer_restart( )
+{
+    _ir_testing="${1:-}"
+    _ir_csf="false"
+    _ir_lfd="false"
+    _ir_pid_old=""
+    _ir_pid_new=""
+    _ir_status=0
+    _ir_count=0
+    _ir_file=""
+    _ir_line=""
+
+    INSTALL_RESTART="none"
+    INSTALL_RESTART_NAME=""
+
+    if [ ! -f "${CSF_CONF}" ] || [ -e "${CSF_ETC}/csf.disable" ]; then
+        return 0
+    fi
+
+    # #
+    #   Are we running already?
+    # #
+
+    installer_service_running "csf" && _ir_csf="true"
+    installer_service_running "lfd" && _ir_lfd="true"
+
+    # #
+    #   '-ra'       restart csf + lfd
+    #   '-sf'       restart csf only; '-r' can be handed off to lfd,
+    #               which is not running.
+    # #
+
+    if [ "${_ir_csf}" = "true" ] && [ "${_ir_lfd}" = "true" ]; then
+        INSTALL_RESTART_NAME="${APP_NAME_SERVICE_CSF:-CSF} and ${APP_NAME_SERVICE_LFD:-LFD}"
+        set -- -ra
+    elif [ "${_ir_csf}" = "true" ]; then
+        INSTALL_RESTART_NAME="${APP_NAME_SERVICE_CSF:-CSF}"
+        set -- -sf
+    elif [ "${_ir_lfd}" = "true" ]; then
+        INSTALL_RESTART_NAME="${APP_NAME_SERVICE_LFD:-LFD}"
+        set -- --lfd restart
+    else
+        return 0
+    fi
+
+    if [ "${_ir_testing}" != "0" ]; then
+        INSTALL_RESTART="testing"
+        return 0
+    fi
+
+    if [ "${CSF_UPDATE:-0}" = "1" ]; then
+        INSTALL_RESTART="update"
+        return 0
+    fi
+
+    if [ "${argDryrun:-false}" = "true" ]; then
+        debug "    Dryrun (skip): /usr/sbin/csf $*"
+        INSTALL_RESTART="dryrun"
+        return 0
+    fi
+
+    INSTALL_RESTART="failed"
+
+    info "    Restarting ${bluel}${INSTALL_RESTART_NAME}${greym}; this may take a minute"
+
+    if ! _ir_file=$(mktemp "${CSF_TMP_BASE}/csf-install-restart.XXXXXX"); then
+        error "    Restart failed: unable to create temp output file"
+        return 1
+    fi
+
+    _ir_pid_old=$(head -n 1 /var/run/lfd.pid 2>/dev/null | tr -cd '0-9')
+
+    # #
+    #   Firewall rules are too long; write to installer log only.
+    #   
+    #   Add /usr/local to PATH; csfpre.sh and csfpost.sh might need it?
+    # #
+
+    PATH="${PATH}:/usr/local/sbin:/usr/local/bin" /usr/sbin/csf "$@" > "${_ir_file}" 2>&1 < /dev/null || _ir_status=1
+
+    installer_log_file "${_ir_file}" || :
+
+    # #
+    #   Make sure csf/lfd really did start.
+    #   
+    #   Lfd has to have a new process id; having the old one means that
+    #   the old copy is still running. That's not good.
+    # #
+
+    if [ "${_ir_status}" -eq 0 ] && [ "${_ir_csf}" = "true" ]; then
+        installer_service_running "csf" || _ir_status=1
+    fi
+
+    if [ "${_ir_status}" -eq 0 ] && [ "${_ir_lfd}" = "true" ]; then
+        _ir_status=1
+
+        while [ "${_ir_count}" -lt 15 ]; do
+            _ir_pid_new=$(head -n 1 /var/run/lfd.pid 2>/dev/null | tr -cd '0-9')
+
+            if [ "${_ir_pid_new}" != "${_ir_pid_old}" ] && installer_service_running "lfd"; then
+                _ir_status=0
+                break
+            fi
+
+            sleep 1
+            _ir_count=$(( _ir_count + 1 ))
+        done
+    fi
+
+    # #
+    #   Show status reason from CSF
+    # #
+
+    if [ "${_ir_status}" -eq 0 ]; then
+        INSTALL_RESTART="done"
+    else
+        error "    Failed to restart ${redl}${INSTALL_RESTART_NAME}${greym}"
+
+        while IFS= read -r _ir_line; do
+            label "         ${_ir_line}"
+        done <<EOF
+$(grep -iE 'error|warning|failed' "${_ir_file}" | tail -n 5)
+EOF
+    fi
+
+    rm -f "${_ir_file}"
+    set -- "${_ir_status}"
+
+    unset   _ir_testing _ir_csf _ir_lfd _ir_pid_old _ir_pid_new \
+            _ir_status _ir_count _ir_file _ir_line \
+            _isr_iptables _isr_pid
+
+    return "$1"
+}
+
+# #
 #   Installer › Complete
 #   
 #   Print install status after CSF is installed.
@@ -3078,8 +3284,8 @@ installer_logs( )
 #   @params     script          str     Installer script name
 #               panel           str     Control panel name
 #   @return     status          int     Completion status
-#                                           0       output complete
-#                                           1       output complete; Webmin integration failed
+#                                           0           output complete
+#                                           1           output complete; Webmin integration failed
 # #
 
 installer_complete( )
@@ -3293,33 +3499,99 @@ EOF
     fi
 
     # #
-    #   Install Finished
+    #   Install Restart and Finish
     #   
-    #   Give the user the final instructions and info about the CSF 
-    #   install.
+    #   Restart CSF/LFD if they were running prior to re-install.
+    #   
+    #   The lack of this one damn feature has cost me hours of
+    #       "Why didn't that take affect?".
+    #   
+    #   Then give the user the final instructions and info about the 
+    #   CSF install.
     # #
 
-    warn "    ${white}${APP_NAME_SHORT:-CSF} and ${APP_NAME_SERVICE_LFD:-LFD} are installed, but are ${yellowl}${bold}NOT running${end}${white} yet${end}"
-    label "     ${white}Both services are ${greenl}${bold}enabled${end}${white} at boot. To start them now:${end}"
+    installer_restart "${_ic_testing_value:-}" || :
 
-    if [ -f "${CSF_CONF:-/etc/csf/csf.conf}" ]; then
-        label "         ${greyl}1. ${white}Review settings in ${bluel}${CSF_CONF}${white}; make sure your SSH port is added to ${yellowd}TCP_IN${end}"
-        if [ "${_ic_testing_value}" != "0" ]; then
-            label "         ${greyl}2. ${white}Disable testing mode:${end}"
-            label "            ${yellowm}Before you start ${APP_NAME_SHORT:-CSF}; the setting must be ${redl}${bold}DISABLED${end}${yellowm}.${end}"
-            label "            ${yellowm}${APP_NAME_SERVICE_LFD:-LFD} service will not start if left enabled.${end}"
-            label "            ${yellowm}Disable by opening file ${bluel}${CSF_CONF}${yellowm} and set:${end}"
-            label "                ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
-        else
-            label "         ${strike}${greyd}2. ${greyd}Disable testing mode: ${yellowd}TESTING ${greyd}= ${bluel}\"0\"${end}"
-        fi
-    else
-        label "         ${greyl}1. ${white}Create the missing config file ${bluel}${CSF_CONF}${end}"
-        label "         ${greyl}2. ${white}Add your SSH port to ${yellowd}TCP_IN${end}${white} and set ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
-    fi
+    # #
+    #   If csf failed to start, file '/etc/csf/csf.error' exists, and csf
+    #   refuses to run 'csf -ra'.
+    #   
+    #   'csf -r' still allowed, but only restarts csf; so lfd has to be
+    #   restarted on its own.
+    # #
 
-    label "         ${greyl}3. ${white}Start the services: ${yellowd}sudo csf -ra${end}"
-    print
+    _ic_start_cmd="sudo csf -ra"
+    [ -e "${CSF_ETC}/csf.error" ] && _ic_start_cmd="sudo csf -r && sudo csf --lfd restart"
+
+    case "${INSTALL_RESTART}" in
+
+        # #
+        #   Re-install; services restarted, nothing exploded.
+        # #
+
+        done)
+            ok "    ${white}Restarted ${greenl}${bold}${INSTALL_RESTART_NAME}${end}${white}; version ${greenl}${APP_VERSION}${white} is now running${end}"
+            print
+            ;;
+
+        # #
+        #   Re-install; services can't be restarted, houston we have a problem.
+        # #
+
+        failed)
+            label "     ${white}New version is installed, but may not be running yet. Fix the error, then run:${end}"
+            label "         ${yellowd}${_ic_start_cmd}${end}"
+            label "     ${white}Full output: ${bluel}${INSTALL_LOG}${end}"
+            print
+            ;;
+
+        # #
+        #   Started by 'csf -u', restart services
+        # #
+
+        update)
+            info "    ${white}Installed; ${bluel}${INSTALL_RESTART_NAME}${white} will be restarted by the updater${end}"
+            print
+            ;;
+
+        dryrun)
+            info "    ${white}Dryrun; ${bluel}${INSTALL_RESTART_NAME}${white} would be restarted${end}"
+            print
+            ;;
+
+        # #
+        #   New install, or services are stopped
+        # #
+
+        *)
+            if [ "${INSTALL_RESTART}" = "testing" ]; then
+                warn "    ${white}Did ${yellowl}${bold}NOT restart${end}${white} ${INSTALL_RESTART_NAME}; testing mode is enabled${end}"
+                label "     ${white}The old version is still running. To use the new version:${end}"
+            else
+                warn "    ${white}${APP_NAME_SHORT:-CSF} and ${APP_NAME_SERVICE_LFD:-LFD} are installed, but are ${yellowl}${bold}NOT running${end}${white} yet${end}"
+                label "     ${white}Both services are ${greenl}${bold}enabled${end}${white} at boot. To start them now:${end}"
+            fi
+
+            if [ -f "${CSF_CONF:-/etc/csf/csf.conf}" ]; then
+                label "         ${greyl}1. ${white}Review settings in ${bluel}${CSF_CONF}${white}; make sure your SSH port is added to ${yellowd}TCP_IN${end}"
+                if [ "${_ic_testing_value}" != "0" ]; then
+                    label "         ${greyl}2. ${white}Disable testing mode:${end}"
+                    label "            ${yellowm}Before you start ${APP_NAME_SHORT:-CSF}; the setting must be ${redl}${bold}DISABLED${end}${yellowm}.${end}"
+                    label "            ${yellowm}${APP_NAME_SERVICE_LFD:-LFD} service will not start if left enabled.${end}"
+                    label "            ${yellowm}Disable by opening file ${bluel}${CSF_CONF}${yellowm} and set:${end}"
+                    label "                ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
+                else
+                    label "         ${strike}${greyd}2. ${greyd}Disable testing mode: ${yellowd}TESTING ${greyd}= ${bluel}\"0\"${end}"
+                fi
+            else
+                label "         ${greyl}1. ${white}Create the missing config file ${bluel}${CSF_CONF}${end}"
+                label "         ${greyl}2. ${white}Add your SSH port to ${yellowd}TCP_IN${end}${white} and set ${yellowd}TESTING ${white}= ${bluel}\"0\"${end}"
+            fi
+
+            label "         ${greyl}3. ${white}Start the services: ${yellowd}${_ic_start_cmd}${end}"
+            print
+            ;;
+    esac
 
     label
     label
@@ -3327,7 +3599,7 @@ EOF
     unset   _ic_testing_value _ic_webui_creds \
             _ic_webui_addr _ic_webui_user _ic_webui_pass \
             _ic_webui_user_fail _ic_webui_pass_fail \
-            _ic_script _ic_panel _ic_webmin
+            _ic_script _ic_panel _ic_webmin _ic_start_cmd
 
     return "${INSTALL_WEBMIN_FAILED:-0}"
 }
