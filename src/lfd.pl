@@ -450,6 +450,19 @@ if ( $config{CF_ENABLE} )
 }
 
 # #
+#   ABUSEIPDB_REPORT	Reports blocked IPs to AbuseIPDB (https://www.abuseipdb.com)
+#   					so other servers can learn about abuse. The API key is set
+#   					inline in csf.conf as ABUSEIPDB_APIKEY and masked in the web
+#   					interface like a password.
+# #
+
+if ( $config{ABUSEIPDB_REPORT} )
+{
+	require ConfigServer::AbuseIPDB;
+	import ConfigServer::AbuseIPDB;
+}
+
+# #
 #	This requires the user to have the files:
 #		/etc/cxs/cxs.reputation
 #		/usr/local/csf/lib/ConfigServer/cxs.pm
@@ -11455,6 +11468,7 @@ sub ipblock {
                     ConfigServer::Logger::logfile("$message - *Blocked in csf* [$active]");
                     if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient(1,$message,$ipblock,"","inout","0")}
                     if ($config{BLOCK_REPORT}) {&block_report($ipblock,"*","1","inout","0",$message,"","LF_NETBLOCK_COUNT")}
+                    if ($config{ABUSEIPDB_REPORT}) {&abuseipdb_block_report($ipblock,"*","1","inout","0",$message,"","LF_NETBLOCK_COUNT")}
                     if ($config{ST_ENABLE}) {&stats_report($ipblock,"*","1","inout","0",$message,"","LF_NETBLOCK_COUNT")}
                     $blocked = 1;
                 }
@@ -11496,6 +11510,7 @@ sub ipblock {
                     ConfigServer::Logger::logfile("$message - *Blocked in csf* [$active]");
                     if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient(1,$message,$ip,"","inout","0")}
                     if ($config{BLOCK_REPORT}) {&block_report($ip,"*","1","inout","0",$message,"","LF_PERMBLOCK_COUNT")}
+                    if ($config{ABUSEIPDB_REPORT}) {&abuseipdb_block_report($ip,"*","1","inout","0",$message,"","LF_PERMBLOCK_COUNT")}
                     if ($config{ST_ENABLE}) {&stats_report($ip,"*","1","inout","0",$message,"","LF_PERMBLOCK_COUNT")}
                     $blocked = 1;
                 }
@@ -11568,6 +11583,7 @@ sub ipblock {
             if ($blocked) {
                 if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient(1,$message,$ip,$port,$inout,"0")}
                 if ($config{BLOCK_REPORT}) {&block_report(@report)}
+                if ($config{ABUSEIPDB_REPORT}) {&abuseipdb_block_report(@report)}
                 if ($config{ST_ENABLE}) {&stats_report(@report)}
             }
         } else {
@@ -11633,6 +11649,7 @@ sub ipblock {
                 if ($message) {ConfigServer::Logger::logfile("$message - *Blocked in csf* for $timeout secs [$active]")}
                 if ($config{CLUSTER_BLOCK} and $config{CLUSTER_SENDTO} and !$cluster) {&lfdclient($perm,$message,$ip,$port,$inout,$timeout)}
                 if ($config{BLOCK_REPORT}) {&block_report(@report)}
+                if ($config{ABUSEIPDB_REPORT}) {&abuseipdb_block_report(@report)}
                 if ($config{ST_ENABLE}) {&stats_report(@report)}
             }
         }
@@ -11917,6 +11934,48 @@ sub block_report {
     return;
 }
 # end block_report
+###############################################################################
+# start abuseipdb_block_report
+sub abuseipdb_block_report {
+	my @report = @_;
+	$SIG{CHLD} = 'IGNORE';
+	unless (defined ($childpid = fork)) {
+		&shutdown(__LINE__,"*Error* cannot fork: $!");
+	} 
+	$forks{$childpid} = 1;
+	unless ($childpid) {
+		my $timer = time;
+		if ($config{DEBUG} >= 3) {$timer = &timer("start","abuseipdb_block_report",$timer)}
+		$0 = "lfd - (child) AbuseIPDB report...";
+
+		eval {
+			local $SIG{__DIE__} = undef;
+			local $SIG{'ALRM'} = sub {die};
+			alarm(10);
+			if ($config{DEBUG} >= 1) {ConfigServer::Logger::logfile("debug: ABUSEIPDB_REPORT triggered")}
+			ConfigServer::AbuseIPDB::abuseipdb_report(
+				ip        => $report[0],
+				ports     => $report[1],
+				direction => $report[3],
+				timeout   => $report[4],
+				message   => $report[5],
+				logs      => $report[6],
+				trigger   => $report[7],
+			);
+			alarm(0);
+		};
+		alarm(0);
+		if ($@) {
+			ConfigServer::Logger::logfile("ABUSEIPDB_REPORT timed out after 10 seconds");
+		}
+
+		if ($config{DEBUG} >= 3) {$timer = &timer("stop","abuseipdb_block_report",$timer)}
+		$0 = "lfd - (child) closing";
+		exit;
+	}
+	return;
+}
+# end abuseipdb_block_report
 ###############################################################################
 # start unblock_report
 sub unblock_report {

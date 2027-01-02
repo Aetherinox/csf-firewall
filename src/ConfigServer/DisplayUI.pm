@@ -2084,6 +2084,13 @@ EOF
             close ($IN);
         }
 
+        # #
+        #   Secret fields are rendered as type='password' so the value is not
+        #   shown in plain text. They remain editable and round-trip on save.
+        # #
+
+        my @secret_fields = qw(ABUSEIPDB_APIKEY RECAPTCHA_SECRET MM_LICENSE_KEY);
+
         print <<EOF;
 <script type="text/javascript">
 function CSFexpand(obj){
@@ -2433,9 +2440,11 @@ EOF
                         #       CC_ALLOW
                         # #
 
+                        my $input_type = ( grep { $_ eq $cleanname } @secret_fields ) ? 'password' : 'text';
+
                         print "<div class='$class' style='margin-block-end:1em !important;padding-left:10px !important'>"
                             . ($tip ? "<span class='glyphicon glyphicon-cog' style='font-size:1.3em;' data-tooltip='tooltip' title='$tip'></span> " : "")
-                            . "<b>$start</b> = <input type='text' onFocus='CSFexpand(this);' onkeyup='CSFexpand(this);' name='$name' value='$escaped_end' size='$size'>$showrange</div>\n";
+                            . "<b>$start</b> = <input type='$input_type' onFocus='CSFexpand(this);' onkeyup='CSFexpand(this);' name='$name' value='$escaped_end' size='$size'>$showrange</div>\n";
                     }
                 }
             }
