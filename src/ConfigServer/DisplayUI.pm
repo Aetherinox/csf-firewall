@@ -9,7 +9,7 @@
 #                       Copyright (C) 2006-2025 Jonathan Michaelson
 #                       Copyright (C) 2006-2025 Way to the Web Ltd.
 #   @license            GPLv3
-#   @updated            12.31.2026
+#   @updated            01.01.2027
 #   @file               DisplayUI.pm
 #   
 #   This program is free software; you can redistribute it and/or modify
@@ -403,6 +403,19 @@ sub main
     elsif ( $FORM{action} eq "manualcheck" )
     {
         print "<div>\n";
+
+        # #
+        #   Manual Check › News
+        #   
+        #   This only downloads news / important announcements when
+        #   user clicks the button. 
+        #   
+        #   All other pages must use the saved copy:
+        #       (see news_get())
+        # #
+
+        system( "/etc/cron.daily/csget", "--news" )
+            if -x "/etc/cron.daily/csget";
 
         my ( $can_upgrade, $resp )  = &version_manual( $myv );
         $resp                       = ConfigServer::Sanitize::html_escape( $resp );

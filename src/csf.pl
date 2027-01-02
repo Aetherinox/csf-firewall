@@ -407,24 +407,20 @@ if ( $config{TESTING} )
 }
 
 # #
-#   Autoupdates
+#   Autoupdates › Legacy
 #   
-#   Runs after every csf command; only prints when the cron job is
-#   created or removed.
+#   Older versions of csf used their own cron file for auto updates. This is
+#   now done by csget, which runs from:
+#       /etc/cron.d/csf-cron
+#   
+#   Only remove old file if auto updates are disabled, or if csf-cron has
+#   the new line below.
 # #
 
-if ( $config{AUTO_UPDATES} )
+if ( -e "/etc/cron.d/csf_update" )
 {
-    if ( ! -e "/etc/cron.d/csf_update" )
-    {
-        &autoupdates;
-        ConfigServer::Logger::loginfo( "Auto Updates Enabled" );
-    }
-}
-elsif ( -e "/etc/cron.d/csf_update" )
-{
-    unlink "/etc/cron.d/csf_update";
-    ConfigServer::Logger::loginfo( "Auto Updates Disabled" );
+    unlink( "/etc/cron.d/csf_update" )
+        if !$config{AUTO_UPDATES} or ( -e "/etc/cron.d/csf-cron" and grep { /^[^#]*csget --cron/ } ConfigServer::Slurp::slurp( "/etc/cron.d/csf-cron" ) );
 }
 
 # #

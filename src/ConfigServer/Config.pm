@@ -167,10 +167,12 @@ my $re_number   = qr/[0-9]+/;                               # 150
 my $re_port     = qr/[A-Za-z0-9:][A-Za-z0-9:-]*/;           # 21, 135:139, ftp
 my $re_rule     = qr/[A-Za-z0-9:;]+/;                       # 22;tcp;5;300
 my $re_network  = qr/[0-9A-Fa-f.:\/,]+/;                    # 172.17.0.0/16
+my $re_time     = qr/(?:[01]?[0-9]|2[0-3])(?::?[0-5][0-9])?/;   # 2230, 22:30, 22
 my $re_host     = qr/[A-Za-z0-9:][A-Za-z0-9_.:\/-]*/;       # 192.0.2.1, host.domain.com
 
 my %value_checks =
 (
+	AUTO_UPDATES_UTC    => { match => $re_time,     default => "0000" },
 	CLUSTER_PORT        => { match => $re_port,     default => "7777" },
 	CLUSTER_RECVFROM    => { match => $re_host,     default => "",              list => 1 },
 	CLUSTER_SENDTO      => { match => $re_host,     default => "",              list => 1 },

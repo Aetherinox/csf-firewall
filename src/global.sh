@@ -126,6 +126,7 @@ CSF_CWP_PATH_DESIGN="/usr/local/cwpsrv/htdocs/admin/design/csf"
 CSF_CRON_CSGET_SRC="csget.pl"
 CSF_CRON_CSGET_DEST="/etc/cron.daily/csget"
 CSF_CRON_CSGET_LOG="/var/log/csf/csget_daemon.log"
+CSF_CRON_CSF_DEST="/etc/cron.d/csf-cron"
 CSF_AUTO_GENERIC="auto.generic.pl"
 CSF_AUTO_CWP="auto.cwp.pl"
 CSF_AUTO_VESTA="auto.vesta.pl"
@@ -2260,6 +2261,13 @@ ${greyd}\n${greym}Started: ${greyd}.........${yellowl} $(server_datetime)${greyd
 #   Set perms and ownership, run once, and check if it created its
 #   log file:
 #       /var/log/csf/csget_daemon.log
+#   
+#   Add line to existing csf cron which checks for important release
+#   news and new versions every 6 hours.
+#   
+#   Also installs new versions once a day at AUTO_UPDATES_UTC if
+#   AUTO_UPDATES = "1":
+#       /etc/cron.d/csf-cron
 # #
 
 installer_csget_cron( )
@@ -2336,7 +2344,51 @@ installer_csget_cron( )
         warn "    CSGET daemon did not generate log ${yellowl}${CSF_CRON_CSGET_LOG}${greym}"
     fi
 
-    unset _csg_copy_status _csg_run_status
+    # #
+    #   Cron › Every hour
+    #   
+    #   Cron starts CSGet at the top of every hour in UTC (eg: 22:00, 23:00).
+    #   
+    #   This is NOT the time that auto updates are installed. For that feature
+    #   the user must set "AUTO_UPDATES_UTC". If set to 2230, CSGet starts at
+    #   2230, csget starts at 22:00, waits 30 minutes, and then updates
+    #   at 22:30.
+    #   
+    #   Cron uses local time of the server. Most TZ are a full hour
+    #   from UTC, so minutes would be 0. Some are not and need minute 30
+    #   to start at the top of the hour in UTC.
+    # #
+
+    _csg_min=$(date +%z | awk '{ m = substr( $0, 4, 2 ) + 0; if ( substr( $0, 1, 1 ) == "-" ) m = ( 60 - m ) % 60; print m }')
+    _csg_line="${_csg_min:-0} * * * * root test -x ${CSF_CRON_CSGET_DEST} && ${CSF_CRON_CSGET_DEST} --cron"
+
+    if grep -qxF "${_csg_line}" "${CSF_CRON_CSF_DEST}" 2>/dev/null; then
+        info "    Update check already exists in ${bluel}${CSF_CRON_CSF_DEST}${greym}. Skip."
+    elif [ "${argDryrun:-false}" = "true" ]; then
+        debug "    Dryrun (skip): add update check to ${CSF_CRON_CSF_DEST}"
+    else
+        # #
+        #   Missing file, or last line has no newline
+        # #
+
+        if [ ! -s "${CSF_CRON_CSF_DEST}" ]; then
+            printf 'SHELL=/bin/sh\n' > "${CSF_CRON_CSF_DEST}"
+        elif [ -n "$(tail -c 1 "${CSF_CRON_CSF_DEST}")" ]; then
+            printf '\n' >> "${CSF_CRON_CSF_DEST}"
+        fi
+
+        run sed -i '/^[^#]*csget --cron/d' "${CSF_CRON_CSF_DEST}"
+
+        if printf '%s\n' "${_csg_line}" >> "${CSF_CRON_CSF_DEST}"; then
+            run chmod 644 "${CSF_CRON_CSF_DEST}"
+            run chown "${CSF_CHOWN_GENERAL}" "${CSF_CRON_CSF_DEST}"
+            ok "    Added update check to ${greenl}${CSF_CRON_CSF_DEST}${greym}"
+        else
+            warn "    Could not add update check to ${yellowl}${CSF_CRON_CSF_DEST}${greym}"
+        fi
+    fi
+
+    unset _csg_copy_status _csg_run_status _csg_min _csg_line
 }
 
 # #

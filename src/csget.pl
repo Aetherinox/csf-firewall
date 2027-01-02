@@ -30,8 +30,18 @@
 # #
 #   CSGet › Usage
 #   
-#   Script runs as a cron in:
+#   Script location:
 #       /etc/cron.daily/csget
+#   
+#   Started once an hour with a line in:
+#       /etc/cron.d/csf-cron
+#   
+#   Checks the UTC hour, and only does something if it's time to:
+#       Check for versions, news        00:00, 06:00, 12:00, 18:00 UTC
+#       Auto update                     once a day at AUTO_UPDATES_UTC
+#   
+#   Line above replaces the daily run from /etc/cron.daily; which is skipped,
+#   unless the line is missing.
 #   
 #   Requires:
 #       DEBIAN/UBUNTU               sudo apt update
